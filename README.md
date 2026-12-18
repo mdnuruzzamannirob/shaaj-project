@@ -79,6 +79,10 @@ Use `GET /api/v1/health` for process liveness. Configure `DATABASE_URL`, `REDIS_
 
 The API writes structured Pino logs to stdout. Each response supplies a server-generated `X-Request-Id`. Request events contain method, route template when available, status and duration. They omit URL values, query strings, credentials, headers, bodies and exception details. Set `LOG_LEVEL` in the API environment to control verbosity.
 
+### Privacy preferences
+
+Publish an approved bilingual `privacy-policy` setting with a unique `version` to make privacy preferences available. Customers can grant or withdraw cart recovery consent for the current version. New versions start with the optional purpose disabled, and earlier decisions remain in the history. The repository seeds no live privacy policy or consent.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.

@@ -10,6 +10,7 @@ import { createAuthRouter } from "./modules/auth/auth.routes.ts";
 import { createSessionRouter, type SessionConfig } from "./modules/auth/session.routes.ts";
 import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
+import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
 import { createRolesRouter } from "./modules/roles/roles.routes.ts";
 import { createAdminSettingsRouter } from "./modules/settings/admin-settings.routes.ts";
 import { createSettingsRouter } from "./modules/settings/settings.routes.ts";
@@ -52,6 +53,7 @@ export function createApp(
     app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
+    app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
   }
   app.use("/api/v1/auth", createAuthRouter(prisma, verificationDelivery));
   app.use(notFound);
