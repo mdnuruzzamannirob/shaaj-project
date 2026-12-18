@@ -6,6 +6,22 @@ model Media {
   bytes     Int
   altText   String   @map("alt_text")
   variants  Json     @db.JsonB
+  products  ProductMedia[]
 
   @@map("media")
+}
+
+model ProductMedia {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  productId String   @map("product_id") @db.Uuid
+  mediaId   String   @map("media_id") @db.Uuid
+  position  Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  media     Media    @relation(fields: [mediaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([productId, position])
+  @@unique([productId, mediaId])
+  @@index([mediaId])
+  @@map("product_media")
 }
