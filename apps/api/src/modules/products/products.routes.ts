@@ -1,9 +1,9 @@
 import express from "express";
 import { z } from "zod";
-import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
+import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { ImageStorage } from "../../infrastructure/storage/interfaces/storage-provider.interface.ts";
 import { catalogSlug } from "../categories/schemas/create-category.schema.ts";
-import { publishedBy } from "../collections/collections.service.ts";
+import { publicProduct } from "./services/publication.service.ts";
 import { effectivePrice } from "../pricing/price-calculator.service.ts";
 
 const localized = z.object({ en: z.string().optional(), bn: z.string().optional() });
@@ -12,14 +12,6 @@ type Locale = "en" | "bn";
 function text(value: unknown, locale: Locale): string {
   const result = localized.safeParse(value);
   return result.data?.[locale] || result.data?.en || result.data?.bn || "";
-}
-
-function publicProduct(at: Date): Prisma.ProductWhereInput {
-  return {
-    ...publishedBy(at),
-    media: { some: {} },
-    variants: { some: { active: true, price: { isNot: null } } },
-  };
 }
 
 export function createProductsRouter(prisma: PrismaClient, mediaStorage?: ImageStorage): express.Router {

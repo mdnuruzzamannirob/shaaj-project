@@ -1,3 +1,5 @@
+import { writeLookbook } from "../lookbooks/lookbooks.service.ts";
+import { lookbookInput } from "../lookbooks/schemas/lookbook.schema.ts";
 import { writeBanner } from "../banners/banners.service.ts";
 import { bannerInput } from "../banners/schemas/banner.schema.ts";
 import { updatePriceBatch, writePrice } from "../pricing/pricing.service.ts";
@@ -29,7 +31,8 @@ export type CatalogInput =
   | { entity: "price"; data: z.infer<typeof priceInput> }
   | { entity: "price-batch"; data: z.infer<typeof priceBatchInput> }
   | { entity: "product-batch"; data: z.infer<typeof bulkProductInput> }
-  | { entity: "banner"; data: z.infer<typeof bannerInput> };
+  | { entity: "banner"; data: z.infer<typeof bannerInput> }
+  | { entity: "lookbook"; data: z.infer<typeof lookbookInput> };
 
 export { CatalogWriteError };
 
@@ -109,7 +112,7 @@ export async function writeCatalog(
 ) {
   const collection = {
     product: "products", category: "categories", "size-guide": "size-guides",
-    attribute: "attributes", variant: "variants", collection: "collections", price: "pricing", "price-batch": "pricing", "product-batch": "products", banner: "banners",
+    attribute: "attributes", variant: "variants", collection: "collections", price: "pricing", "price-batch": "pricing", "product-batch": "products", banner: "banners", lookbook: "lookbooks",
   }[input.entity];
   const batch = input.entity === "price-batch" || input.entity === "product-batch";
   const operation = id || batch ? "update" : "create";
@@ -166,6 +169,9 @@ export async function writeCatalog(
           break;
         case "banner":
           result = await writeBanner(transaction, input.data, id);
+          break;
+        case "lookbook":
+          result = await writeLookbook(transaction, input.data, id);
           break;
         case "price":
           result = await writePrice(transaction, input.data, id);

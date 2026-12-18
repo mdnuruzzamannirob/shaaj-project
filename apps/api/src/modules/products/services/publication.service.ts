@@ -1,4 +1,5 @@
 import type { Prisma } from "../../../generated/prisma/client.ts";
+import { publishedBy } from "../../collections/collections.service.ts";
 import { CatalogWriteError } from "../catalog-write-error.ts";
 
 export async function requirePricedVariant(transaction: Prisma.TransactionClient, productId: string): Promise<void> {
@@ -15,4 +16,12 @@ export async function requirePublicationReady(transaction: Prisma.TransactionCli
   });
   if (!image) throw new CatalogWriteError(409);
   await requirePricedVariant(transaction, productId);
+}
+
+export function publicProduct(at: Date): Prisma.ProductWhereInput {
+  return {
+    ...publishedBy(at),
+    media: { some: {} },
+    variants: { some: { active: true, price: { isNot: null } } },
+  };
 }
