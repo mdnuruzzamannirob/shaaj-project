@@ -333,7 +333,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require name, email, password and a Bangladesh mobile number. Accept the local or international phone format and store it as `+8801XXXXXXXXX`. Trim and lowercase email. Apply the password policy in DOC-12. Return the same acknowledgement on duplicate registration. A new account starts pending email verification. When SMTP is configured, the API issues a single-use proof and sends the initial verification email.
+- **Validation rules** — Require name, email, password and a Bangladesh mobile number. Accept the local or international phone format and store it as `+8801XXXXXXXXX`. Trim and lowercase email. Apply the password policy in DOC-12. Return the same acknowledgement on duplicate registration. A new account starts pending email verification. When the verification key is configured, the API persists the single-use proof digest and a delivery event in the account transaction.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -7599,7 +7599,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
-| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API needs a database and verification email transport |
+| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API needs a database and verification key |
 
 ### API-197
 
