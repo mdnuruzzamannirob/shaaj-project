@@ -12,6 +12,7 @@ import { listBackupRuns } from "./modules/health/admin-backup-runs.controller.ts
 import { requireStaffPermission } from "./common/middleware/permissions.middleware.ts";
 import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
+import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
 import { createRolesRouter } from "./modules/roles/roles.routes.ts";
 import { createAdminSettingsRouter } from "./modules/settings/admin-settings.routes.ts";
@@ -56,6 +57,7 @@ export function createApp(
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
+    app.use("/api/v1/me", createCustomersRouter(prisma, sessionConfig));
     app.get(
       "/api/v1/admin/backup-runs",
       requireStaffPermission(prisma, sessionConfig, "backup.read"),
