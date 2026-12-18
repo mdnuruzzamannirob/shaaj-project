@@ -1,0 +1,11 @@
+model Media {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  objectKey String   @unique @map("object_key")
+  mime      String
+  bytes     Int
+  altText   String   @map("alt_text")
+  variants  Json     @db.JsonB
+
+  @@map("media")
+}
