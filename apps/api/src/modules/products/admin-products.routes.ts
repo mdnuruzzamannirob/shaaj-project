@@ -6,6 +6,7 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { categoryInput } from "../categories/schemas/create-category.schema.ts";
 import { type CatalogInput, CatalogWriteError, writeCatalog } from "./products.service.ts";
+import { searchAdminProducts } from "./repositories/product-name.repository.ts";
 import { bulkProductInput } from "./schemas/bulk-update-products.schema.ts";
 import { productEditInput } from "./schemas/update-product.schema.ts";
 import { draftInput } from "./schemas/create-product.schema.ts";
@@ -29,16 +30,7 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
       return;
     }
 
-    const { q, status, page, limit } = query.data;
-    const where = { status, slug: { contains: q, mode: "insensitive" as const } };
-    const [total, products] = await prisma.$transaction([
-      prisma.product.count({ where }),
-      prisma.product.findMany({
-        where, select: { id: true, slug: true, names: true, featured: true, status: true },
-        orderBy: { slug: "asc" }, skip: (page - 1) * limit, take: limit,
-      }),
-    ]);
-    response.json({ items: products.map((product) => ({ ...product, price: null })), total, page, limit });
+    response.json(await searchAdminProducts(prisma, query.data));
   });
 
   router.get("/products/:id", requireStaffPermission(prisma, config, "products.read"), async (request, response) => {
