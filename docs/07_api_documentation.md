@@ -900,17 +900,19 @@ Examples use synthetic data. All successful operations below return 200. IDs are
     "en": "Shirt",
     "bn": "শার্ট"
   },
+  "name": "Shirt",
   "description": "Summer cotton",
   "options": {
-    "size": "M",
-    "color": "Navy"
+    "size": ["M"],
+    "color": ["Navy"]
   },
   "variants": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "sku": "SH-NV-M",
       "price": 100000,
-      "available": 2
+      "options": { "size": "M", "color": "Navy" },
+      "available": null
     }
   ],
   "images": [
@@ -918,15 +920,15 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   ],
   "guide": {
     "unit": "cm",
-    "chest": 96
+    "rows": [{ "size": "M", "chest": 96 }]
   },
   "related": [],
   "price": 100000,
-  "averageRating": 5
+  "averageRating": null
 }
 ```
 
-- **Validation rules** — Published garments only.
+- **Validation rules** — Return published garments, active priced variants, ordered image URLs and related products from shared categories or active collections. Select localized text with Accept-Language and default to English. The displayed price includes active sales. Availability and average rating are null until inventory and review data are connected.
 - **Idempotent?** Yes, read only.
 
 **Errors**
