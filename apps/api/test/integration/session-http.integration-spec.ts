@@ -4,7 +4,7 @@ import { once } from "node:events";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { parseSetCookie } from "cookie";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "../../src/app.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { mutateStaffAccess } from "../../src/modules/roles/roles.service.ts";
@@ -56,7 +56,9 @@ beforeAll(async () => {
   });
   customerEmail = email;
   staffEmail = bootstrapStaff();
+});
 
+beforeEach(async () => {
   const app = createApp(prisma, undefined, {
     origins: new Map([[webOrigin, "CUSTOMER"], [adminOrigin, "STAFF"]]),
     key: randomBytes(32),
@@ -67,16 +69,16 @@ beforeAll(async () => {
   authUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/auth`;
 });
 
-afterAll(async () => {
-  try {
-    if (server?.listening) {
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-      });
-    }
-  } finally {
-    await prisma.$disconnect();
+afterEach(async () => {
+  if (server?.listening) {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
   }
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
 });
 
 function browser(origin: string) {
@@ -259,4 +261,92 @@ test("concurrent deactivations leave one administrator", async () => {
   expect(await prisma.user.count({
     where: { id: { in: [activeAdmin.id, secondAdmin.id] }, status: "ACTIVE" },
   })).toBe(1);
+});
+
+async function signInStaff(email: string) {
+  const client = browser(adminOrigin);
+  await client.getCsrf();
+  const { response } = await client.request("staff/login", "POST", { email, password });
+  expect(response.status).toBe(200);
+  await response.json();
+  await client.getCsrf();
+  return client;
+}
+
+test("editing a role revokes every affected session and leaves an unrelated session active", async () => {
+  const actorEmail = bootstrapStaff();
+  const actor = await signInStaff(actorEmail);
+  const assignedRole = await prisma.role.create({
+    data: {
+      name: `Test role ${randomUUID()}`,
+      permissions: {
+        create: ["roles.read", "permissions.read"].map((code) => ({
+          permission: { connect: { code } },
+        })),
+      },
+    },
+  });
+  const targetEmail = `editor-${randomUUID()}@example.test`;
+  const target = await prisma.user.create({
+    data: {
+      email: targetEmail,
+      kind: "STAFF",
+      status: "ACTIVE",
+      displayName: "Target Editor",
+      passwordHash: await hashPassword(password),
+      roles: { create: { roleId: assignedRole.id } },
+    },
+  });
+  const sessions = await Promise.all([signInStaff(targetEmail), signInStaff(targetEmail)]);
+
+  const { response: before } = await sessions[0].request("/api/v1/admin/permissions", "GET");
+  expect(before.status).toBe(200);
+  await before.json();
+
+  const { response: roleEdit } = await actor.request(
+    `/api/v1/admin/roles/${assignedRole.id}`,
+    "PATCH",
+    { name: assignedRole.name, permissions: ["roles.read"] },
+    true,
+    randomUUID(),
+  );
+  expect(roleEdit.status).toBe(200);
+  await roleEdit.json();
+
+  for (const client of sessions) {
+    const { response: access } = await client.request("/api/v1/admin/roles", "GET");
+    expect(access.status).toBe(403);
+    await access.json();
+    const { response: refresh } = await client.request("refresh", "POST");
+    expect(refresh.status).toBe(401);
+    await refresh.json();
+  }
+  expect(await prisma.session.count({
+    where: { userId: target.id, revokedAt: { not: null } },
+  })).toBe(2);
+
+  const { response: unaffected } = await actor.request("/api/v1/admin/roles", "GET");
+  expect(unaffected.status).toBe(200);
+  await unaffected.json();
+
+  const signedInAgain = await signInStaff(targetEmail);
+  const { response: allowed } = await signedInAgain.request("/api/v1/admin/roles", "GET");
+  expect(allowed.status).toBe(200);
+  await allowed.json();
+  const { response: reduced } = await signedInAgain.request("/api/v1/admin/permissions", "GET");
+  expect(reduced.status).toBe(403);
+  await reduced.json();
+
+  const { response: assignment } = await actor.request(
+    `/api/v1/admin/users/${target.id}`,
+    "PATCH",
+    { name: "Target Editor", email: targetEmail, roleIds: [], active: true },
+    true,
+    randomUUID(),
+  );
+  expect(assignment.status).toBe(200);
+  await assignment.json();
+  const { response: assignmentRevoked } = await signedInAgain.request("refresh", "POST");
+  expect(assignmentRevoked.status).toBe(401);
+  await assignmentRevoked.json();
 });
