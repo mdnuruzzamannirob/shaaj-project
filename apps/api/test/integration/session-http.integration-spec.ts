@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import sharp from "sharp";
 import { parseSetCookie } from "cookie";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "../../src/app.ts";
@@ -25,6 +26,8 @@ let server: Server;
 let authUrl: string;
 let customerEmail: string;
 let staffEmail: string;
+const imageObjects = new Map<string, Buffer>();
+let failThumbnail = false;
 
 function bootstrapStaff(): string {
   const email = `staff-${randomUUID()}@example.test`;
@@ -60,10 +63,18 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  imageObjects.clear();
+  failThumbnail = false;
   const app = createApp(prisma, undefined, {
     origins: new Map([[webOrigin, "CUSTOMER"], [adminOrigin, "STAFF"]]),
     key: randomBytes(32),
     secureCookies: true,
+  }, undefined, {
+    async putImage(key, content) {
+      if (failThumbnail && key.endsWith("/thumbnail.webp")) throw new Error("Fixture storage unavailable");
+      imageObjects.set(key, content);
+    },
+    publicUrl: (key) => `https://media.example.test/${key}`,
   });
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -980,4 +991,50 @@ test("collections show only live windows and published products in featured and 
   const { response: hidden } = await customer.request(`${publicPath}/range-future`, "GET");
   expect(hidden.status).toBe(404);
   await hidden.json();
+});
+
+test("catalog media validates image bytes and records only completed WebP renditions", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/media";
+  const jpeg = await sharp({ create: { width: 900, height: 450, channels: 3, background: "navy" } })
+    .withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  const source = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+
+  for (const invalid of ["https://example.test/image.jpeg", source.replace("image/jpeg", "image/png"), source.slice(0, -40)]) {
+    const { response } = await editor.request(path, "POST", { source: invalid, altText: "Invalid fixture" }, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+  expect(imageObjects.size).toBe(0);
+
+  const key = randomUUID();
+  const input = { source, altText: "Navy catalog fixture" };
+  failThumbnail = true;
+  const { response: failed } = await editor.request(path, "POST", input, true, key);
+  expect(failed.status).toBe(503);
+  await failed.json();
+  expect(await prisma.media.count({ where: { altText: input.altText } })).toBe(0);
+
+  failThumbnail = false;
+  const { response: uploaded } = await editor.request(path, "POST", input, true, key);
+  expect(uploaded.status).toBe(200);
+  const record = await uploaded.json();
+  const { response: retry } = await editor.request(path, "POST", input, true, key);
+  expect(await retry.json()).toEqual(record);
+  expect(imageObjects.size).toBe(2);
+  for (const [, bytes] of imageObjects) {
+    const metadata = await sharp(bytes).metadata();
+    expect(metadata.format).toBe("webp");
+    expect(metadata.exif).toBeUndefined();
+  }
+  const { response: lookup } = await editor.request(`${path}/${record.id}`, "GET");
+  expect(await lookup.json()).toMatchObject({
+    altText: input.altText,
+    renditions: [{ name: "display", width: 450, height: 900 }, { name: "thumbnail", width: 160, height: 320 }],
+  });
 });

@@ -21,6 +21,8 @@ await grantOperatorPermissions(
     "collections.read": "Read catalog collections",
     "collections.create": "Create catalog collections",
     "collections.update": "Edit catalog collections",
+    "media.read": "Read catalog images",
+    "media.create": "Upload catalog images",
   },
   "Catalog editor permissions",
 );

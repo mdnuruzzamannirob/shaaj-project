@@ -6628,7 +6628,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Decode and verify image. Example data is abbreviated.
+- **Validation rules** — Verify JPEG, PNG or WebP bytes up to 5 MiB and reject animated or oversized images. Generate metadata-free WebP display and thumbnail renditions. Example data is abbreviated.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
