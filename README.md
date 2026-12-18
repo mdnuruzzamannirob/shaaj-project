@@ -51,6 +51,10 @@ To build and check the API scaffold:
 corepack pnpm exec turbo run build lint typecheck test --filter=@shaaj/api
 ```
 
+### Registration API
+
+Set `DATABASE_URL` in `apps/api/.env` to a local development PostgreSQL database, then apply the migration with `corepack pnpm --filter @shaaj/api exec prisma migrate deploy`. Restart the API after changing its environment. Registration creates a pending customer account with a required Bangladesh mobile number. Email verification is tracked in T-005.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.

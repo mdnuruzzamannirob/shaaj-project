@@ -321,7 +321,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 {
   "email": "buyer@example.com",
   "password": "synthetic-test-only",
-  "name": "Navy shirt"
+  "name": "Example Customer",
+  "phone": "+8801700000000"
 }
 ```
 
@@ -332,7 +333,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Normalize email and return the same acknowledgement on duplicate registration and apply the password policy in DOC-12.
+- **Validation rules** — Require name, email, password and a Bangladesh mobile number. Accept the local or international phone format and store it as `+8801XXXXXXXXX`. Trim and lowercase email. Apply the password policy in DOC-12. Return the same acknowledgement on duplicate registration. A new account starts pending email verification.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -341,6 +342,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| 503 | SERVICE_UNAVAILABLE | Registration is unavailable | The API has no database connection configured |
 
 ### API-002
 
