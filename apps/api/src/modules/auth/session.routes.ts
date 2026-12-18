@@ -83,7 +83,7 @@ export function createSessionRouter(prisma: PrismaClient, config: SessionConfig)
     next();
   }
 
-  router.options(["/csrf", "/login", "/staff/login", "/refresh", "/logout"], browserOrigin, (_request, response) => {
+  router.options(["/csrf", "/me", "/login", "/staff/login", "/refresh", "/logout"], browserOrigin, (_request, response) => {
     response.set("Access-Control-Allow-Methods", "GET, POST");
     response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token");
     response.sendStatus(204);
@@ -93,6 +93,38 @@ export function createSessionRouter(prisma: PrismaClient, config: SessionConfig)
     const kind = response.locals.accountKind as AccountKind;
     const csrfToken = issueCsrfProof(request, response, kind, config.key, config.secureCookies);
     response.json({ csrfToken });
+  });
+
+  router.get("/me", browserOrigin, limit, async (request, response) => {
+    const kind = response.locals.accountKind as AccountKind;
+    const access = parseCookie(request.get("cookie") ?? "")[scopedCookie(kind, "access")];
+    const session = access ? await readAccessSession(prisma, config.key, access, kind) : null;
+    if (!session) {
+      response.status(403).json(accessError);
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId, kind, status: "ACTIVE" },
+      select: {
+        id: true,
+        displayName: true,
+        customer: { select: { name: true } },
+        roles: {
+          select: { role: { select: { permissions: { select: { permission: { select: { code: true } } } } } } },
+        },
+      },
+    });
+    const name = kind === "STAFF" ? user?.displayName : user?.customer?.name;
+    if (!user || !name || (kind === "STAFF" && user.roles.length === 0)) {
+      response.status(403).json(accessError);
+      return;
+    }
+
+    const permissions = kind === "STAFF"
+      ? [...new Set(user.roles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.code)))].sort()
+      : [];
+    response.json({ id: user.id, name, permissions });
   });
 
   const login = (kind: AccountKind): express.RequestHandler => async (request, response) => {
