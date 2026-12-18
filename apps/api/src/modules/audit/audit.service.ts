@@ -19,6 +19,8 @@ const auditReasons = {
   "collection.create": "Catalog collection created",
   "collection.update": "Catalog collection changed",
   "media.create": "Catalog image created",
+  "price.create": "SKU price created",
+  "price.update": "SKU price changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

@@ -1038,3 +1038,62 @@ test("catalog media validates image bytes and records only completed WebP rendit
     renditions: [{ name: "display", width: 450, height: 900 }, { name: "thumbnail", width: 160, height: 320 }],
   });
 });
+
+test("SKU prices validate sale windows and apply bulk changes atomically", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const product = await prisma.product.create({
+    data: { slug: "price-fixture", names: { en: "Pricing", bn: "দাম" }, descriptions: {}, details: {} },
+  });
+  const first = await prisma.variant.create({
+    data: { productId: product.id, sku: "PRICE-FIXTURE-M", options: { size: "M", color: "Navy" } },
+  });
+  const second = await prisma.variant.create({
+    data: { productId: product.id, sku: "PRICE-FIXTURE-L", options: { size: "L", color: "Navy" } },
+  });
+
+  const path = "/api/v1/admin/pricing";
+  const startsAt = new Date(Date.now() - 60_000).toISOString();
+  const endsAt = new Date(Date.now() + 60_000).toISOString();
+  const sale = { variantId: first.id, regular: 100_000, sale: 90_000, startsAt, endsAt };
+  const { response: invalid } = await editor.request(path, "POST", { ...sale, endsAt: startsAt }, true, randomUUID());
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(path, "POST", sale, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: retry } = await editor.request(path, "POST", sale, true, key);
+  expect(await retry.json()).toEqual({ id });
+
+  const { response: lookup } = await editor.request(`${path}/${id}`, "GET");
+  expect(await lookup.json()).toMatchObject({ regular: 100_000, sale: 90_000, effective: 90_000 });
+
+  const { response: other } = await editor.request(path, "POST", { variantId: second.id, regular: 100_000 }, true, randomUUID());
+  expect(other.status).toBe(200);
+  const otherId = (await other.json()).id;
+  const { response: rejectedBatch } = await editor.request(
+    `${path}/batch`, "PATCH", { ids: [id, otherId], regular: 80_000 }, true, randomUUID(),
+  );
+  expect(rejectedBatch.status).toBe(400);
+  await rejectedBatch.json();
+  expect(await prisma.price.count({ where: { id: { in: [id, otherId] }, regular: 100_000n } })).toBe(2);
+
+  const { response: bulk } = await editor.request(
+    `${path}/batch`, "PATCH", { ids: [id, otherId], regular: 120_000 }, true, randomUUID(),
+  );
+  expect(await bulk.json()).toEqual({ changed: 2 });
+
+  const { response: edit } = await editor.request(
+    `${path}/${id}`, "PATCH", { variantId: first.id, regular: 125_000 }, true, randomUUID(),
+  );
+  expect(edit.status).toBe(200);
+  await edit.json();
+  const { response: cleared } = await editor.request(`${path}/${id}`, "GET");
+  expect(await cleared.json()).toMatchObject({ regular: 125_000, sale: null, effective: 125_000 });
+});
