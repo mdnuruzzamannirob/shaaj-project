@@ -8,6 +8,8 @@ import { createAuditRouter } from "./modules/audit/audit.routes.ts";
 import type { VerificationDelivery } from "./modules/auth/services/email-verification.service.ts";
 import { createAuthRouter } from "./modules/auth/auth.routes.ts";
 import { createSessionRouter, type SessionConfig } from "./modules/auth/session.routes.ts";
+import { listBackupRuns } from "./modules/health/admin-backup-runs.controller.ts";
+import { requireStaffPermission } from "./common/middleware/permissions.middleware.ts";
 import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
@@ -54,6 +56,11 @@ export function createApp(
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
+    app.get(
+      "/api/v1/admin/backup-runs",
+      requireStaffPermission(prisma, sessionConfig, "backup.read"),
+      listBackupRuns(prisma),
+    );
   }
   app.use("/api/v1/auth", createAuthRouter(prisma, verificationDelivery));
   app.use(notFound);
