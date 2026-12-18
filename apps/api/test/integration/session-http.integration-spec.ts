@@ -913,3 +913,71 @@ test("variants use configured choices, canonical combinations and globally uniqu
   expect(await prisma.variant.findUniqueOrThrow({ where: { id: manualId } }))
     .toMatchObject({ sku: "MANUAL-BLACK-L", active: false });
 });
+
+test("collections show only live windows and published products in featured and item order", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const customer = browser(webOrigin);
+  const admin = "/api/v1/admin/collections";
+  const publicPath = "/api/v1/collections";
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const products = await prisma.product.createManyAndReturn({
+    data: [
+      { slug: "collection-a", names: { en: "A", bn: "ক" }, descriptions: {}, details: {}, status: "published", publishedAt: yesterday },
+      { slug: "collection-b", names: { en: "B", bn: "খ" }, descriptions: {}, details: {}, status: "published", publishedAt: yesterday },
+      { slug: "collection-draft", names: { en: "Draft", bn: "খসড়া" }, descriptions: {}, details: {} },
+    ],
+    select: { id: true, slug: true },
+  });
+  const productsBySlug = new Map(products.map(({ slug, id }) => [slug, id]));
+  const first = productsBySlug.get("collection-a")!;
+  const second = productsBySlug.get("collection-b")!;
+  const draft = productsBySlug.get("collection-draft")!;
+
+  const input = {
+    slug: "range-a",
+    names: { en: "Collection A", bn: "সংগ্রহ ক" },
+    startsAt: yesterday.toISOString(),
+    items: [{ productId: first, position: 2 }, { productId: second, position: 1 }],
+  };
+  const invalid = await editor.request(admin, "POST", {
+    ...input, slug: "without-published-items", items: [{ productId: draft, position: 1 }],
+  }, true, randomUUID());
+  expect(invalid.response.status).toBe(400);
+  await invalid.response.json();
+
+  const { response: firstCollection } = await editor.request(admin, "POST", input, true, randomUUID());
+  expect(firstCollection.status).toBe(200);
+  const collectionId = (await firstCollection.json()).id;
+  const { response: featured } = await editor.request(admin, "POST", { ...input, slug: "range-featured", featured: true }, true, randomUUID());
+  expect(featured.status).toBe(200);
+  await featured.json();
+  const { response: future } = await editor.request(admin, "POST", {
+    ...input, slug: "range-future", startsAt: tomorrow.toISOString(), featured: true,
+  }, true, randomUUID());
+  expect(future.status).toBe(200);
+  await future.json();
+
+  const { response: live } = await customer.request(publicPath, "GET");
+  const list = await live.json();
+  expect(list.items.map(({ slug }: { slug: string }) => slug)).toEqual(["range-featured", "range-a"]);
+  expect(list.items[0].items).toEqual([{ productId: second, position: 1 }, { productId: first, position: 2 }]);
+
+  const { response: reorder } = await editor.request(`${admin}/${collectionId}`, "PATCH", {
+    ...input, items: [{ productId: first, position: 1 }, { productId: second, position: 2 }],
+  }, true, randomUUID());
+  expect(reorder.status).toBe(200);
+  await reorder.json();
+  await prisma.product.update({ where: { id: second }, data: { status: "archived" } });
+
+  const { response: browsed } = await customer.request(`${publicPath}/range-a`, "GET");
+  expect(await browsed.json()).toMatchObject({ items: [{ productId: first, position: 1 }] });
+  const { response: hidden } = await customer.request(`${publicPath}/range-future`, "GET");
+  expect(hidden.status).toBe(404);
+  await hidden.json();
+});
