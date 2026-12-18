@@ -1216,3 +1216,57 @@ test("publication requires uploaded image and priced active SKU and preserves th
   expect(await prisma.productMedia.count({ where: { productId } })).toBe(1);
   expect(await prisma.variant.findUniqueOrThrow({ where: { id: variantId } })).toMatchObject({ active: true });
 });
+
+test("public product detail localizes published data and filters related items and variants", async () => {
+  const category = await prisma.category.create({ data: { slug: "detail-fixture", names: { en: "Detail", bn: "বিস্তারিত" } } });
+  const media = await prisma.media.create({
+    data: { objectKey: "catalog/detail-fixture/display.webp", mime: "image/webp", bytes: 10, altText: "Detail", variants: [] },
+  });
+  const chart = await prisma.sizeGuide.create({
+    data: { name: "Detail chart", unit: "cm", rows: [{ size: "M", chest: 96 }] },
+  });
+  const startsAt = new Date(Date.now() - 60_000);
+  const endsAt = new Date(Date.now() + 60_000);
+
+  async function fixture(slug: string, status: string, sameCategory: boolean) {
+    return prisma.product.create({
+      data: {
+        slug, status, publishedAt: status === "published" ? startsAt : null,
+        names: { en: "Oxford shirt", bn: "অক্সফোর্ড শার্ট" }, descriptions: { en: "Cotton", bn: "সুতি" }, details: {},
+        sizeGuideId: chart.id,
+        media: { create: { mediaId: media.id, position: 1 } },
+        categories: sameCategory ? { create: { categoryId: category.id } } : undefined,
+        variants: { create: [{
+          sku: `${slug.toUpperCase()}-M`, options: { size: "M", color: "Navy" },
+          price: { create: { regular: 100_000n, sale: 85_000n, startsAt, endsAt } },
+        }, {
+          sku: `${slug.toUpperCase()}-L`, options: { size: "L", color: "Navy" }, active: false,
+        }] },
+      },
+    });
+  }
+
+  await fixture("detail-fixture-main", "published", true);
+  await fixture("detail-fixture-related", "published", true);
+  await fixture("detail-fixture-unrelated", "published", false);
+  await fixture("detail-fixture-draft", "draft", true);
+  const root = new URL("/api/v1/products/", authUrl);
+  const response = await fetch(new URL("detail-fixture-main", root), { headers: { "Accept-Language": "bn-BD,en;q=0.8" } });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("vary")).toContain("Accept-Language");
+  const detail = await response.json();
+  expect(detail).toMatchObject({
+    name: "অক্সফোর্ড শার্ট", description: "সুতি", price: 85_000,
+    options: { size: ["M"], color: ["Navy"] },
+    variants: [{ sku: "DETAIL-FIXTURE-MAIN-M", price: 85_000, available: null }],
+    images: ["https://media.example.test/catalog/detail-fixture/display.webp"],
+    guide: { unit: "cm", rows: [{ size: "M", chest: 96 }] },
+    related: [{ slug: "detail-fixture-related", name: "অক্সফোর্ড শার্ট" }],
+  });
+
+  const english = await fetch(new URL("detail-fixture-main", root));
+  expect(await english.json()).toMatchObject({ name: "Oxford shirt", description: "Cotton" });
+  const hidden = await fetch(new URL("detail-fixture-draft", root));
+  expect(hidden.status).toBe(404);
+  await hidden.json();
+});
