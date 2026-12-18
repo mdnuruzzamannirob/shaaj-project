@@ -401,7 +401,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Check active customer credentials and set cookies.
+- **Validation rules** — Check active customer credentials and set customer cookies. Require the configured storefront Origin and a valid CSRF proof.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -410,6 +410,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
+| 403 | ACCESS_DENIED | Access denied | Untrusted origin or missing browser proof |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
 
 ### API-004
@@ -436,7 +437,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an active staff grant and set staff cookies.
+- **Validation rules** — Require an active staff account with a role grant and set staff cookies. Require the configured admin Origin and a valid CSRF proof.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -445,6 +446,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
+| 403 | ACCESS_DENIED | Access denied | Untrusted origin or missing browser proof |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
 
 ### API-005
@@ -464,7 +466,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Reject reuse and revoke the affected session family.
+- **Validation rules** — Require a valid CSRF proof and rotate the refresh cookie within the current family. Reject reuse and revoke the affected family. Fetch a new CSRF proof before the next mutation.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -493,7 +495,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Clear cookies and invalidate refresh proof.
+- **Validation rules** — Require a valid CSRF proof, clear session cookies and revoke the current session family.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -7828,6 +7830,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
+| 403 | ACCESS_DENIED | Access denied | Untrusted origin or missing browser proof |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
 
 ### API-204

@@ -12,7 +12,10 @@
         "PORT",
         "SMTP_URL",
         "MAIL_FROM",
-        "WEB_ORIGIN"
+        "WEB_ORIGIN",
+        "ADMIN_ORIGIN",
+        "JWT_ACCESS_SECRET",
+        "NODE_ENV"
       ]
     },
     "build": {
