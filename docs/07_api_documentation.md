@@ -6764,9 +6764,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "actor": "Staff",
-      "action": "publish",
-      "target": "/products/navy-shirt",
-      "reason": "Wrong size"
+      "actorId": "739d02ea-51a7-4fa1-95fd-28eb6dc0f850",
+      "createdAt": "2026-12-18T12:00:00Z",
+      "action": "setting.update",
+      "target": "settings/94496ed1-8cb1-40fe-8c68-6ea8e635aa4a",
+      "reason": "Store setting changed"
     }
   ],
   "page": 1,
@@ -6800,9 +6802,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "actor": "Staff",
-  "action": "publish",
-  "target": "/products/navy-shirt",
-  "reason": "Wrong size"
+  "actorId": "739d02ea-51a7-4fa1-95fd-28eb6dc0f850",
+  "createdAt": "2026-12-18T12:00:00Z",
+  "action": "setting.update",
+  "target": "settings/94496ed1-8cb1-40fe-8c68-6ea8e635aa4a",
+  "reason": "Store setting changed"
 }
 ```
 
