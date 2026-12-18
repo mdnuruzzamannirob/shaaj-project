@@ -1,0 +1,105 @@
+# 13. Deployment Guide
+
+| Field | Value |
+| --- | --- |
+| Document ID | DOC-13 |
+| Phase | Finish |
+| Owner | Nirob |
+| Status | Draft |
+| Version | 1.0 |
+| Created | 2026-12-18 |
+| Last updated | 2026-12-18 |
+
+## 1. Environments
+
+| Env | URL | Branch | Auto-deploy? | Gateway mode |
+| --- | --- | --- | --- | --- |
+| Local | localhost ports 3000, 5173 and 4000 | Feature branch | No | Stub or sandbox |
+| Staging | Private origins pending | main proposed | After checks, proposed | Sandbox |
+| Production | Domains pending | Reviewed release tag | Manual approval | Live verified providers |
+
+## 2. Hosting Map
+
+| Part | Platform | Plan / Region | Notes |
+| --- | --- | --- | --- |
+| Store and API | Docker | Pending | TLS ingress and private service network |
+| Admin | Static assets | Pending | Route fallback to SPA entry |
+| Worker | Node container | Pending | Same release as API |
+| Database | PostgreSQL | Pending | Private endpoint and backups |
+| Redis | Private Redis service | Pending | Separate queue keys from cache |
+| Media | S3 or R2 | Pending | Private writes and public renditions |
+
+## 3. Pre-deploy Checklist
+
+- [ ] Approve the release commit, test results and rollback image.
+- [ ] Validate environment values, restrict allowed origins and disable debug output.
+- [ ] Verify merchant mode, public callback URLs and staff access.
+- [ ] Review migrations and confirm a recent restorable snapshot.
+- [ ] Confirm production seeds exclude demonstration accounts.
+
+## 4. Production Environment Variables
+
+| Variable | Where set | Differs from local? |
+| --- | --- | --- |
+| DATABASE_URL | Server runtime or secret store | Yes |
+| REDIS_URL | Server runtime or secret store | Yes |
+| JWT_ACCESS_SECRET | Server runtime or secret store | Yes |
+| JWT_REFRESH_SECRET | Server runtime or secret store | Yes |
+| WEB_ORIGIN | Server runtime or secret store | Yes |
+| ADMIN_ORIGIN | Server runtime or secret store | Yes |
+| NEXT_PUBLIC_API_URL | Client build | Yes |
+| VITE_API_URL | Client build | Yes |
+| SMTP_URL | Server runtime or secret store | Yes |
+| PAYMENT_MODE | Server runtime or secret store | Yes |
+| BKASH_APP_KEY, BKASH_APP_SECRET, BKASH_USERNAME, BKASH_PASSWORD | Server runtime or secret store | Yes |
+| SSLCOMMERZ_STORE_ID, SSLCOMMERZ_STORE_PASSWORD | Server runtime or secret store | Yes |
+| COURIER_CREDENTIALS | Server runtime or secret store | Yes |
+| S3_ENDPOINT, S3_BUCKET | Server runtime or secret store | Yes |
+| S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY | Server runtime or secret store | Yes |
+| TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM | Server runtime or secret store | Yes |
+| SENTRY_DSN | Server runtime or secret store | Yes |
+
+## 5. Deploy Steps
+
+1. Build the tagged API, worker and clients in CI. Record the image digests and the previous release.
+2. Deploy to staging, run migrations against isolated data and complete the checks below in sandbox.
+3. Approve the backup and pause incompatible writes. Run `pnpm --dir apps/api exec prisma migrate deploy` once from the release environment.
+4. Start the API and check /api/v1/health/ready internally. Start workers and confirm a single scheduler owns recurring jobs.
+5. Publish the staff and store builds against the same contract. Shift traffic gradually and record the result.
+
+## 6. Domain & HTTPS
+
+Assign separate store, staff and API hosts. Validate certificates and HTTPS redirects. Use public HTTPS for /api/v1/payments/{provider}/callback and /api/v1/shipping/{carrier}/callback. Configure store success and failure paths /{locale}/payment/success and /{locale}/payment/failed. Cancellation returns to /{locale}/checkout. Verify actual domain ownership before onboarding.
+
+## 7. Post-deploy Smoke Test
+
+- [ ] Load both locales, register, verify email and sign in.
+- [ ] Add a priced variant and check totals, stock and delivery.
+- [ ] Complete an authorized payment smoke test and verify the order timeline and receipt email.
+- [ ] Sign in as staff, check limited access and reconcile the test order.
+
+## 8. Monitoring & Logs
+
+| What | Tool | Alert to |
+| --- | --- | --- |
+| Availability and latency | Terminus and ingress logs | Release operator |
+| Browser failures | Sentry | Frontend maintainer |
+| Unsent jobs and callback conflicts | BullMQ status and Pino | API maintainer |
+| Unmatched receipts | COD batch and settlement report | Finance reviewer |
+| Backup failure or stale verification | Backup run metadata and operator alerts | Release operator |
+| Financial posting mismatch | Source-event reconciliation report | Finance reviewer |
+| Retention and recovery job failures | BullMQ and redacted logs | API maintainer |
+
+## 9. Rollback Plan
+
+Stop rollout on readiness failure, broken checkout or payment discrepancies. Disable affected mutations and pause workers. Route traffic to the last compatible image. If a schema change prevents rollback, keep writes closed and apply a reviewed forward fix or restore into isolation. Reconcile gateway and courier receipts before replaying work.
+
+## 10. Backup & Recovery
+
+Proposed nightly encrypted database backups and pre-migration snapshots. Confirm point-in-time recovery, object versioning and retention with the hosting provider. Restore into an isolated environment, compare order amounts, stock balances and outstanding callbacks, then record recovery time. Restore test date pending. The [PostgreSQL backup guidance](https://www.postgresql.org/docs/current/backup.html) informs the procedure. Back up database and media references/versioned objects separately. Keep backup credentials out of the API process, record checksum and completion evidence, restore into an isolated instance with notifications and provider adapters disabled, compare supplier entries, inventory cost lots, expense postings and settlement matches, then reconcile events externally before reopening. Proposed targets: RPO 24 hours and RTO 4 hours, pending business and host validation. The staff backup page shows run metadata only.
+
+## 11. Release Log
+
+| Date | Version | Deployed by | Notes |
+| --- | --- | --- | --- |
+| — | Unreleased | — | No deployment recorded |

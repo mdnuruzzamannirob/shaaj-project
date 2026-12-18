@@ -1,0 +1,158 @@
+# 14. Test Plan
+
+| Field | Value |
+| --- | --- |
+| Document ID | DOC-14 |
+| Phase | Finish |
+| Owner | Nirob |
+| Status | Draft |
+| Version | 1.0 |
+| Created | 2026-12-18 |
+| Last updated | 2026-12-18 |
+
+## 1. Scope
+
+**In scope** — Extended purchase journeys, operations, integrations and failure recovery.
+
+**Out of scope** — Disabled optional providers and non-goals in DOC-01.
+
+## 2. Strategy
+
+| Level | Tool | Target |
+| --- | --- | --- |
+| Unit | Vitest | Totals, eligibility, state transitions |
+| API / Integration | Vitest, Supertest, PostgreSQL and Redis | Permissions, rollback and callback races |
+| End-to-end | Playwright | Buyer and staff journeys |
+| Manual | Device browsers and keyboard | Fit charts, localization and accessibility |
+| Basic security | Supertest and controlled staging checks | Ownership, CSRF, throttling and redaction |
+
+Use Supertest against the Express app returned from app.ts; avoid binding server.ts for unit and HTTP integration tests.
+
+## 3. Test Environment
+
+Use isolated staging with a resettable supplier, two warehouses, a navy shirt in M and L, two customers and limited staff accounts. Reset data per case. Use provider-issued sandbox fixtures only. Test Chrome, Safari, Firefox and Edge, plus Android Chrome and iOS Safari.
+
+## 4. Test Cases
+
+| ID | Feature | Scenario | Steps | Expected | Priority | Result | Date |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-001 | F-01 | An active account | The user resets the password | Previous sessions stop working | High | Not run | — |
+| TC-002 | F-01 | A used reset link | The user submits it again | The password stays unchanged | High | Not run | — |
+| TC-003 | F-01 | A catalog editor | They assign themselves a role | Access is denied | High | Not run | — |
+| TC-004 | F-02 | Two shipping addresses | I select a new default | Only that shipping address is the default | High | Not run | — |
+| TC-005 | F-02 | An existing order | I edit the address book | The order retains its original address | High | Not run | — |
+| TC-006 | F-02 | A customer withdraws recovery consent | The next reminder is processed | No recovery message is sent | High | Not run | — |
+| TC-007 | F-02 | A verified deletion request | An authorized reviewer resolves it | Eligible contact data is anonymized and necessary order amounts remain | High | Not run | — |
+| TC-008 | F-03 | A complete draft | I publish it | The product appears in its public collection | High | Not run | — |
+| TC-009 | F-03 | An existing SKU | I reuse it for another size | The second variant is rejected | High | Not run | — |
+| TC-010 | F-04 | A red M and blue L | I filter for red L | Neither variant matches | High | Not run | — |
+| TC-011 | F-04 | A draft product | I search its exact title | The draft stays hidden | High | Not run | — |
+| TC-012 | F-05 | Ten units ordered | I receive six | Four remain outstanding | High | Not run | — |
+| TC-013 | F-05 | Four outstanding | I attempt to receive five | The receipt is rejected | High | Not run | — |
+| TC-014 | F-05 | A supplier invoice for BDT 1000 and a payment of BDT 600 | Finance records the payment | Outstanding is BDT 400 | High | Not run | — |
+| TC-015 | F-05 | Two defective units at BDT 100 each | An approved purchase return completes | Stock falls by two units in the relevant bucket and supplier liability decreases BDT 200 | High | Not run | — |
+| TC-016 | F-06 | One available unit | Two shoppers reserve concurrently | Exactly one reservation succeeds | High | Not run | — |
+| TC-017 | F-06 | A released hold | Expiry runs again | Stock stays unchanged | High | Not run | — |
+| TC-018 | F-06 | Two free units | I transfer three | Neither warehouse balance changes | High | Not run | — |
+| TC-019 | F-06 | Ten quarantined units | Inspection accepts eight and rejects two | Eight become sellable and two remain damaged | High | Not run | — |
+| TC-020 | F-06 | Two damaged units | Staff confirm their disposal twice | The loss and stock decrement occur once | High | Not run | — |
+| TC-021 | F-07 | Matching guest and account lines | I sign in | Quantities combine once | High | Not run | — |
+| TC-022 | F-07 | A discontinued item | I open my cart | The item is flagged and checkout requires removal | High | Not run | — |
+| TC-023 | F-07 | A consenting customer with an inactive cart | The recovery job runs twice | One reminder is queued for its configured window | High | Not run | — |
+| TC-024 | F-07 | A recovered garment is now repriced | The shopper restores the cart | The new price is shown and requires confirmation | High | Not run | — |
+| TC-025 | F-08 | An eligible address | I select delivery | The total includes the quoted fee | High | Not run | — |
+| TC-026 | F-08 | A changed price | I submit the old quote | The store requests confirmation of the new total | High | Not run | — |
+| TC-027 | F-09 | A completed submission | I retry with the same key | The original order returns | High | Not run | — |
+| TC-028 | F-09 | A dispatched order | I request cancellation | The order stays dispatched | High | Not run | — |
+| TC-029 | F-09 | A flagged COD order | An operator tries to pack it | Packing is refused until review approval | High | Not run | — |
+| TC-030 | F-09 | A risky paid order is rejected | Finance approves cancellation | One eligible refund is requested and its hold releases | High | Not run | — |
+| TC-031 | F-10 | A matching verified transaction | The callback arrives twice | One payment is recorded | High | Not run | — |
+| TC-032 | F-10 | A different amount | The callback arrives | The order remains unconfirmed for online payment | High | Not run | — |
+| TC-033 | F-10 | Two COD orders each BDT 500 and a courier fee of BDT 50 | The batch is matched | Gross is BDT 1000 and net BDT 950 with both collections matched once | High | Not run | — |
+| TC-034 | F-10 | An already matched payout | The same line is imported again | No second match is created | High | Not run | — |
+| TC-035 | F-11 | A packed order | The courier accepts handover | The timeline shows dispatch | High | Not run | — |
+| TC-036 | F-11 | A failed delivery | The courier starts RTO | Stock remains unavailable until inspection | High | Not run | — |
+| TC-037 | F-12 | A qualifying return | Staff accept a sellable unit | Stock increases once | High | Not run | — |
+| TC-038 | F-12 | A fully refunded line | Staff request another refund | The second refund is refused | High | Not run | — |
+| TC-039 | F-12 | A buyer opens a ticket | Staff reply and resolve it | The conversation and status are visible to the buyer | High | Not run | — |
+| TC-040 | F-12 | A different customer | They try the ticket ID | The conversation is inaccessible | High | Not run | — |
+| TC-041 | F-13 | An expired coupon | I apply it | The quote excludes the discount | High | Not run | — |
+| TC-042 | F-13 | One redemption left | Two orders compete | Only one receives the discount | High | Not run | — |
+| TC-043 | F-14 | An active lookbook | I select a published garment | Its detail page opens | Medium | Not run | — |
+| TC-044 | F-14 | An invalid image | I upload it | No public asset is created | Medium | Not run | — |
+| TC-045 | F-15 | A pending review | Staff approve it | The public average includes it | Medium | Not run | — |
+| TC-046 | F-15 | An undelivered order | I submit a rating | The store rejects it | Medium | Not run | — |
+| TC-047 | F-16 | A shipped order | The event replays | No second inbox entry appears | High | Not run | — |
+| TC-048 | F-16 | An unavailable mail service | An order completes | The order persists for notification retry | High | Not run | — |
+| TC-049 | F-17 | One paid order of BDT 900 | A BDT 100 refund succeeds | Net receipts show BDT 800 | Medium | Not run | — |
+| TC-050 | F-17 | Zero visits | I view conversion | The chart shows unavailable | Medium | Not run | — |
+| TC-051 | F-18 | An authorized policy change | I save it | An audit entry identifies the editor | High | Not run | — |
+| TC-052 | F-18 | A public visitor | They request audit history | Access is denied | High | Not run | — |
+| TC-053 | F-18 | A simulated database outage | The latest verified backup is restored into isolation | Stock, outstanding payables and financial events reconcile before release | High | Not run | — |
+| TC-054 | F-19 | A product page | I switch language | The same garment remains selected | High | Not run | — |
+| TC-055 | F-19 | A customer | I follow an admin link | Staff data stays hidden | High | Not run | — |
+| TC-056 | F-20 | Two delivered units priced BDT 500 each with BDT 300 cost per unit | Finance runs the merchandise report | Net merchandise revenue is BDT 1000 and COGS BDT 600 | High | Not run | — |
+| TC-057 | F-20 | A BDT 200 posted operating expense | The report refreshes | Operating profit decreases by BDT 200 without changing COGS | High | Not run | — |
+| TC-058 | F-20 | One BDT 300 unit is returned sellable and credited BDT 500 | The refund and restock are posted | Net revenue falls BDT 500 and COGS reverses BDT 300 once | High | Not run | — |
+| TC-059 | F-20 | A posted expense is corrected | Finance submits a replacement with reason | The original remains visible alongside its reversal and correction | High | Not run | — |
+| TC-060 | F-01 | Incorrect password | Sign in with a known email and incorrect secret | Generic rejection and no session | High | Not run | — |
+| TC-061 | F-07 | Basket lifecycle | Add one M, change to two and remove | Subtotal changes and basket returns to empty | High | Not run | — |
+| TC-062 | F-10 | Cancelled gateway | Cancel hosted checkout and return to cart | No paid status or dispatch and hold expires once | High | Not run | — |
+| TC-063 | F-09 | Another buyer | Request customer B’s order as customer A | No order data returned | High | Not run | — |
+| TC-064 | F-03 | Catalog lifecycle | Create draft, add price and photo, publish, edit and archive | Only published garment visible, existing receipt unchanged | High | Not run | — |
+| TC-065 | F-08 | Order total | Quote two units at 50,000 each, discount 5,000, tax 2,000 and shipping 6,000 | Total is 103,000 paisa | High | Not run | — |
+| TC-066 | F-10 | Expired hold | Expire order, then verify a successful callback | Funds enter review and inventory stays free | High | Not run | — |
+| TC-067 | F-09 | Guest isolation | Open receipt number without its cookie | No customer data returned | High | Not run | — |
+| TC-068 | F-11 | Successful COD | Receive SKU into quarantine, accept inspection, order, clear risk, pack, hand over, deliver and reconcile COD | One dispatch cost issue per allocated lot and one matched collection | High | Not run | — |
+| TC-069 | F-12 | Size change | Inspect original M, reserve L and dispatch replacement | M restored once, L dispatched once | High | Not run | — |
+| TC-070 | F-01 | Logout | Replay a revoked refresh token | No new session | High | Not run | — |
+| TC-071 | F-10 | Online purchase | Pay through sandbox, verify server response, refresh receipt | One paid attempt and one confirmed order | High | Not run | — |
+| TC-072 | F-06 | Inspection concurrency | Claim 6 of 10 quarantined units, then try claiming another 5 concurrently | At most 10 total claimed; sellable stock remains unchanged until completion | High | Not run | — |
+| TC-073 | F-05 | Supplier invoice matching | Receive 10 units at BDT 300; attach one BDT 3,000 matching invoice twice | Only BDT 3,000 receipt liability is posted; duplicate invoice rejected or replayed | High | Not run | — |
+| TC-074 | F-05 | Supplier credit and stock claim | Approve return of two free sellable units, then attempt buyer reservation for claimed units | Buyer cannot reserve claimed units; completion decreases physical units and posts one credit | High | Not run | — |
+| TC-075 | F-06 | FIFO transfer and shipment | Receive 2 units at BDT 300 then 2 at BDT 350; transfer original provenance; dispatch 3 | Cost issues total BDT 950; remaining unit costs BDT 350 | High | Not run | — |
+| TC-076 | F-20 | Operational profit example | Execute the ten-shirt receipt, inspection, supplier return, disposal, sale, expense and fee scenario in DOC-06 | Outstanding supplier balance BDT 2,700 before payment, remaining inventory BDT 1,800, operating loss BDT 150 | High | Not run | — |
+| TC-077 | F-20 | Return and refund component | Return one BDT 300 cost item from delivered BDT 500 merchandise sale, inspect sellable and verify refund twice | One BDT 500 merchandise credit and BDT 300 COGS reversal; stock restored once | High | Not run | — |
+| TC-078 | F-20 | Pre-delivery return | Pay online, dispatch then return to origin before verified delivery | In-transit inventory restored; no earned revenue or COGS; repayment affects collection only | High | Not run | — |
+| TC-079 | F-20 | Replacement delivery | Replace one returned sellable size with equal-price SKU; deliver replacement | Original cost recovery and replacement cost appear once; no second merchandise revenue | High | Not run | — |
+| TC-080 | F-20 | Expense reversal | Post BDT 200 expense, reverse with reason, post BDT 180 correction | Net expense BDT 180; original and compensating postings visible | High | Not run | — |
+| TC-081 | F-10 | Courier batch dispute | Submit batch net not equal gross less fee; correct and supply duplicate tracking from prior match | Invalid arithmetic refused; prior matched payment cannot be matched again | High | Not run | — |
+| TC-082 | F-09 | Paid order risk hold | Flag and pay online, then request packing before review; reject order | Packing denied; rejection triggers cancellation and paid refund review once | High | Not run | — |
+| TC-083 | F-07 | Consent changes while queued | Queue recovery reminder then withdraw consent before worker sends | No reminder delivered; consent history preserved | High | Not run | — |
+| TC-084 | F-07 | Recovery replay | Consume owner-verified link, then reuse link after catalog repricing | Second consumption fails; restored basket is priced at current rates with no hold | High | Not run | — |
+| TC-085 | F-12 | Ticket message isolation | Customer A opens ticket; B attempts to fetch and reply by ID | B sees no message and cannot post | High | Not run | — |
+| TC-086 | F-02 | Privacy export access | Complete access request for A; B uses request ID and expired artifact proof | No export returned; A reauthenticates for a new scoped download | High | Not run | — |
+| TC-087 | F-02 | Privacy deletion retention | Process verified deletion request with paid orders and outstanding financial obligations | Eligible contact data anonymized, credentials revoked, required financial totals unchanged | High | Not run | — |
+| TC-088 | F-18 | Isolated recovery | Restore encrypted snapshot with integrations disabled; match stock lots, supplier obligations and statement lines | No outgoing transactional calls; all reconciled totals agree before authorized reopening | High | Not run | — |
+
+## 5. Non-functional Checks
+
+| Check | Method | Result |
+| --- | --- | --- |
+| Page speed | Compare mobile product LCP p75 against 2.5 s | Not run |
+| Responsive | Inspect 320, 768 and 1280 px in both languages | Not run |
+| Accessibility | Review keyboard flow, labels, contrast and WCAG criteria | Not run |
+| Browser support | Run critical order journeys on each target browser | Not run |
+| Security | Verify DOC-12 with two isolated users and distinct finance/privacy/staff grants | Not run |
+| Recovery | Restore snapshot and match stock lots, supplier balance, expense postings and external events | Not run |
+| Financial integrity | Reconcile posted income, COGS, expense, credit and statement events in paisa | Not run |
+| Consent suppression | Withdraw consent after queueing and prove reminder suppressed | Not run |
+
+## 6. Bug Log
+
+| ID | Description | Severity | Steps | Status | Fixed in |
+| --- | --- | --- | --- | --- | --- |
+
+No test execution recorded.
+
+## 7. Release Criteria
+
+All high-priority cases must pass. Reconcile inventory count and cost, supplier liabilities, expense corrections, COD batches and finance postings. Confirm privacy request isolation, risk gates and recovery suppression. Resolve critical and high-severity defects, confirm the security controls and verify backup recovery. Require an authorized live payment smoke test before opening online payments.
+
+## 8. Test Summary
+
+| Total | Pass | Fail | Blocked | Date | Tester |
+| --- | --- | --- | --- | --- | --- |
+| 88 | 0 | 0 | 0 | — | Unassigned |
+
+All 88 cases remain unexecuted.

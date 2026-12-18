@@ -1,0 +1,177 @@
+# 10. Task Board & Roadmap
+
+| Field | Value |
+| --- | --- |
+| Document ID | DOC-10 |
+| Phase | Build |
+| Owner | Nirob |
+| Status | Draft |
+| Version | 1.0 |
+| Created | 2026-12-18 |
+| Last updated | 2026-12-18 |
+
+## 1. Board Setup
+
+Use the tables below as the [internal task board](#3-task-list). Proposed weekly review: Thursday. Move work through Backlog → To Do → In Progress → Review → Done. Dates depend on confirmed capacity. Implement procurement and inventory together in milestone 3. Establish cost identifiers before sales, then attach delivery, refund and expense events during milestone 5. Do not activate a provider or optional reminder before the associated controls are tested. Estimates cover the first implementation slice and require refinement before commitment.
+
+## 2. Milestones
+
+| ID | Milestone | Scope (feature IDs) | Target date | Status |
+| --- | --- | --- | --- | --- |
+| M-1 | Workspace, identity, consent and audit | F-01, F-02, F-16, F-18 | Pending | To Do |
+| M-2 | Bilingual priced catalog | F-02, F-03, F-04, F-13, F-14, F-19 | Pending | To Do |
+| M-3 | Procurement, quality, stock and supplier balance | F-05, F-06, F-20 | Pending | To Do |
+| M-4 | Order, risk, checkout and collection | F-07, F-08, F-09, F-10, F-11 | Pending | To Do |
+| M-5 | Fulfillment, after-sales, finance and release | F-02, F-07, F-09, F-10, F-11, F-12, F-15, F-16, F-17, F-18, F-20 | Pending | To Do |
+
+## 3. Task List
+
+| ID | Task | Milestone | Feature | Estimate | Due | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T-001 | Bootstrap pnpm, Turbo and app scripts | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-002 | Pin the runtime and create CI checks | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-003 | Set up isolated DB, Redis and test fixtures | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-004 | Implement email registration and uniqueness | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-005 | Add one-time verification and resend | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-006 | Add customer and staff sign-in forms | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-007 | Implement refresh rotation and revocation | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-008 | Build password recovery and change forms | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-009 | Create staff role editor with last-admin protection | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-010 | Test privilege changes and session revocation | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-011 | Set up private settings and public allowlist | M-1 | F-18 | 1–2 days | Pending | To Do |
+| T-012 | Record staff mutations with actor and target | M-1 | F-18 | 1–2 days | Pending | To Do |
+| T-013 | Expose liveness and internal readiness | M-1 | F-18 | 1–2 days | Pending | To Do |
+| T-014 | Wire request logging and error redaction | M-1 | F-18 | 1–2 days | Pending | To Do |
+| T-015 | Persist outbox events with account changes | M-1 | F-16 | 1–2 days | Pending | To Do |
+| T-016 | Render verification and recovery mail in local SMTP | M-1 | F-16 | 1–2 days | Pending | To Do |
+| T-017 | Record versioned privacy consent and current preference lookup | M-1 | F-02 | 1–2 days | Pending | To Do |
+| T-018 | Create restricted backup run metadata and operational access grant | M-1 | F-18 | 1–2 days | Pending | To Do |
+| T-019 | Add profile and staff lookup views | M-2 | F-02 | 1–2 days | Pending | To Do |
+| T-020 | Seed delivery hierarchy and validate parents | M-2 | F-02 | 1–2 days | Pending | To Do |
+| T-021 | Implement address editor and default switching | M-2 | F-02 | 1–2 days | Pending | To Do |
+| T-022 | Create product drafts and category relationships | M-2 | F-03 | 1–2 days | Pending | To Do |
+| T-023 | Build size chart editor | M-2 | F-03 | 1–2 days | Pending | To Do |
+| T-024 | Validate variant combinations and generate SKU | M-2 | F-03 | 1–2 days | Pending | To Do |
+| T-025 | Add collections and featured ordering | M-2 | F-03 | 1–2 days | Pending | To Do |
+| T-026 | Build publication checks and bulk editing | M-2 | F-03 | 1–2 days | Pending | To Do |
+| T-027 | Display localized detail and related products | M-2 | F-03 | 1–2 days | Pending | To Do |
+| T-028 | Validate images and generate renditions | M-2 | F-14 | 1–2 days | Pending | To Do |
+| T-029 | Add gallery ordering and banner targets | M-2 | F-14 | 1–2 days | Pending | To Do |
+| T-030 | Link outfits to visible products | M-2 | F-14 | 1–2 days | Pending | To Do |
+| T-031 | Edit SKU prices and sale windows | M-2 | F-13 | 1–2 days | Pending | To Do |
+| T-032 | Add coupon eligibility and cap checks | M-2 | F-13 | 1–2 days | Pending | To Do |
+| T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | To Do |
+| T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | To Do |
+| T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | To Do |
+| T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | To Do |
+| T-037 | Build locale routes and switchable themes | M-2 | F-19 | 1–2 days | Pending | To Do |
+| T-038 | Publish policy and support pages | M-2 | F-19 | 1–2 days | Pending | To Do |
+| T-039 | Generate public metadata and sitemap | M-2 | F-19 | 1–2 days | Pending | To Do |
+| T-040 | Add staff route guards and fallback screens | M-2 | F-19 | 1–2 days | Pending | To Do |
+| T-041 | Build consent preference page and current-policy validation | M-2 | F-02 | 1–2 days | Pending | To Do |
+| T-042 | Create supplier records and history | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-043 | Create draft purchases with cost lines | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-044 | Confirm purchases and reject excess receipt quantities | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-045 | Create warehouses and sellable SKU balances | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-046 | Post counted receipts into quarantine | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-049 | Prove last-unit exclusion with concurrent requests | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-051 | Write receipt liability and match supplier invoices | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-052 | Record verified supplier payment and allocation | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-053 | Create per-receipt stock lots and quarantine balance | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-054 | Claim and complete inspection with accepted and rejected counts | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-055 | Record damaged movement and disposal with cost proof | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-056 | Carry original lot cost through warehouse transfer | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-057 | Create and approve supplier-return claim | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-058 | Complete supplier handover and post credit in one transaction | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-059 | Add FIFO allocation and post receipt-lot costs | M-3 | F-20 | 1–2 days | Pending | To Do |
+| T-060 | Add stock valuation by condition and warehouse | M-3 | F-20 | 1–2 days | Pending | To Do |
+| T-061 | Map zones to service areas and delivery rates | M-4 | F-11 | 1–2 days | Pending | To Do |
+| T-062 | Implement guest basket proof and item edits | M-4 | F-07 | 1–2 days | Pending | To Do |
+| T-063 | Merge lines during sign-in once | M-4 | F-07 | 1–2 days | Pending | To Do |
+| T-064 | Build wishlist and size selector | M-4 | F-07 | 1–2 days | Pending | To Do |
+| T-065 | Price a basket and show eligible delivery | M-4 | F-08 | 1–2 days | Pending | To Do |
+| T-066 | Add coupon entry and total summary | M-4 | F-08 | 1–2 days | Pending | To Do |
+| T-067 | Test stale quote rejection | M-4 | F-08 | 1–2 days | Pending | To Do |
+| T-068 | Create order, snapshots and holds together | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-069 | Protect guest receipts and account history | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-070 | Render invoice and order timeline | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-071 | Cancel orders and release holds once | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-072 | Implement COD collection records | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-073 | Open bKash sandbox session | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-074 | Verify bKash attempt against stored total | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-075 | Open SSLCommerz sandbox session | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-076 | Verify IPN independently | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-077 | Test duplicate and late callback handling | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-078 | Record verified online settlement and COD collection status | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-079 | Version deterministic order risk rules and record assessment | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-080 | Build manual review queue and block packing while pending | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-081 | Detect inactive unconverted baskets and track reminder state | M-4 | F-07 | 1–2 days | Pending | To Do |
+| T-082 | Add risk-cleared packing and FIFO carrier handover | M-5 | F-11 | 1–2 days | Pending | To Do |
+| T-083 | Test Pathao booking and tracking | M-5 | F-11 | 1–2 days | Pending | To Do |
+| T-084 | Test Steadfast booking and tracking | M-5 | F-11 | 1–2 days | Pending | To Do |
+| T-085 | Test REDX booking and tracking | M-5 | F-11 | 1–2 days | Pending | To Do |
+| T-086 | Record RTO condition, cost recovery and restocking | M-5 | F-11 | 1–2 days | Pending | To Do |
+| T-087 | Check eligibility and claimable units | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-088 | Add guest assistance and approval queue | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-089 | Inspect received returns | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-090 | Reserve equal-price replacement variants | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-091 | Track replacement dispatch | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-092 | Enforce refund caps and record provider proof | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-093 | Verify purchase before rating | M-5 | F-15 | 1–2 days | Pending | To Do |
+| T-094 | Moderate feedback and refresh the average | M-5 | F-15 | 1–2 days | Pending | To Do |
+| T-095 | Apply notification preferences and SMS delivery | M-5 | F-16 | 1–2 days | Pending | To Do |
+| T-096 | Send order, payment and delivery updates | M-5 | F-16 | 1–2 days | Pending | To Do |
+| T-097 | Send after-sales notices and test retries | M-5 | F-16 | 1–2 days | Pending | To Do |
+| T-098 | Aggregate net receipts with local date boundaries | M-5 | F-17 | 1–2 days | Pending | To Do |
+| T-099 | Calculate visit conversion and top sellers | M-5 | F-17 | 1–2 days | Pending | To Do |
+| T-100 | Render charts and customer reports | M-5 | F-17 | 1–2 days | Pending | To Do |
+| T-101 | Confirm release permissions and retention | M-5 | F-18 | 1–2 days | Pending | To Do |
+| T-102 | Rehearse isolated restore and queue recovery | M-5 | F-18 | 1–2 days | Pending | To Do |
+| T-103 | Run deployment and rollback rehearsal | M-5 | F-18 | 1–2 days | Pending | To Do |
+| T-104 | Execute end-to-end launch checks and record results | M-5 | F-09 | 1–2 days | Pending | To Do |
+| T-105 | Record COD statement headers and lines with arithmetic checks | M-5 | F-10 | 1–2 days | Pending | To Do |
+| T-106 | Match delivered COD collections and preserve unresolved lines | M-5 | F-10 | 1–2 days | Pending | To Do |
+| T-107 | Schedule bounded unmatched-line reconciliation | M-5 | F-10 | 1–2 days | Pending | To Do |
+| T-108 | Post delivered order revenue and original cost events | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-109 | Post collection fees separately from earned revenue | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-110 | Link returned and replacement units to original cost issues | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-111 | Post return cost recoveries and component refund credits | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-112 | Create expense categories and draft expense editor | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-113 | Post expense and compensating correction with audit | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-114 | Build COGS, valuation and profit views with source links | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-115 | Build net expense report by category | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-116 | Issue expiring recovery links and recheck consent at send | M-5 | F-07 | 1–2 days | Pending | To Do |
+| T-117 | Restore valid carts, reprice and flag unavailable variants | M-5 | F-07 | 1–2 days | Pending | To Do |
+| T-118 | Create customer support ticket and own list views | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-119 | Implement scoped conversations and staff replies | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-120 | Assign and resolve tickets with status notices | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-121 | Implement verified data access request and scoped export | M-5 | F-02 | 1–2 days | Pending | To Do |
+| T-122 | Implement deletion review and eligible anonymization | M-5 | F-02 | 1–2 days | Pending | To Do |
+| T-123 | Schedule retention cleanup using approved policy | M-5 | F-02 | 1–2 days | Pending | To Do |
+| T-124 | Run encrypted backup and isolated restore verification | M-5 | F-18 | 1–2 days | Pending | To Do |
+| T-125 | Show restricted backup and recovery history | M-5 | F-18 | 1–2 days | Pending | To Do |
+| T-126 | Reconcile sample end-to-end receipts, costs and profit | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-127 | Replay flagged paid order cancellation and refund review | M-5 | F-09 | 1–2 days | Pending | To Do |
+| T-128 | Test duplicate and mismatched courier statement lines | M-5 | F-10 | 1–2 days | Pending | To Do |
+| T-129 | Verify withdrawal after reminder queue and privacy export isolation | M-5 | F-02 | 1–2 days | Pending | To Do |
+
+## 4. Definition of Done
+
+The linked acceptance cases pass. Loading, error and empty states work. Include test evidence and any changed schema or API documentation. Merge the reviewed change into main.
+
+## 5. Weekly Log
+
+| Week | Planned | Done | Blocker | Next |
+| --- | --- | --- | --- | --- |
+| Pre-start | Confirm capacity and provider access | No sprint recorded | Schedule unknown | Size first milestone |
+
+## 6. Risks & Blockers
+
+| Risk | Impact | Action | Owner |
+| --- | --- | --- | --- |
+| Provider access pending | Integration tests cannot complete | Arrange test accounts and fixtures | Nirob |
+| Unknown return rules | Refund behavior cannot be signed off | Set limits before F-12 review | Nirob |
+| Stock races | Overselling | Replay last-unit test before release | Engineering |

@@ -1,0 +1,10110 @@
+# 07. API Documentation
+
+| Field | Value |
+| --- | --- |
+| Document ID | DOC-07 |
+| Phase | Design |
+| Owner | Nirob |
+| Status | Draft |
+| Version | 1.0 |
+| Created | 2026-12-18 |
+| Last updated | 2026-12-18 |
+
+## 1. API Overview
+
+| Item | Value |
+| --- | --- |
+| Base URL (local) | http://localhost:4000/api/v1 |
+| Base URL (production) | HTTPS API origin pending, same /api/v1 prefix |
+| Versioning | Major version in path |
+| Format | JSON, UTF-8. Provider callbacks use verified provider formats |
+| Auth | HttpOnly cookies and server-side permissions |
+| Pagination | Optional page and limit, default 1 and 20, maximum 100 per page |
+| Date format | ISO 8601 UTC. Date filters use inclusive local calendar dates |
+| OpenAPI file | apps/api/docs/openapi/openapi.json |
+| Postman collection | apps/api/docs/postman/SHAAJ.postman_collection.json |
+
+## 2. Authentication
+
+Passport strategies and middleware handle customer/staff sessions. Apply auth, ownership and permission middleware at protected routes; centralized error middleware follows the routers.
+
+Customer and staff logins issue separate access and refresh cookies. Proposed lifetimes are 15 minutes and 7 days. Rotate refresh proof on renewal. Validate Origin and X-CSRF-Token for browser mutations, including guest writes. Fetch GET /auth/csrf on browser startup and after session rotation. Keep its response token in memory. Browser clients send credentials automatically and omit Authorization. Staff roles below are required permissions. Each action may additionally require an approval or execution permission. Resolve the specific grant from the requested action before processing. Recheck ownership on every object lookup.
+
+Guest cart writes issue an opaque cookie. Recovery links require one-time ownership proof and must not grant order or account access. Order creation issues a separate order-scoped cookie. Registered customers use account ownership. Post-purchase self-service requires an account. Staff handle verified guest requests. Monitor access is internal only.
+
+The contract below is shared across all four HTTP frameworks. The generated files under apps/api/docs remain empty scaffold targets until their actual implementation and export are complete. See the [API artifact workflow](../apps/api/docs/README.md).
+
+## 3. Endpoint Summary
+
+| Module | Method | Path | Auth | Role | Purpose | Feature ID |
+| --- | --- | --- | --- | --- | --- | --- |
+| auth | POST | `/auth/register` | No | Public | [Register a customer](#api-001) | F-01 |
+| auth | POST | `/auth/verify` | No | Public | [Verify email](#api-002) | F-01 |
+| auth | POST | `/auth/login` | No | Public | [Start customer session](#api-003) | F-01 |
+| auth | POST | `/auth/staff/login` | No | Public | [Start staff session](#api-004) | F-01 |
+| auth | POST | `/auth/refresh` | Refresh cookie | Refresh | [Rotate session proof](#api-005) | F-01 |
+| auth | POST | `/auth/logout` | Session | Signed in | [Revoke current session](#api-006) | F-01 |
+| auth | POST | `/auth/forgot-password` | No | Public | [Request password recovery](#api-007) | F-01 |
+| auth | POST | `/auth/reset-password` | No | Public | [Replace forgotten password](#api-008) | F-01 |
+| auth | POST | `/auth/password` | Session | Signed in | [Change password](#api-009) | F-01 |
+| auth | GET | `/auth/sessions` | Session | Signed in | [List personal sessions](#api-010) | F-01 |
+| auth | DELETE | `/auth/sessions/{id}` | Session | Signed in | [Revoke selected session](#api-011) | F-01 |
+| customers | GET | `/me` | Session | Customer | [Read own profile](#api-012) | F-02 |
+| customers | PATCH | `/me` | Session | Customer | [Update profile](#api-013) | F-02 |
+| addresses | GET | `/me/addresses` | Session | Customer | [List saved addresses](#api-014) | F-02 |
+| addresses | POST | `/me/addresses` | Session | Customer | [Save an address](#api-015) | F-02 |
+| addresses | PATCH | `/me/addresses/{id}` | Session | Customer | [Change saved destination](#api-016) | F-02 |
+| addresses | DELETE | `/me/addresses/{id}` | Session | Customer | [Remove saved address](#api-017) | F-02 |
+| products | GET | `/products/{slug}` | No | Public | [Show garment details](#api-018) | F-03 |
+| search | GET | `/search` | No | Public | [Find visible garments](#api-019) | F-04 |
+| search | GET | `/search/suggestions` | No | Public | [Suggest matching names](#api-020) | F-04 |
+| inventory | POST | `/admin/inventory/adjustments` | Staff session | inventory.adjust | [Record stock correction](#api-021) | F-06 |
+| inventory | POST | `/admin/inventory/transfers` | Staff session | inventory.transfer | [Move stock between sites](#api-022) | F-06 |
+| purchases | POST | `/admin/purchases/{id}/receipts` | Staff session | purchases.receive | [Receive outstanding goods](#api-023) | F-05 |
+| cart | GET | `/cart` | Session or guest proof | Shopper | [Read current basket](#api-024) | F-07 |
+| cart | PUT | `/cart/items/{id}` | Session or guest proof | Shopper | [Set variant quantity](#api-025) | F-07 |
+| cart | DELETE | `/cart/items/{id}` | Session or guest proof | Shopper | [Remove a variant](#api-026) | F-07 |
+| cart | POST | `/cart/merge` | Session | Customer | [Merge guest basket](#api-027) | F-07 |
+| wishlist | GET | `/me/wishlist` | Session | Customer | [Read saved garments](#api-028) | F-07 |
+| wishlist | PUT | `/me/wishlist/{id}` | Session | Customer | [Save a garment](#api-029) | F-07 |
+| wishlist | DELETE | `/me/wishlist/{id}` | Session | Customer | [Remove favorite](#api-030) | F-07 |
+| checkout | POST | `/checkout/quotes` | Session or guest proof | Shopper | [Price current basket](#api-031) | F-08 |
+| orders | POST | `/orders` | Session or guest proof | Shopper | [Place order and hold units](#api-032) | F-09 |
+| orders | GET | `/me/orders` | Session | Customer | [List order history](#api-033) | F-09 |
+| orders | GET | `/orders/{id}` | Session or guest proof | Shopper | [Read receipt and timeline](#api-034) | F-09 |
+| orders | POST | `/orders/{id}/cancel` | Session or guest proof | Shopper | [Cancel before dispatch](#api-035) | F-09 |
+| orders | GET | `/orders/{id}/invoice` | Session or guest proof | Shopper | [Read invoice](#api-036) | F-09 |
+| payments | POST | `/payments/init` | Session or guest proof | Shopper | [Create gateway session](#api-037) | F-10 |
+| payments | GET | `/payments/{id}` | Session or guest proof | Shopper | [Read verified payment status](#api-038) | F-10 |
+| payments | POST | `/payments/{provider}/callback` | Verified provider | Provider | [Verify incoming payment](#api-039) | F-10 |
+| payments | POST | `/admin/payments/{id}/settlements` | Staff session | payments.reconcile | [Match COD or gateway funds](#api-040) | F-10 |
+| shipping | POST | `/shipping/{carrier}/callback` | Verified provider | Provider | [Record tracking update](#api-041) | F-11 |
+| returns | POST | `/returns` | Session | Customer | [Request return](#api-042) | F-12 |
+| exchanges | POST | `/exchanges` | Session | Customer | [Request replacement](#api-043) | F-12 |
+| refunds | POST | `/refunds` | Session | Customer | [Request repayment](#api-044) | F-12 |
+| reviews | POST | `/reviews` | Session | Customer | [Submit buyer rating](#api-045) | F-15 |
+| reviews | PATCH | `/reviews/{id}` | Session | Customer | [Revise rating](#api-046) | F-15 |
+| notifications | PATCH | `/me/preferences` | Session | Signed in | [Choose channels](#api-047) | F-16 |
+| notifications | PUT | `/me/notifications/{id}/read` | Session | Signed in | [Mark notice read](#api-048) | F-16 |
+| analytics | POST | `/visits` | No | Public | [Count a storefront visit](#api-049) | F-17 |
+| analytics | GET | `/admin/reports/{kind}` | Staff session | analytics.read | [Read sales, customer or product results](#api-050) | F-17 |
+| health | GET | `/health` | No | Public | [Check process](#api-051) | F-18 |
+| health | GET | `/health/ready` | Service identity | Monitor | [Check required dependencies](#api-052) | F-18 |
+| users | GET | `/admin/users` | Staff session | users.read | [List users](#api-053) | F-01 |
+| users | GET | `/admin/users/{id}` | Staff session | users.read | [Inspect users](#api-054) | F-01 |
+| users | POST | `/admin/users` | Staff session | users.create | [Create users](#api-055) | F-01 |
+| users | PATCH | `/admin/users/{id}` | Staff session | users.update | [Edit users](#api-056) | F-01 |
+| roles | GET | `/admin/roles` | Staff session | roles.read | [List roles](#api-057) | F-01 |
+| roles | GET | `/admin/roles/{id}` | Staff session | roles.read | [Inspect roles](#api-058) | F-01 |
+| roles | POST | `/admin/roles` | Staff session | roles.create | [Create roles](#api-059) | F-01 |
+| roles | PATCH | `/admin/roles/{id}` | Staff session | roles.update | [Edit roles](#api-060) | F-01 |
+| permissions | GET | `/admin/permissions` | Staff session | permissions.read | [List permissions](#api-061) | F-01 |
+| permissions | GET | `/admin/permissions/{id}` | Staff session | permissions.read | [Inspect permissions](#api-062) | F-01 |
+| permissions | PATCH | `/admin/permissions/{id}` | Staff session | permissions.update | [Edit permissions](#api-063) | F-01 |
+| customers | GET | `/admin/customers` | Staff session | customers.read | [List customers](#api-064) | F-02 |
+| customers | GET | `/admin/customers/{id}` | Staff session | customers.read | [Inspect customers](#api-065) | F-02 |
+| customers | PATCH | `/admin/customers/{id}` | Staff session | customers.update | [Edit customers](#api-066) | F-02 |
+| locations | GET | `/locations` | No | Public | [Browse locations](#api-067) | F-02 |
+| locations | GET | `/admin/locations` | Staff session | locations.read | [List locations](#api-068) | F-02 |
+| locations | GET | `/admin/locations/{id}` | Staff session | locations.read | [Inspect locations](#api-069) | F-02 |
+| locations | POST | `/admin/locations` | Staff session | locations.create | [Create locations](#api-070) | F-02 |
+| locations | PATCH | `/admin/locations/{id}` | Staff session | locations.update | [Edit locations](#api-071) | F-02 |
+| products | GET | `/products` | No | Public | [Browse products](#api-072) | F-03 |
+| products | GET | `/admin/products` | Staff session | products.read | [List products](#api-073) | F-03 |
+| products | GET | `/admin/products/{id}` | Staff session | products.read | [Inspect products](#api-074) | F-03 |
+| products | POST | `/admin/products` | Staff session | products.create | [Create products](#api-075) | F-03 |
+| products | PATCH | `/admin/products/{id}` | Staff session | products.update | [Edit products](#api-076) | F-03 |
+| variants | GET | `/admin/variants` | Staff session | variants.read | [List variants](#api-077) | F-03 |
+| variants | GET | `/admin/variants/{id}` | Staff session | variants.read | [Inspect variants](#api-078) | F-03 |
+| variants | POST | `/admin/variants` | Staff session | variants.create | [Create variants](#api-079) | F-03 |
+| variants | PATCH | `/admin/variants/{id}` | Staff session | variants.update | [Edit variants](#api-080) | F-03 |
+| categories | GET | `/categories` | No | Public | [Browse categories](#api-081) | F-03 |
+| categories | GET | `/categories/{slug}` | No | Public | [Open categories](#api-082) | F-03 |
+| categories | GET | `/admin/categories` | Staff session | categories.read | [List categories](#api-083) | F-03 |
+| categories | GET | `/admin/categories/{id}` | Staff session | categories.read | [Inspect categories](#api-084) | F-03 |
+| categories | POST | `/admin/categories` | Staff session | categories.create | [Create categories](#api-085) | F-03 |
+| categories | PATCH | `/admin/categories/{id}` | Staff session | categories.update | [Edit categories](#api-086) | F-03 |
+| attributes | GET | `/admin/attributes` | Staff session | attributes.read | [List attributes](#api-087) | F-03 |
+| attributes | GET | `/admin/attributes/{id}` | Staff session | attributes.read | [Inspect attributes](#api-088) | F-03 |
+| attributes | POST | `/admin/attributes` | Staff session | attributes.create | [Create attributes](#api-089) | F-03 |
+| attributes | PATCH | `/admin/attributes/{id}` | Staff session | attributes.update | [Edit attributes](#api-090) | F-03 |
+| collections | GET | `/collections` | No | Public | [Browse collections](#api-091) | F-03 |
+| collections | GET | `/collections/{slug}` | No | Public | [Open collections](#api-092) | F-03 |
+| collections | GET | `/admin/collections` | Staff session | collections.read | [List collections](#api-093) | F-03 |
+| collections | GET | `/admin/collections/{id}` | Staff session | collections.read | [Inspect collections](#api-094) | F-03 |
+| collections | POST | `/admin/collections` | Staff session | collections.create | [Create collections](#api-095) | F-03 |
+| collections | PATCH | `/admin/collections/{id}` | Staff session | collections.update | [Edit collections](#api-096) | F-03 |
+| size-guides | GET | `/size-guides` | No | Public | [Browse size-guides](#api-097) | F-03 |
+| size-guides | GET | `/admin/size-guides` | Staff session | size-guides.read | [List size-guides](#api-098) | F-03 |
+| size-guides | GET | `/admin/size-guides/{id}` | Staff session | size-guides.read | [Inspect size-guides](#api-099) | F-03 |
+| size-guides | POST | `/admin/size-guides` | Staff session | size-guides.create | [Create size-guides](#api-100) | F-03 |
+| size-guides | PATCH | `/admin/size-guides/{id}` | Staff session | size-guides.update | [Edit size-guides](#api-101) | F-03 |
+| suppliers | GET | `/admin/suppliers` | Staff session | suppliers.read | [List suppliers](#api-102) | F-05 |
+| suppliers | GET | `/admin/suppliers/{id}` | Staff session | suppliers.read | [Inspect suppliers](#api-103) | F-05 |
+| suppliers | POST | `/admin/suppliers` | Staff session | suppliers.create | [Create suppliers](#api-104) | F-05 |
+| suppliers | PATCH | `/admin/suppliers/{id}` | Staff session | suppliers.update | [Edit suppliers](#api-105) | F-05 |
+| purchases | GET | `/admin/purchases` | Staff session | purchases.read | [List purchases](#api-106) | F-05 |
+| purchases | GET | `/admin/purchases/{id}` | Staff session | purchases.read | [Inspect purchases](#api-107) | F-05 |
+| purchases | POST | `/admin/purchases` | Staff session | purchases.create | [Create purchases](#api-108) | F-05 |
+| purchases | PATCH | `/admin/purchases/{id}` | Staff session | purchases.update | [Edit purchases](#api-109) | F-05 |
+| inventory | GET | `/admin/inventory` | Staff session | inventory.read | [List inventory](#api-110) | F-06 |
+| inventory | GET | `/admin/inventory/{id}` | Staff session | inventory.read | [Inspect inventory](#api-111) | F-06 |
+| inventory | PATCH | `/admin/inventory/{id}` | Staff session | inventory.update | [Edit inventory](#api-112) | F-06 |
+| warehouses | GET | `/admin/warehouses` | Staff session | warehouses.read | [List warehouses](#api-113) | F-06 |
+| warehouses | GET | `/admin/warehouses/{id}` | Staff session | warehouses.read | [Inspect warehouses](#api-114) | F-06 |
+| warehouses | POST | `/admin/warehouses` | Staff session | warehouses.create | [Create warehouses](#api-115) | F-06 |
+| warehouses | PATCH | `/admin/warehouses/{id}` | Staff session | warehouses.update | [Edit warehouses](#api-116) | F-06 |
+| movements | GET | `/admin/movements` | Staff session | movements.read | [List movements](#api-117) | F-06 |
+| movements | GET | `/admin/movements/{id}` | Staff session | movements.read | [Inspect movements](#api-118) | F-06 |
+| orders | GET | `/admin/orders` | Staff session | orders.read | [List orders](#api-119) | F-09 |
+| orders | GET | `/admin/orders/{id}` | Staff session | orders.read | [Inspect orders](#api-120) | F-09 |
+| payments | GET | `/admin/payments` | Staff session | payments.read | [List payments](#api-121) | F-10 |
+| payments | GET | `/admin/payments/{id}` | Staff session | payments.read | [Inspect payments](#api-122) | F-10 |
+| shipping-methods | GET | `/shipping-methods` | No | Public | [Browse shipping-methods](#api-123) | F-11 |
+| shipping-methods | GET | `/admin/shipping-methods` | Staff session | shipping-methods.read | [List shipping-methods](#api-124) | F-11 |
+| shipping-methods | GET | `/admin/shipping-methods/{id}` | Staff session | shipping-methods.read | [Inspect shipping-methods](#api-125) | F-11 |
+| shipping-methods | POST | `/admin/shipping-methods` | Staff session | shipping-methods.create | [Create shipping-methods](#api-126) | F-11 |
+| shipping-methods | PATCH | `/admin/shipping-methods/{id}` | Staff session | shipping-methods.update | [Edit shipping-methods](#api-127) | F-11 |
+| zones | GET | `/admin/zones` | Staff session | zones.read | [List zones](#api-128) | F-11 |
+| zones | GET | `/admin/zones/{id}` | Staff session | zones.read | [Inspect zones](#api-129) | F-11 |
+| zones | POST | `/admin/zones` | Staff session | zones.create | [Create zones](#api-130) | F-11 |
+| zones | PATCH | `/admin/zones/{id}` | Staff session | zones.update | [Edit zones](#api-131) | F-11 |
+| shipments | GET | `/admin/shipments` | Staff session | shipments.read | [List shipments](#api-132) | F-11 |
+| shipments | GET | `/admin/shipments/{id}` | Staff session | shipments.read | [Inspect shipments](#api-133) | F-11 |
+| shipments | POST | `/admin/shipments` | Staff session | shipments.create | [Create shipments](#api-134) | F-11 |
+| returns | GET | `/admin/returns` | Staff session | returns.read | [List returns](#api-135) | F-12 |
+| returns | GET | `/admin/returns/{id}` | Staff session | returns.read | [Inspect returns](#api-136) | F-12 |
+| exchanges | GET | `/admin/exchanges` | Staff session | exchanges.read | [List exchanges](#api-137) | F-12 |
+| exchanges | GET | `/admin/exchanges/{id}` | Staff session | exchanges.read | [Inspect exchanges](#api-138) | F-12 |
+| refunds | GET | `/admin/refunds` | Staff session | refunds.read | [List refunds](#api-139) | F-12 |
+| refunds | GET | `/admin/refunds/{id}` | Staff session | refunds.read | [Inspect refunds](#api-140) | F-12 |
+| pricing | GET | `/admin/pricing` | Staff session | pricing.read | [List pricing](#api-141) | F-13 |
+| pricing | GET | `/admin/pricing/{id}` | Staff session | pricing.read | [Inspect pricing](#api-142) | F-13 |
+| pricing | POST | `/admin/pricing` | Staff session | pricing.create | [Create pricing](#api-143) | F-13 |
+| pricing | PATCH | `/admin/pricing/{id}` | Staff session | pricing.update | [Edit pricing](#api-144) | F-13 |
+| coupons | GET | `/admin/coupons` | Staff session | coupons.read | [List coupons](#api-145) | F-13 |
+| coupons | GET | `/admin/coupons/{id}` | Staff session | coupons.read | [Inspect coupons](#api-146) | F-13 |
+| coupons | POST | `/admin/coupons` | Staff session | coupons.create | [Create coupons](#api-147) | F-13 |
+| coupons | PATCH | `/admin/coupons/{id}` | Staff session | coupons.update | [Edit coupons](#api-148) | F-13 |
+| promotions | GET | `/admin/promotions` | Staff session | promotions.read | [List promotions](#api-149) | F-13 |
+| promotions | GET | `/admin/promotions/{id}` | Staff session | promotions.read | [Inspect promotions](#api-150) | F-13 |
+| promotions | POST | `/admin/promotions` | Staff session | promotions.create | [Create promotions](#api-151) | F-13 |
+| promotions | PATCH | `/admin/promotions/{id}` | Staff session | promotions.update | [Edit promotions](#api-152) | F-13 |
+| taxes | GET | `/admin/taxes` | Staff session | taxes.read | [List taxes](#api-153) | F-13 |
+| taxes | GET | `/admin/taxes/{id}` | Staff session | taxes.read | [Inspect taxes](#api-154) | F-13 |
+| taxes | POST | `/admin/taxes` | Staff session | taxes.create | [Create taxes](#api-155) | F-13 |
+| taxes | PATCH | `/admin/taxes/{id}` | Staff session | taxes.update | [Edit taxes](#api-156) | F-13 |
+| banners | GET | `/banners` | No | Public | [Browse banners](#api-157) | F-14 |
+| banners | GET | `/admin/banners` | Staff session | banners.read | [List banners](#api-158) | F-14 |
+| banners | GET | `/admin/banners/{id}` | Staff session | banners.read | [Inspect banners](#api-159) | F-14 |
+| banners | POST | `/admin/banners` | Staff session | banners.create | [Create banners](#api-160) | F-14 |
+| banners | PATCH | `/admin/banners/{id}` | Staff session | banners.update | [Edit banners](#api-161) | F-14 |
+| lookbooks | GET | `/lookbooks` | No | Public | [Browse lookbooks](#api-162) | F-14 |
+| lookbooks | GET | `/lookbooks/{slug}` | No | Public | [Open lookbooks](#api-163) | F-14 |
+| lookbooks | GET | `/admin/lookbooks` | Staff session | lookbooks.read | [List lookbooks](#api-164) | F-14 |
+| lookbooks | GET | `/admin/lookbooks/{id}` | Staff session | lookbooks.read | [Inspect lookbooks](#api-165) | F-14 |
+| lookbooks | POST | `/admin/lookbooks` | Staff session | lookbooks.create | [Create lookbooks](#api-166) | F-14 |
+| lookbooks | PATCH | `/admin/lookbooks/{id}` | Staff session | lookbooks.update | [Edit lookbooks](#api-167) | F-14 |
+| media | GET | `/admin/media` | Staff session | media.read | [List media](#api-168) | F-14 |
+| media | GET | `/admin/media/{id}` | Staff session | media.read | [Inspect media](#api-169) | F-14 |
+| media | POST | `/admin/media` | Staff session | media.create | [Create media](#api-170) | F-14 |
+| reviews | GET | `/reviews` | No | Public | [Browse reviews](#api-171) | F-15 |
+| reviews | GET | `/admin/reviews` | Staff session | reviews.read | [List reviews](#api-172) | F-15 |
+| reviews | GET | `/admin/reviews/{id}` | Staff session | reviews.read | [Inspect reviews](#api-173) | F-15 |
+| audit | GET | `/admin/audit` | Staff session | audit.read | [List audit](#api-174) | F-18 |
+| audit | GET | `/admin/audit/{id}` | Staff session | audit.read | [Inspect audit](#api-175) | F-18 |
+| settings | GET | `/settings` | No | Public | [Browse settings](#api-176) | F-18 |
+| settings | GET | `/admin/settings` | Staff session | settings.read | [List settings](#api-177) | F-18 |
+| settings | GET | `/admin/settings/{id}` | Staff session | settings.read | [Inspect settings](#api-178) | F-18 |
+| settings | POST | `/admin/settings` | Staff session | settings.create | [Create settings](#api-179) | F-18 |
+| settings | PATCH | `/admin/settings/{id}` | Staff session | settings.update | [Edit settings](#api-180) | F-18 |
+| orders | POST | `/admin/orders/{id}/actions` | Staff session | orders.transition | [Advance orders](#api-181) | F-09 |
+| payments | POST | `/admin/payments/{id}/actions` | Staff session | payments.transition | [Advance payments](#api-182) | F-10 |
+| shipments | POST | `/admin/shipments/{id}/actions` | Staff session | shipments.transition | [Advance shipments](#api-183) | F-11 |
+| returns | POST | `/admin/returns/{id}/actions` | Staff session | returns.transition | [Advance returns](#api-184) | F-12 |
+| exchanges | POST | `/admin/exchanges/{id}/actions` | Staff session | exchanges.transition | [Advance exchanges](#api-185) | F-12 |
+| refunds | POST | `/admin/refunds/{id}/actions` | Staff session | refunds.transition | [Advance refunds](#api-186) | F-12 |
+| reviews | POST | `/admin/reviews/{id}/actions` | Staff session | reviews.transition | [Advance reviews](#api-187) | F-15 |
+| returns | GET | `/me/returns` | Session | Customer | [Read own returns](#api-188) | F-12 |
+| exchanges | GET | `/me/exchanges` | Session | Customer | [Read own exchanges](#api-189) | F-12 |
+| refunds | GET | `/me/refunds` | Session | Customer | [Read own refunds](#api-190) | F-12 |
+| reviews | GET | `/me/reviews` | Session | Customer | [Read own reviews](#api-191) | F-15 |
+| notifications | GET | `/me/notifications` | Session | Signed in | [Read own notifications](#api-192) | F-16 |
+| products | PATCH | `/admin/products/batch` | Staff session | products.update | [Bulk edit products](#api-193) | F-03 |
+| pricing | PATCH | `/admin/pricing/batch` | Staff session | pricing.update | [Bulk edit pricing](#api-194) | F-13 |
+| orders | GET | `/admin/orders/{id}/invoice` | Staff session | orders.read | [Print invoice](#api-195) | F-09 |
+| auth | POST | `/auth/resend` | No | Public | [Send a replacement link](#api-196) | F-01 |
+| shipping | POST | `/admin/shipments/{id}/sync` | Staff session | shipping.sync | [Refresh tracking](#api-197) | F-11 |
+| notifications | GET | `/admin/notifications` | Staff session | notifications.read | [List staff alerts](#api-198) | F-16 |
+| payments | GET | `/admin/settlements` | Staff session | payments.reconcile | [List collections](#api-199) | F-10 |
+| Web | GET | `/sitemap` | No | Public | [List localized public URLs](#api-200) | F-19 |
+| refunds | POST | `/admin/refunds` | Staff session | refunds.create | [Start paid cancellation refund](#api-201) | F-12 |
+| returns | POST | `/admin/returns` | Staff session | returns.create | [Record an assisted guest return](#api-202) | F-12 |
+| auth | GET | `/auth/csrf` | No | Public | [Issue initial browser proof](#api-203) | F-01 |
+| Admin | GET | `/auth/me` | Session | Signed in | [Resolve current account and effective grants](#api-204) | F-19 |
+| supplier-payables | GET | `/admin/supplier-payables` | Staff session | supplier-payables.read | [List supplier balances](#api-205) | F-05 |
+| supplier-payables | GET | `/admin/supplier-payables/entries` | Staff session | supplier-payables.read | [List payable and payment history](#api-206) | F-05 |
+| supplier-payables | POST | `/admin/supplier-payables/invoices` | Staff session | supplier-payables.invoice | [Record supplier invoice](#api-207) | F-05 |
+| supplier-payables | POST | `/admin/supplier-payables/payments` | Staff session | supplier-payables.pay | [Record verified supplier payment](#api-208) | F-05 |
+| purchase-returns | GET | `/admin/purchase-returns` | Staff session | purchase-returns.read | [Find supplier returns](#api-209) | F-05 |
+| purchase-returns | GET | `/admin/purchase-returns/{id}` | Staff session | purchase-returns.read | [Inspect supplier return](#api-210) | F-05 |
+| purchase-returns | POST | `/admin/purchase-returns` | Staff session | purchase-returns.create | [Request supplier return](#api-211) | F-05 |
+| purchase-returns | POST | `/admin/purchase-returns/{id}/actions` | Staff session | purchase-returns.transition | [Review or complete supplier return](#api-212) | F-05 |
+| quality-control | GET | `/admin/quality-control/inspections` | Staff session | quality-control.read | [List receipt inspections](#api-213) | F-06 |
+| quality-control | GET | `/admin/quality-control/inspections/{id}` | Staff session | quality-control.read | [Read inspection details](#api-214) | F-06 |
+| quality-control | POST | `/admin/quality-control/inspections` | Staff session | quality-control.inspect | [Start inspection](#api-215) | F-06 |
+| quality-control | POST | `/admin/quality-control/inspections/{id}/complete` | Staff session | quality-control.complete | [Record inspection result](#api-216) | F-06 |
+| inventory | GET | `/admin/inventory/damaged-stock` | Staff session | inventory.read | [List damaged stock](#api-217) | F-06 |
+| inventory | POST | `/admin/inventory/damaged-stock/actions` | Staff session | inventory.damage | [Record damaged stock or disposal](#api-218) | F-06 |
+| cart | GET | `/admin/abandoned-carts` | Staff session | cart.recovery.read | [List inactive baskets](#api-219) | F-07 |
+| cart | POST | `/admin/abandoned-carts/{id}/remind` | Staff session | cart.recovery.send | [Queue a recovery reminder](#api-220) | F-07 |
+| cart | POST | `/cart/recover` | Session or guest proof | Shopper | [Restore a recoverable cart](#api-221) | F-07 |
+| fraud-prevention | GET | `/admin/risk-rules` | Staff session | fraud-prevention.rules.read | [List risk rule versions](#api-222) | F-09 |
+| fraud-prevention | POST | `/admin/risk-rules` | Staff session | fraud-prevention.rules.update | [Create a rule version](#api-223) | F-09 |
+| fraud-prevention | PATCH | `/admin/risk-rules/{id}` | Staff session | fraud-prevention.rules.update | [Activate or retire a rule](#api-224) | F-09 |
+| fraud-prevention | GET | `/admin/risk-reviews` | Staff session | fraud-prevention.review | [List orders awaiting risk review](#api-225) | F-09 |
+| fraud-prevention | GET | `/admin/risk-reviews/{id}` | Staff session | fraud-prevention.review | [Read a risk assessment](#api-226) | F-09 |
+| fraud-prevention | POST | `/admin/risk-reviews/{id}/actions` | Staff session | fraud-prevention.decide | [Approve or reject a flagged order](#api-227) | F-09 |
+| payments | GET | `/admin/cod-settlements` | Staff session | payments.reconcile | [List courier settlement statements](#api-228) | F-10 |
+| payments | GET | `/admin/cod-settlements/{id}` | Staff session | payments.reconcile | [Inspect courier statement matching](#api-229) | F-10 |
+| payments | POST | `/admin/cod-settlements` | Staff session | payments.reconcile | [Record courier statement](#api-230) | F-10 |
+| payments | POST | `/admin/cod-settlements/{id}/reconcile` | Staff session | payments.reconcile | [Match courier statement](#api-231) | F-10 |
+| support | GET | `/me/support/tickets` | Session | Customer | [List own support tickets](#api-232) | F-12 |
+| support | POST | `/me/support/tickets` | Session | Customer | [Open support ticket](#api-233) | F-12 |
+| support | GET | `/me/support/tickets/{id}` | Session | Customer | [Read ticket conversation](#api-234) | F-12 |
+| support | POST | `/me/support/tickets/{id}/messages` | Session | Customer | [Reply to own ticket](#api-235) | F-12 |
+| support | GET | `/admin/support/tickets` | Staff session | support.read | [List staff ticket queue](#api-236) | F-12 |
+| support | GET | `/admin/support/tickets/{id}` | Staff session | support.read | [Read authorized conversation](#api-237) | F-12 |
+| support | POST | `/admin/support/tickets/{id}/messages` | Staff session | support.reply | [Reply as staff](#api-238) | F-12 |
+| support | PATCH | `/admin/support/tickets/{id}` | Staff session | support.assign | [Assign or change ticket state](#api-239) | F-12 |
+| privacy | GET | `/me/privacy` | Session | Customer | [Read current privacy preferences](#api-240) | F-02 |
+| privacy | PUT | `/me/privacy/consents/{purpose}` | Session | Customer | [Record consent preference](#api-241) | F-02 |
+| privacy | GET | `/me/privacy/data-requests` | Session | Customer | [List own personal data requests](#api-242) | F-02 |
+| privacy | POST | `/me/privacy/data-requests` | Session | Customer | [Request data access or deletion](#api-243) | F-02 |
+| privacy | GET | `/me/privacy/data-requests/{id}/download` | Session | Customer | [Download prepared personal data](#api-244) | F-02 |
+| privacy | GET | `/admin/consent-records` | Staff session | privacy.read | [Review consent records](#api-245) | F-02 |
+| privacy | GET | `/admin/privacy-requests` | Staff session | privacy.review | [List personal data requests](#api-246) | F-02 |
+| privacy | GET | `/admin/privacy-requests/{id}` | Staff session | privacy.review | [Review request details](#api-247) | F-02 |
+| privacy | POST | `/admin/privacy-requests/{id}/actions` | Staff session | privacy.resolve | [Resolve a verified request](#api-248) | F-02 |
+| health | GET | `/admin/backup-runs` | Staff session | backup.read | [List backup and restore verification results](#api-249) | F-18 |
+| finance | GET | `/admin/finance/overview` | Staff session | finance.read | [Review operational finance totals](#api-250) | F-20 |
+| finance | GET | `/admin/finance/cogs` | Staff session | finance.read | [Read cost of goods sold](#api-251) | F-20 |
+| finance | GET | `/admin/finance/inventory-valuation` | Staff session | finance.read | [Read inventory cost by condition](#api-252) | F-20 |
+| finance | GET | `/admin/finance/profit-loss` | Staff session | finance.read | [Read operating profit and loss](#api-253) | F-20 |
+| finance | GET | `/admin/finance/events` | Staff session | finance.read | [Trace posted financial events](#api-254) | F-20 |
+| expenses | GET | `/admin/expense-categories` | Staff session | expenses.read | [List expense classifications](#api-255) | F-20 |
+| expenses | POST | `/admin/expense-categories` | Staff session | expenses.category | [Create expense category](#api-256) | F-20 |
+| expenses | PATCH | `/admin/expense-categories/{id}` | Staff session | expenses.category | [Edit expense classification](#api-257) | F-20 |
+| expenses | GET | `/admin/expenses` | Staff session | expenses.read | [List expense records](#api-258) | F-20 |
+| expenses | GET | `/admin/expenses/{id}` | Staff session | expenses.read | [Read expense detail](#api-259) | F-20 |
+| expenses | POST | `/admin/expenses` | Staff session | expenses.create | [Record draft expense](#api-260) | F-20 |
+| expenses | PATCH | `/admin/expenses/{id}` | Staff session | expenses.update | [Edit draft expense](#api-261) | F-20 |
+| expenses | POST | `/admin/expenses/{id}/actions` | Staff session | expenses.post | [Post or correct expense](#api-262) | F-20 |
+| quality-control | POST | `/admin/quality-control/inspections/{id}/cancel` | Staff session | quality-control.inspect | [Cancel incomplete inspection](#api-263) | F-06 |
+| supplier-payables | GET | `/admin/supplier-payables/invoices` | Staff session | supplier-payables.read | [List matched supplier invoices](#api-264) | F-05 |
+| finance | GET | `/admin/finance/expense-report` | Staff session | finance.read | [Summarize costs by expense category](#api-265) | F-20 |
+
+## 4. Endpoint Detail
+
+Examples use synthetic data. All successful operations below return 200. IDs are UUIDs. Amounts are integer paisa. Locales are bn and en. Query fields are optional except search q, report dates and delivery location. Finance valuation is a current snapshot. All money is in paisa; signed totals can be negative. Report dates are YYYY-MM-DD. Action-specific fields below are conditional; other input fields are rejected. Date ranges include both endpoints in Asia/Dhaka. Sort by priceAsc, priceDesc, newest or bestSelling. Only the specified keys are accepted. PATCH accepts any nonempty writable subset. Inputs are required unless marked optional. Collection counts apply after filtering. A scoped retry key binds the actor, operation and body hash. Return the original result on an exact replay. A different body with the same key fails.
+
+### API-001
+
+**`POST /auth/register`** — Register a customer.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "email": "buyer@example.com",
+  "password": "synthetic-test-only",
+  "name": "Navy shirt"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Normalize email and return the same acknowledgement on duplicate registration and apply the password policy in DOC-12.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-002
+
+**`POST /auth/verify`** — Verify email.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "token": "synthetic-proof"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Consume an unexpired verification token once.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-003
+
+**`POST /auth/login`** — Start customer session.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "email": "buyer@example.com",
+  "password": "synthetic-test-only"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt"
+}
+```
+
+- **Validation rules** — Check active customer credentials and set cookies.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-004
+
+**`POST /auth/staff/login`** — Start staff session.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "email": "buyer@example.com",
+  "password": "synthetic-test-only"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt"
+}
+```
+
+- **Validation rules** — Require an active staff grant and set staff cookies.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-005
+
+**`POST /auth/refresh`** — Rotate session proof.
+
+- **Auth / Role** — Refresh cookie · Refresh
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "expiresAt": "2027-01-01T00:15:00Z"
+}
+```
+
+- **Validation rules** — Reject reuse and revoke the affected session family.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-006
+
+**`POST /auth/logout`** — Revoke current session.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Clear cookies and invalidate refresh proof.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-007
+
+**`POST /auth/forgot-password`** — Request password recovery.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "email": "buyer@example.com"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Respond identically for unknown accounts.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-008
+
+**`POST /auth/reset-password`** — Replace forgotten password.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "token": "synthetic-proof",
+  "password": "synthetic-test-only"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Consume recovery proof and revoke sessions and apply the password policy in DOC-12.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-009
+
+**`POST /auth/password`** — Change password.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "currentPassword": "synthetic-old-only",
+  "password": "synthetic-test-only"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Verify current password before revoking previous sessions and apply the password policy in DOC-12.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-010
+
+**`GET /auth/sessions`** — List personal sessions.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "expiresAt": "2027-01-01T00:15:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Exclude session secrets.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-011
+
+**`DELETE /auth/sessions/{id}`** — Revoke selected session.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Only the session owner may revoke it.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-012
+
+**`GET /me`** — Read own profile.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "email": "buyer@example.com"
+}
+```
+
+- **Validation rules** — Resolve current customer only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-013
+
+**`PATCH /me`** — Update profile.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "locale": "bn"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "locale": "bn"
+}
+```
+
+- **Validation rules** — Accept bn or en and a Bangladesh mobile number.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-014
+
+**`GET /me/addresses`** — List saved addresses.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "street": "Road 4",
+      "recipient": "Asha",
+      "phone": "+8801700000000",
+      "kind": "shipping",
+      "isDefault": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Restrict to current customer.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-015
+
+**`POST /me/addresses`** — Save an address.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "street": "Road 4",
+  "recipient": "Asha",
+  "phone": "+8801700000000",
+  "kind": "shipping",
+  "isDefault": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Validate active location chain and switch default atomically.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-016
+
+**`PATCH /me/addresses/{id}`** — Change saved destination.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "street": "Road 4",
+  "recipient": "Asha",
+  "phone": "+8801700000000",
+  "kind": "shipping",
+  "isDefault": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Preserve historical orders and enforce ownership.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-017
+
+**`DELETE /me/addresses/{id}`** — Remove saved address.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Never alter previous order snapshots.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-018
+
+**`GET /products/{slug}`** — Show garment details.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — slug
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "description": "Summer cotton",
+  "options": {
+    "size": "M",
+    "color": "Navy"
+  },
+  "variants": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "sku": "SH-NV-M",
+      "price": 100000,
+      "available": 2
+    }
+  ],
+  "images": [
+    "https://example.com/shirt.webp"
+  ],
+  "guide": {
+    "unit": "cm",
+    "chest": 96
+  },
+  "related": [],
+  "price": 100000,
+  "averageRating": 5
+}
+```
+
+- **Validation rules** — Published garments only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-019
+
+**`GET /search`** — Find visible garments.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — q, size, color, category, minPrice, maxPrice, available, sort, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "name": "Navy shirt",
+      "price": 100000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — All selected options must match the same active SKU.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-020
+
+**`GET /search/suggestions`** — Suggest matching names.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "slug": "navy-shirt",
+      "name": "Navy shirt"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Limit to ten published matches.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-021
+
+**`POST /admin/inventory/adjustments`** — Record stock correction.
+
+- **Auth / Role** — Staff session · inventory.adjust
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "stockId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "delta": 1,
+  "reason": "Wrong size",
+  "lotId": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "available": 5
+}
+```
+
+- **Validation rules** — Require a nonzero signed delta and preserve reserved units; identify receipt provenance and document cost basis for corrections; upward correction requires historical receipt lot and verified reason.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+
+### API-022
+
+**`POST /admin/inventory/transfers`** — Move stock between sites.
+
+- **Auth / Role** — Staff session · inventory.transfer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "stockId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "targetId": "11db933b-f87d-4a12-b0b6-16febb171812",
+  "quantity": 1,
+  "reason": "Wrong size"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Distinct stock rows for the same SKU with enough free units; preserve receipt-lot cost and condition.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+
+### API-023
+
+**`POST /admin/purchases/{id}/receipts`** — Receive outstanding goods.
+
+- **Auth / Role** — Staff session · purchases.receive
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 1,
+  "reference": "PO-101"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 1,
+  "status": "confirmed",
+  "quarantineAdded": 1
+}
+```
+
+- **Validation rules** — Line belongs to this purchase and count fits outstanding units; place units in quarantine and post receipt liability exactly once using frozen purchase unit cost.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Receipt exceeds remaining units |
+
+### API-024
+
+**`GET /cart`** — Read current basket.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "unitPrice": 100000
+    }
+  ],
+  "subtotal": 100000
+}
+```
+
+- **Validation rules** — Start an empty guest basket on first add.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-025
+
+**`PUT /cart/items/{id}`** — Set variant quantity.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "quantity": 1
+}
+```
+
+**Success response (200)**
+```json
+{
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "unitPrice": 100000
+    }
+  ],
+  "subtotal": 100000
+}
+```
+
+- **Validation rules** — ID identifies a sellable variant and quantity is positive.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-026
+
+**`DELETE /cart/items/{id}`** — Remove a variant.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — ID identifies a variant in this basket.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-027
+
+**`POST /cart/merge`** — Merge guest basket.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "unitPrice": 100000
+    }
+  ],
+  "subtotal": 100000
+}
+```
+
+- **Validation rules** — Consume guest proof once and flag excess quantity.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-028
+
+**`GET /me/wishlist`** — Read saved garments.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "slug": "navy-shirt"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Owner only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-029
+
+**`PUT /me/wishlist/{id}`** — Save a garment.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "productId": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — ID identifies a published product.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-030
+
+**`DELETE /me/wishlist/{id}`** — Remove favorite.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Delete only the owned link.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-031
+
+**`POST /checkout/quotes`** — Price current basket.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "address": {
+    "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
+    "recipient": "Asha",
+    "street": "Road 4",
+    "phone": "+8801700000000"
+  },
+  "methodId": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "subtotal": 100000,
+  "discount": 0,
+  "tax": 0,
+  "fee": 5000,
+  "total": 105000,
+  "expiresAt": "2027-01-01T00:15:00Z",
+  "methods": [
+    "cod",
+    "bkash"
+  ]
+}
+```
+
+- **Validation rules** — Validate zone, stock, coupon and active prices. Pass a coupon code only when applying a discount. Coupon is optional.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Price changed or address ineligible |
+
+### API-032
+
+**`POST /orders`** — Place order and hold units.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "quoteId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "provider": "bkash"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "orderNumber": "SH-104",
+  "status": "awaiting_payment",
+  "total": 105000,
+  "riskStatus": "pending"
+}
+```
+
+- **Validation rules** — Require owned unexpired quote. Reprice and reserve atomically. COD starts confirmed; evaluate risk on placement and require review clearance before packing. Accepted provider values are cod, bkash and sslcommerz when enabled.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Quote expired, stock changed or order state advanced |
+
+### API-033
+
+**`GET /me/orders`** — List order history.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "orderNumber": "SH-104",
+      "status": "pending",
+      "total": 105000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Own orders only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-034
+
+**`GET /orders/{id}`** — Read receipt and timeline.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "orderNumber": "SH-104",
+  "status": "dispatched",
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "unitPrice": 100000
+    }
+  ],
+  "total": 105000,
+  "events": [
+    {
+      "status": "confirmed"
+    },
+    {
+      "status": "packed"
+    },
+    {
+      "status": "dispatched"
+    }
+  ],
+  "tracking": "TEST-104"
+}
+```
+
+- **Validation rules** — Require owner session or scoped order cookie.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-035
+
+**`POST /orders/{id}/cancel`** — Cancel before dispatch.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "reason": "Wrong size"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Lock order and release once. Queue paid cancellation for refund review.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Quote expired, stock changed or order state advanced |
+
+### API-036
+
+**`GET /orders/{id}/invoice`** — Read invoice.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "orderNumber": "SH-104",
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "unitPrice": 100000
+    }
+  ],
+  "address": {
+    "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
+    "recipient": "Asha",
+    "street": "Road 4",
+    "phone": "+8801700000000"
+  },
+  "subtotal": 100000,
+  "discount": 0,
+  "tax": 0,
+  "fee": 5000,
+  "total": 105000
+}
+```
+
+- **Validation rules** — Only confirmed or fulfilled orders owned by caller.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-037
+
+**`POST /payments/init`** — Create gateway session.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "provider": "bkash"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "url": "https://example.com/test",
+  "expiresAt": "2027-01-01T00:15:00Z"
+}
+```
+
+- **Validation rules** — Use stored BDT total for an owned unpaid order with live hold. Enabled values are bkash and sslcommerz.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+
+### API-038
+
+**`GET /payments/{id}`** — Read verified payment status.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "paid",
+  "amount": 105000,
+  "provider": "bkash"
+}
+```
+
+- **Validation rules** — Resolve owner via order.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-039
+
+**`POST /payments/{provider}/callback`** — Verify incoming payment.
+
+- **Auth / Role** — Verified provider · Provider
+- **Path parameters** — provider
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "reference": "PO-101",
+  "eventId": "event-33",
+  "status": "paid"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Validate at source. Deduplicate reference and event before credit.
+- **Idempotent?** Yes, duplicate provider events are acknowledged without replaying effects.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Invalid provider proof |
+| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+
+### API-040
+
+**`POST /admin/payments/{id}/settlements`** — Match COD or gateway funds.
+
+- **Auth / Role** — Staff session · payments.reconcile
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "reference": "PO-101",
+  "gross": 105000,
+  "fee": 2000,
+  "net": 103000
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — For online payments only. Verify amount and fee; use the COD statement workflow for courier collections.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+
+### API-041
+
+**`POST /shipping/{carrier}/callback`** — Record tracking update.
+
+- **Auth / Role** — Verified provider · Provider
+- **Path parameters** — carrier
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "tracking": "TEST-104",
+  "eventId": "event-33",
+  "status": "delivered"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Verify carrier and tracking, reject backward transitions.
+- **Idempotent?** Yes, duplicate provider events are acknowledged without replaying effects.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Invalid provider proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-042
+
+**`POST /returns`** — Request return.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 1,
+  "reason": "Wrong size"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Check ownership, delivery, policy window and unclaimed quantity.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-043
+
+**`POST /exchanges`** — Request replacement.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 1,
+  "reason": "Wrong size",
+  "variantId": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Create linked return and require same garment and price.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-044
+
+**`POST /refunds`** — Request repayment.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "returnId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reason": "Wrong size"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Derive amount from eligible owned return and original payment.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-045
+
+**`POST /reviews`** — Submit buyer rating.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "stars": 5,
+  "body": "Fits as measured"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — One review per owned delivered line, stars 1 to 5.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-046
+
+**`PATCH /reviews/{id}`** — Revise rating.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "stars": 5,
+  "body": "Fits as measured"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Owner only. Reopen moderation.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-047
+
+**`PATCH /me/preferences`** — Choose channels.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "emailEnabled": true,
+  "smsEnabled": false
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Required security alerts remain enabled.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-048
+
+**`PUT /me/notifications/{id}/read`** — Mark notice read.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Owner only.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-049
+
+**`POST /visits`** — Count a storefront visit.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "visitKey": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Deduplicate a random visit key and associate the basket on conversion.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-050
+
+**`GET /admin/reports/{kind}`** — Read sales, customer or product results.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Path parameters** — kind
+- **Query parameters** — from, to
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "orders": 1,
+  "revenue": 105000,
+  "visits": 3,
+  "series": [
+    {
+      "date": "2027-01-01",
+      "amount": 105000
+    }
+  ],
+  "distinctCustomers": 1,
+  "topProducts": [
+    {
+      "sku": "SH-NV-M",
+      "units": 1
+    }
+  ],
+  "conversionRate": 0.3333
+}
+```
+
+- **Validation rules** — Use Asia/Dhaka dates and exclude repeated receipts and count distinct converted visits divided by visits in the selected period (kind = sales, customers or products) (start date must not exceed end date).
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-051
+
+**`GET /health`** — Check process.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "ok": true
+}
+```
+
+- **Validation rules** — No dependency details.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 503 | UNAVAILABLE | Service unavailable | Probe failed |
+
+### API-052
+
+**`GET /health/ready`** — Check required dependencies.
+
+- **Auth / Role** — Service identity · Monitor
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "ok": true
+}
+```
+
+- **Validation rules** — Return 503 when PostgreSQL or Redis is unavailable.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 503 | UNAVAILABLE | Service unavailable | Probe failed |
+
+### API-053
+
+**`GET /admin/users`** — List users.
+
+- **Auth / Role** — Staff session · users.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "email": "buyer@example.com",
+      "roleIds": [
+        "11db933b-f87d-4a12-b0b6-16febb171810"
+      ],
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-054
+
+**`GET /admin/users/{id}`** — Inspect users.
+
+- **Auth / Role** — Staff session · users.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "email": "buyer@example.com",
+  "roleIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-055
+
+**`POST /admin/users`** — Create users.
+
+- **Auth / Role** — Staff session · users.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "email": "buyer@example.com",
+  "roleIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Prevent privilege escalation and disabling the last admin.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-056
+
+**`PATCH /admin/users/{id}`** — Edit users.
+
+- **Auth / Role** — Staff session · users.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "email": "buyer@example.com",
+  "roleIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Prevent privilege escalation and disabling the last admin.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-057
+
+**`GET /admin/roles`** — List roles.
+
+- **Auth / Role** — Staff session · roles.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "permissions": [
+        "products.read"
+      ]
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-058
+
+**`GET /admin/roles/{id}`** — Inspect roles.
+
+- **Auth / Role** — Staff session · roles.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "permissions": [
+    "products.read"
+  ]
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-059
+
+**`POST /admin/roles`** — Create roles.
+
+- **Auth / Role** — Staff session · roles.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "permissions": [
+    "products.read"
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Grant only delegable permissions.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-060
+
+**`PATCH /admin/roles/{id}`** — Edit roles.
+
+- **Auth / Role** — Staff session · roles.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "permissions": [
+    "products.read"
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Grant only delegable permissions.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-061
+
+**`GET /admin/permissions`** — List permissions.
+
+- **Auth / Role** — Staff session · permissions.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "code": "DHA",
+      "description": "Summer cotton"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "code": "products.read",
+  "description": "Read staff catalog"
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-062
+
+**`GET /admin/permissions/{id}`** — Inspect permissions.
+
+- **Auth / Role** — Staff session · permissions.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "code": "products.read",
+  "description": "Read staff catalog"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-063
+
+**`PATCH /admin/permissions/{id}`** — Edit permissions.
+
+- **Auth / Role** — Staff session · permissions.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "description": "Read staff catalog"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Permission code is immutable.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-064
+
+**`GET /admin/customers`** — List customers.
+
+- **Auth / Role** — Staff session · customers.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "phone": "+8801700000000",
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-065
+
+**`GET /admin/customers/{id}`** — Inspect customers.
+
+- **Auth / Role** — Staff session · customers.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "active": true,
+  "orders": [
+    {
+      "number": "SH-104",
+      "status": "confirmed"
+    }
+  ]
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-066
+
+**`PATCH /admin/customers/{id}`** — Edit customers.
+
+- **Auth / Role** — Staff session · customers.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Status changes revoke disabled access.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-067
+
+**`GET /locations`** — Browse locations.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "code": "DHA",
+      "level": "district",
+      "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "level": "division",
+  "parentId": null
+}
+```
+
+- **Validation rules** — Omit parentId for divisions and reject cycles.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-068
+
+**`GET /admin/locations`** — List locations.
+
+- **Auth / Role** — Staff session · locations.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "code": "DHA",
+      "level": "district",
+      "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-069
+
+**`GET /admin/locations/{id}`** — Inspect locations.
+
+- **Auth / Role** — Staff session · locations.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "code": "DHA",
+  "level": "district",
+  "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-070
+
+**`POST /admin/locations`** — Create locations.
+
+- **Auth / Role** — Staff session · locations.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "code": "DHA",
+  "level": "district",
+  "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Omit parentId for divisions and reject cycles.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-071
+
+**`PATCH /admin/locations/{id}`** — Edit locations.
+
+- **Auth / Role** — Staff session · locations.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "code": "DHA",
+  "level": "district",
+  "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Omit parentId for divisions and reject cycles.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-072
+
+**`GET /products`** — Browse products.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — category, collection, sort, featured, sale, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "price": 100000,
+      "featured": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "available": true,
+  "thumbnail": "https://example.com/shirt.webp"
+}
+```
+
+- **Validation rules** — Publish only with an image and priced active SKU.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-073
+
+**`GET /admin/products`** — List products.
+
+- **Auth / Role** — Staff session · products.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "price": 100000,
+      "featured": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-074
+
+**`GET /admin/products/{id}`** — Inspect products.
+
+- **Auth / Role** — Staff session · products.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "details": {
+    "fit": "Regular"
+  },
+  "categoryIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "mediaIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "sizeGuideId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "featured": true,
+  "status": "published"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-075
+
+**`POST /admin/products`** — Create products.
+
+- **Auth / Role** — Staff session · products.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "details": {
+    "fit": "Regular"
+  },
+  "categoryIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "mediaIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "sizeGuideId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "featured": true,
+  "status": "draft"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Publish only with an image and priced active SKU.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-076
+
+**`PATCH /admin/products/{id}`** — Edit products.
+
+- **Auth / Role** — Staff session · products.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "details": {
+    "fit": "Regular"
+  },
+  "categoryIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "mediaIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "sizeGuideId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "featured": true,
+  "status": "published"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Publish only with an image and priced active SKU.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-077
+
+**`GET /admin/variants`** — List variants.
+
+- **Auth / Role** — Staff session · variants.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "sku": "SH-NV-M",
+      "options": {
+        "size": "M",
+        "color": "Navy"
+      },
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-078
+
+**`GET /admin/variants/{id}`** — Inspect variants.
+
+- **Auth / Role** — Staff session · variants.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "sku": "SH-NV-M",
+  "options": {
+    "size": "M",
+    "color": "Navy"
+  },
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-079
+
+**`POST /admin/variants`** — Create variants.
+
+- **Auth / Role** — Staff session · variants.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "sku": "SH-NV-M",
+  "options": {
+    "size": "M",
+    "color": "Navy"
+  },
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Unique SKU and option combination, omit sku to generate.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-080
+
+**`PATCH /admin/variants/{id}`** — Edit variants.
+
+- **Auth / Role** — Staff session · variants.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "sku": "SH-NV-M",
+  "options": {
+    "size": "M",
+    "color": "Navy"
+  },
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Unique SKU and option combination, omit sku to generate.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-081
+
+**`GET /categories`** — Browse categories.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "featured": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Optional parent must not form a loop.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-082
+
+**`GET /categories/{slug}`** — Open categories.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — slug
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "featured": true
+}
+```
+
+- **Validation rules** — Optional parent must not form a loop.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-083
+
+**`GET /admin/categories`** — List categories.
+
+- **Auth / Role** — Staff session · categories.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "featured": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-084
+
+**`GET /admin/categories/{id}`** — Inspect categories.
+
+- **Auth / Role** — Staff session · categories.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "featured": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-085
+
+**`POST /admin/categories`** — Create categories.
+
+- **Auth / Role** — Staff session · categories.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "featured": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Optional parent must not form a loop.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-086
+
+**`PATCH /admin/categories/{id}`** — Edit categories.
+
+- **Auth / Role** — Staff session · categories.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "parentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "featured": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Optional parent must not form a loop.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-087
+
+**`GET /admin/attributes`** — List attributes.
+
+- **Auth / Role** — Staff session · attributes.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "choices": [
+        "M",
+        "L"
+      ]
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-088
+
+**`GET /admin/attributes/{id}`** — Inspect attributes.
+
+- **Auth / Role** — Staff session · attributes.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "choices": [
+    "M",
+    "L"
+  ]
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-089
+
+**`POST /admin/attributes`** — Create attributes.
+
+- **Auth / Role** — Staff session · attributes.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "choices": [
+    "M",
+    "L"
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Keep choices referenced by active variants.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-090
+
+**`PATCH /admin/attributes/{id}`** — Edit attributes.
+
+- **Auth / Role** — Staff session · attributes.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "choices": [
+    "M",
+    "L"
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Keep choices referenced by active variants.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-091
+
+**`GET /collections`** — Browse collections.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "items": [
+        {
+          "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "position": 1
+        }
+      ],
+      "startsAt": "2027-01-01T00:00:00Z",
+      "endsAt": "2027-02-01T00:00:00Z",
+      "featured": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Require an ordered list of published products.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-092
+
+**`GET /collections/{slug}`** — Open collections.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — slug
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "items": [
+    {
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z",
+  "featured": true
+}
+```
+
+- **Validation rules** — Require an ordered list of published products.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-093
+
+**`GET /admin/collections`** — List collections.
+
+- **Auth / Role** — Staff session · collections.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "items": [
+        {
+          "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "position": 1
+        }
+      ],
+      "startsAt": "2027-01-01T00:00:00Z",
+      "endsAt": "2027-02-01T00:00:00Z",
+      "featured": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-094
+
+**`GET /admin/collections/{id}`** — Inspect collections.
+
+- **Auth / Role** — Staff session · collections.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "items": [
+    {
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z",
+  "featured": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-095
+
+**`POST /admin/collections`** — Create collections.
+
+- **Auth / Role** — Staff session · collections.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "items": [
+    {
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z",
+  "featured": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Require an ordered list of published products.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-096
+
+**`PATCH /admin/collections/{id}`** — Edit collections.
+
+- **Auth / Role** — Staff session · collections.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "items": [
+    {
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z",
+  "featured": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Require an ordered list of published products.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-097
+
+**`GET /size-guides`** — Browse size-guides.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "unit": "cm",
+      "rows": [
+        {
+          "size": "M",
+          "chest": 96
+        }
+      ]
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Use positive measurements and one unit per chart.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-098
+
+**`GET /admin/size-guides`** — List size-guides.
+
+- **Auth / Role** — Staff session · size-guides.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "unit": "cm",
+      "rows": [
+        {
+          "size": "M",
+          "chest": 96
+        }
+      ]
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-099
+
+**`GET /admin/size-guides/{id}`** — Inspect size-guides.
+
+- **Auth / Role** — Staff session · size-guides.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "unit": "cm",
+  "rows": [
+    {
+      "size": "M",
+      "chest": 96
+    }
+  ]
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-100
+
+**`POST /admin/size-guides`** — Create size-guides.
+
+- **Auth / Role** — Staff session · size-guides.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "unit": "cm",
+  "rows": [
+    {
+      "size": "M",
+      "chest": 96
+    }
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Use positive measurements and one unit per chart.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-101
+
+**`PATCH /admin/size-guides/{id}`** — Edit size-guides.
+
+- **Auth / Role** — Staff session · size-guides.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "unit": "cm",
+  "rows": [
+    {
+      "size": "M",
+      "chest": 96
+    }
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Use positive measurements and one unit per chart.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-102
+
+**`GET /admin/suppliers`** — List suppliers.
+
+- **Auth / Role** — Staff session · suppliers.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "phone": "+8801700000000",
+      "email": "buyer@example.com",
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-103
+
+**`GET /admin/suppliers/{id}`** — Inspect suppliers.
+
+- **Auth / Role** — Staff session · suppliers.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "email": "buyer@example.com",
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-104
+
+**`POST /admin/suppliers`** — Create suppliers.
+
+- **Auth / Role** — Staff session · suppliers.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "email": "buyer@example.com",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Preserve purchase history on deactivation.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-105
+
+**`PATCH /admin/suppliers/{id}`** — Edit suppliers.
+
+- **Auth / Role** — Staff session · suppliers.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "phone": "+8801700000000",
+  "email": "buyer@example.com",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Preserve purchase history on deactivation.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-106
+
+**`GET /admin/purchases`** — List purchases.
+
+- **Auth / Role** — Staff session · purchases.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "reference": "PO-101",
+      "lineItems": [
+        {
+          "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "quantity": 10,
+          "cost": 60000
+        }
+      ],
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-107
+
+**`GET /admin/purchases/{id}`** — Inspect purchases.
+
+- **Auth / Role** — Staff session · purchases.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reference": "PO-101",
+  "lineItems": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 10,
+      "cost": 60000
+    }
+  ],
+  "status": "confirmed",
+  "receivedQuantity": 6,
+  "quarantinedQuantity": 6
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-108
+
+**`POST /admin/purchases`** — Create purchases.
+
+- **Auth / Role** — Staff session · purchases.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reference": "PO-101",
+  "lineItems": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 10,
+      "cost": 60000
+    }
+  ],
+  "status": "draft"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Only edit draft lines and require positive counts.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Receipt exceeds remaining units |
+
+### API-109
+
+**`PATCH /admin/purchases/{id}`** — Edit purchases.
+
+- **Auth / Role** — Staff session · purchases.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reference": "PO-101",
+  "lineItems": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 10,
+      "cost": 60000
+    }
+  ],
+  "status": "draft"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Only edit draft lines and require positive counts.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Receipt exceeds remaining units |
+
+### API-110
+
+**`GET /admin/inventory`** — List inventory.
+
+- **Auth / Role** — Staff session · inventory.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "onHand": 5,
+      "reserved": 1,
+      "threshold": 2,
+      "quarantine": 2,
+      "damaged": 1
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "available": 4,
+  "onHand": 5,
+  "reserved": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-111
+
+**`GET /admin/inventory/{id}`** — Inspect inventory.
+
+- **Auth / Role** — Staff session · inventory.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "threshold": 2,
+  "onHand": 5,
+  "reserved": 1
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-112
+
+**`PATCH /admin/inventory/{id}`** — Edit inventory.
+
+- **Auth / Role** — Staff session · inventory.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "threshold": 2
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Only threshold may change here. Balances change through movements.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+
+### API-113
+
+**`GET /admin/warehouses`** — List warehouses.
+
+- **Auth / Role** — Staff session · warehouses.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "code": "DHA",
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-114
+
+**`GET /admin/warehouses/{id}`** — Inspect warehouses.
+
+- **Auth / Role** — Staff session · warehouses.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "code": "DHA",
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-115
+
+**`POST /admin/warehouses`** — Create warehouses.
+
+- **Auth / Role** — Staff session · warehouses.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "code": "DHA",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Prevent closing a site with stock.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-116
+
+**`PATCH /admin/warehouses/{id}`** — Edit warehouses.
+
+- **Auth / Role** — Staff session · warehouses.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "code": "DHA",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Prevent closing a site with stock.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-117
+
+**`GET /admin/movements`** — List movements.
+
+- **Auth / Role** — Staff session · movements.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "stockId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "delta": 1,
+      "reason": "Wrong size"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-118
+
+**`GET /admin/movements/{id}`** — Inspect movements.
+
+- **Auth / Role** — Staff session · movements.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "stockId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "delta": 1,
+  "reason": "Wrong size"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-119
+
+**`GET /admin/orders`** — List orders.
+
+- **Auth / Role** — Staff session · orders.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "orderNumber": "SH-104",
+      "status": "pending",
+      "total": 105000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-120
+
+**`GET /admin/orders/{id}`** — Inspect orders.
+
+- **Auth / Role** — Staff session · orders.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "orderNumber": "SH-104",
+  "status": "pending",
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "unitPrice": 100000
+    }
+  ],
+  "address": {
+    "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
+    "recipient": "Asha",
+    "street": "Road 4",
+    "phone": "+8801700000000"
+  },
+  "total": 105000,
+  "events": [
+    {
+      "status": "pending"
+    }
+  ]
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-121
+
+**`GET /admin/payments`** — List payments.
+
+- **Auth / Role** — Staff session · payments.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "amount": 105000,
+      "provider": "bkash",
+      "status": "pending",
+      "reference": "PO-101"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-122
+
+**`GET /admin/payments/{id}`** — Inspect payments.
+
+- **Auth / Role** — Staff session · payments.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "amount": 105000,
+  "provider": "bkash",
+  "status": "pending",
+  "reference": "PO-101"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-123
+
+**`GET /shipping-methods`** — Browse shipping-methods.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — locationId, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "zoneId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "carrier": "Pathao",
+      "name": "Navy shirt",
+      "fee": 5000,
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Expose only eligible methods for the selected location.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-124
+
+**`GET /admin/shipping-methods`** — List shipping-methods.
+
+- **Auth / Role** — Staff session · shipping-methods.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "zoneId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "carrier": "Pathao",
+      "name": "Navy shirt",
+      "fee": 5000,
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-125
+
+**`GET /admin/shipping-methods/{id}`** — Inspect shipping-methods.
+
+- **Auth / Role** — Staff session · shipping-methods.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "zoneId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "carrier": "Pathao",
+  "name": "Navy shirt",
+  "fee": 5000,
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-126
+
+**`POST /admin/shipping-methods`** — Create shipping-methods.
+
+- **Auth / Role** — Staff session · shipping-methods.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "zoneId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "carrier": "Pathao",
+  "name": "Navy shirt",
+  "fee": 5000,
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Expose only eligible methods for the selected location.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-127
+
+**`PATCH /admin/shipping-methods/{id}`** — Edit shipping-methods.
+
+- **Auth / Role** — Staff session · shipping-methods.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "zoneId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "carrier": "Pathao",
+  "name": "Navy shirt",
+  "fee": 5000,
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Expose only eligible methods for the selected location.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-128
+
+**`GET /admin/zones`** — List zones.
+
+- **Auth / Role** — Staff session · zones.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "locationIds": [
+        "11db933b-f87d-4a12-b0b6-16febb171810"
+      ],
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-129
+
+**`GET /admin/zones/{id}`** — Inspect zones.
+
+- **Auth / Role** — Staff session · zones.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "locationIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-130
+
+**`POST /admin/zones`** — Create zones.
+
+- **Auth / Role** — Staff session · zones.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "locationIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Use each service area once.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-131
+
+**`PATCH /admin/zones/{id}`** — Edit zones.
+
+- **Auth / Role** — Staff session · zones.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "locationIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Use each service area once.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-132
+
+**`GET /admin/shipments`** — List shipments.
+
+- **Auth / Role** — Staff session · shipments.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "carrier": "Pathao",
+      "tracking": "TEST-104",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "status": "booked",
+  "tracking": "TEST-104"
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-133
+
+**`GET /admin/shipments/{id}`** — Inspect shipments.
+
+- **Auth / Role** — Staff session · shipments.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "carrier": "Pathao",
+  "status": "booked",
+  "tracking": "TEST-104"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-134
+
+**`POST /admin/shipments`** — Create shipments.
+
+- **Auth / Role** — Staff session · shipments.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "carrier": "Pathao"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Require a packed order and an eligible carrier.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-135
+
+**`GET /admin/returns`** — List returns.
+
+- **Auth / Role** — Staff session · returns.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "reason": "Wrong size",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-136
+
+**`GET /admin/returns/{id}`** — Inspect returns.
+
+- **Auth / Role** — Staff session · returns.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 1,
+  "reason": "Wrong size",
+  "status": "pending"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-137
+
+**`GET /admin/exchanges`** — List exchanges.
+
+- **Auth / Role** — Staff session · exchanges.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "returnId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-138
+
+**`GET /admin/exchanges/{id}`** — Inspect exchanges.
+
+- **Auth / Role** — Staff session · exchanges.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "returnId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "pending"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-139
+
+**`GET /admin/refunds`** — List refunds.
+
+- **Auth / Role** — Staff session · refunds.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "paymentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "amount": 105000,
+      "status": "pending",
+      "reason": "Wrong size"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "status": "requested"
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-140
+
+**`GET /admin/refunds/{id}`** — Inspect refunds.
+
+- **Auth / Role** — Staff session · refunds.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "paymentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "amount": 105000,
+  "status": "pending",
+  "reason": "Wrong size"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-141
+
+**`GET /admin/pricing`** — List pricing.
+
+- **Auth / Role** — Staff session · pricing.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "regular": 100000,
+      "sale": 90000,
+      "startsAt": "2027-01-01T00:00:00Z",
+      "endsAt": "2027-02-01T00:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-142
+
+**`GET /admin/pricing/{id}`** — Inspect pricing.
+
+- **Auth / Role** — Staff session · pricing.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "regular": 100000,
+  "sale": 90000,
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-143
+
+**`POST /admin/pricing`** — Create pricing.
+
+- **Auth / Role** — Staff session · pricing.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "regular": 100000,
+  "sale": 90000,
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Optional sale below regular within a valid interval.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-144
+
+**`PATCH /admin/pricing/{id}`** — Edit pricing.
+
+- **Auth / Role** — Staff session · pricing.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "regular": 100000,
+  "sale": 90000,
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Optional sale below regular within a valid interval.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-145
+
+**`GET /admin/coupons`** — List coupons.
+
+- **Auth / Role** — Staff session · coupons.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "code": "DHA",
+      "rules": {
+        "percent": 10
+      },
+      "maxUses": 100,
+      "startsAt": "2027-01-01T00:00:00Z",
+      "endsAt": "2027-02-01T00:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-146
+
+**`GET /admin/coupons/{id}`** — Inspect coupons.
+
+- **Auth / Role** — Staff session · coupons.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "code": "DHA",
+  "rules": {
+    "percent": 10
+  },
+  "maxUses": 100,
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-147
+
+**`POST /admin/coupons`** — Create coupons.
+
+- **Auth / Role** — Staff session · coupons.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "code": "DHA",
+  "rules": {
+    "percent": 10
+  },
+  "maxUses": 100,
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Unique code and positive cap.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-148
+
+**`PATCH /admin/coupons/{id}`** — Edit coupons.
+
+- **Auth / Role** — Staff session · coupons.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "code": "DHA",
+  "rules": {
+    "percent": 10
+  },
+  "maxUses": 100,
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Unique code and positive cap.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-149
+
+**`GET /admin/promotions`** — List promotions.
+
+- **Auth / Role** — Staff session · promotions.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "rules": {
+        "percent": 10
+      },
+      "startsAt": "2027-01-01T00:00:00Z",
+      "endsAt": "2027-02-01T00:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-150
+
+**`GET /admin/promotions/{id}`** — Inspect promotions.
+
+- **Auth / Role** — Staff session · promotions.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "rules": {
+    "percent": 10
+  },
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-151
+
+**`POST /admin/promotions`** — Create promotions.
+
+- **Auth / Role** — Staff session · promotions.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "rules": {
+    "percent": 10
+  },
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Validate interval and discount bounds.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-152
+
+**`PATCH /admin/promotions/{id}`** — Edit promotions.
+
+- **Auth / Role** — Staff session · promotions.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "rules": {
+    "percent": 10
+  },
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Validate interval and discount bounds.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-153
+
+**`GET /admin/taxes`** — List taxes.
+
+- **Auth / Role** — Staff session · taxes.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Navy shirt",
+      "rateBp": 500,
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-154
+
+**`GET /admin/taxes/{id}`** — Inspect taxes.
+
+- **Auth / Role** — Staff session · taxes.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "rateBp": 500,
+  "active": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-155
+
+**`POST /admin/taxes`** — Create taxes.
+
+- **Auth / Role** — Staff session · taxes.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "rateBp": 500,
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Rate between zero and 10000 basis points.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-156
+
+**`PATCH /admin/taxes/{id}`** — Edit taxes.
+
+- **Auth / Role** — Staff session · taxes.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Navy shirt",
+  "rateBp": 500,
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Rate between zero and 10000 basis points.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-157
+
+**`GET /banners`** — Browse banners.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1,
+      "target": "/products/navy-shirt",
+      "startsAt": "2027-01-01T00:00:00Z",
+      "endsAt": "2027-02-01T00:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Use an internal path and valid media.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-158
+
+**`GET /admin/banners`** — List banners.
+
+- **Auth / Role** — Staff session · banners.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1,
+      "target": "/products/navy-shirt",
+      "startsAt": "2027-01-01T00:00:00Z",
+      "endsAt": "2027-02-01T00:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-159
+
+**`GET /admin/banners/{id}`** — Inspect banners.
+
+- **Auth / Role** — Staff session · banners.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "position": 1,
+  "target": "/products/navy-shirt",
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-160
+
+**`POST /admin/banners`** — Create banners.
+
+- **Auth / Role** — Staff session · banners.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "position": 1,
+  "target": "/products/navy-shirt",
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Use an internal path and valid media.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-161
+
+**`PATCH /admin/banners/{id}`** — Edit banners.
+
+- **Auth / Role** — Staff session · banners.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "position": 1,
+  "target": "/products/navy-shirt",
+  "startsAt": "2027-01-01T00:00:00Z",
+  "endsAt": "2027-02-01T00:00:00Z"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Use an internal path and valid media.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-162
+
+**`GET /lookbooks`** — Browse lookbooks.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "lookItems": [
+        {
+          "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "position": 1
+        }
+      ],
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "status": "published"
+}
+```
+
+- **Validation rules** — Publish only approved images and visible links.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-163
+
+**`GET /lookbooks/{slug}`** — Open lookbooks.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — slug
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "lookItems": [
+    {
+      "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "status": "published"
+}
+```
+
+- **Validation rules** — Publish only approved images and visible links.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-164
+
+**`GET /admin/lookbooks`** — List lookbooks.
+
+- **Auth / Role** — Staff session · lookbooks.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "slug": "navy-shirt",
+      "names": {
+        "en": "Shirt",
+        "bn": "শার্ট"
+      },
+      "lookItems": [
+        {
+          "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "position": 1
+        }
+      ],
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "status": "published"
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-165
+
+**`GET /admin/lookbooks/{id}`** — Inspect lookbooks.
+
+- **Auth / Role** — Staff session · lookbooks.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "lookItems": [
+    {
+      "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "status": "published"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-166
+
+**`POST /admin/lookbooks`** — Create lookbooks.
+
+- **Auth / Role** — Staff session · lookbooks.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "lookItems": [
+    {
+      "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "status": "pending"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Publish only approved images and visible links.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-167
+
+**`PATCH /admin/lookbooks/{id}`** — Edit lookbooks.
+
+- **Auth / Role** — Staff session · lookbooks.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "slug": "navy-shirt",
+  "names": {
+    "en": "Shirt",
+    "bn": "শার্ট"
+  },
+  "lookItems": [
+    {
+      "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "position": 1
+    }
+  ],
+  "status": "pending"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Publish only approved images and visible links.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-168
+
+**`GET /admin/media`** — List media.
+
+- **Auth / Role** — Staff session · media.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "url": "https://example.com/test",
+      "altText": "Navy cotton shirt"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-169
+
+**`GET /admin/media/{id}`** — Inspect media.
+
+- **Auth / Role** — Staff session · media.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "url": "https://example.com/test",
+  "altText": "Navy cotton shirt"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-170
+
+**`POST /admin/media`** — Create media.
+
+- **Auth / Role** — Staff session · media.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "source": "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA",
+  "altText": "Navy cotton shirt"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Decode and verify image. Example data is abbreviated.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-171
+
+**`GET /reviews`** — Browse reviews.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — productId, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "stars": 5,
+      "body": "Fits as measured"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Public readers see only approved reviews.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-172
+
+**`GET /admin/reviews`** — List reviews.
+
+- **Auth / Role** — Staff session · reviews.read
+- **Path parameters** — None
+- **Query parameters** — q, status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "stars": 5,
+      "body": "Fits as measured"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "status": "pending"
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-173
+
+**`GET /admin/reviews/{id}`** — Inspect reviews.
+
+- **Auth / Role** — Staff session · reviews.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "stars": 5,
+  "body": "Fits as measured",
+  "status": "pending"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-174
+
+**`GET /admin/audit`** — List audit.
+
+- **Auth / Role** — Staff session · audit.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "actor": "Staff",
+      "action": "publish",
+      "target": "/products/navy-shirt",
+      "reason": "Wrong size"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-175
+
+**`GET /admin/audit/{id}`** — Inspect audit.
+
+- **Auth / Role** — Staff session · audit.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "actor": "Staff",
+  "action": "publish",
+  "target": "/products/navy-shirt",
+  "reason": "Wrong size"
+}
+```
+
+- **Validation rules** — Restrict access to permitted records.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-176
+
+**`GET /settings`** — Browse settings.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "key": "shipping-policy",
+      "value": {
+        "en": "Delivery areas",
+        "bn": "ডেলিভারি এলাকা"
+      },
+      "public": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "public": true
+}
+```
+
+- **Validation rules** — Never publish private keys or secrets and keep secrets outside settings.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-177
+
+**`GET /admin/settings`** — List settings.
+
+- **Auth / Role** — Staff session · settings.read
+- **Path parameters** — None
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "key": "shipping-policy",
+      "value": {
+        "en": "Delivery areas",
+        "bn": "ডেলিভারি এলাকা"
+      },
+      "public": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply staff scope before pagination and keep secrets outside settings.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-178
+
+**`GET /admin/settings/{id}`** — Inspect settings.
+
+- **Auth / Role** — Staff session · settings.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "key": "shipping-policy",
+  "value": {
+    "en": "Delivery areas",
+    "bn": "ডেলিভারি এলাকা"
+  },
+  "public": true
+}
+```
+
+- **Validation rules** — Restrict access to permitted records and keep secrets outside settings.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-179
+
+**`POST /admin/settings`** — Create settings.
+
+- **Auth / Role** — Staff session · settings.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "key": "shipping-policy",
+  "value": {
+    "en": "Delivery areas",
+    "bn": "ডেলিভারি এলাকা"
+  },
+  "public": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Never publish private keys or secrets and keep secrets outside settings.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-180
+
+**`PATCH /admin/settings/{id}`** — Edit settings.
+
+- **Auth / Role** — Staff session · settings.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "key": "shipping-policy",
+  "value": {
+    "en": "Delivery areas",
+    "bn": "ডেলিভারি এলাকা"
+  },
+  "public": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Never publish private keys or secrets and keep secrets outside settings.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-181
+
+**`POST /admin/orders/{id}/actions`** — Advance orders.
+
+- **Auth / Role** — Staff session · orders.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "confirm",
+  "reason": "Manual review"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "confirmed"
+}
+```
+
+- **Validation rules** — Pack confirmed and risk-cleared orders or cancel before dispatch. A confirmation requires verified online funds or eligible COD.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Quote expired, stock changed or order state advanced |
+
+### API-182
+
+**`POST /admin/payments/{id}/actions`** — Advance payments.
+
+- **Auth / Role** — Staff session · payments.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "verify",
+  "reason": "Manual review"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "paid"
+}
+```
+
+- **Validation rules** — Allowed actions by state and specific grant: verify, flag, resolve. Require sellable count on inspection and verified external proof before financial success.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+
+### API-183
+
+**`POST /admin/shipments/{id}/actions`** — Advance shipments.
+
+- **Auth / Role** — Staff session · shipments.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "dispatch",
+  "reason": "Parcel handed over"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "dispatched"
+}
+```
+
+- **Validation rules** — Allowed actions by state and specific grant: dispatch, retry, rto, inspect. Require sellable count on inspection and verified external proof before financial success; handover requires risk clearance and captures FIFO lot cost; delivered status triggers one revenue and COGS posting; record restored units against original cost issue and inspect condition before sellable restoration; allowed actions dispatch, retry, rto, inspect, lost; lost requires verified loss and closes only the affected parcel; for inspect supply warehouseId and inspection array with orderLineId, sellable and damaged; for lost supply verified carrier evidence (submit inspected counts per returned line on inspection).
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-184
+
+**`POST /admin/returns/{id}/actions`** — Advance returns.
+
+- **Auth / Role** — Staff session · returns.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "inspect",
+  "reason": "Received and inspected",
+  "sellable": 1,
+  "damaged": 0,
+  "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "inspected"
+}
+```
+
+- **Validation rules** — Allowed actions by state and specific grant: approve, reject, receive, inspect. Require sellable count on inspection and verified external proof before financial success; record restored units against original cost issue and inspect condition before sellable restoration (receive uses receivedQuantity; inspect uses sellable and damaged counts totaling receivedQuantity and a warehouseId).
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-185
+
+**`POST /admin/exchanges/{id}/actions`** — Advance exchanges.
+
+- **Auth / Role** — Staff session · exchanges.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "approve",
+  "reason": "Manual review"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "approved"
+}
+```
+
+- **Validation rules** — Allowed actions by state and specific grant: approve, reject, reserve, dispatch, complete. Require sellable count on inspection and verified external proof before financial success.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-186
+
+**`POST /admin/refunds/{id}/actions`** — Advance refunds.
+
+- **Auth / Role** — Staff session · refunds.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "verify",
+  "reason": "Provider confirmed",
+  "reference": "RF-104",
+  "merchandiseCredit": 100000,
+  "shippingCredit": 5000,
+  "taxCredit": 0
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "refunded"
+}
+```
+
+- **Validation rules** — Allowed actions by state and specific grant: approve, reject, process, verify. Require sellable count on inspection and verified external proof before financial success; verify component amounts against captured line totals and post refund impact once; process only approved amount, verify external reference and split merchandise, shipping and tax credits.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-187
+
+**`POST /admin/reviews/{id}/actions`** — Advance reviews.
+
+- **Auth / Role** — Staff session · reviews.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "approve",
+  "reason": "Manual review"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "approved"
+}
+```
+
+- **Validation rules** — Allowed actions by state and specific grant: approve, reject. Require sellable count on inspection and verified external proof before financial success.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-188
+
+**`GET /me/returns`** — Read own returns.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Only records belonging to caller.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-189
+
+**`GET /me/exchanges`** — Read own exchanges.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Only records belonging to caller.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-190
+
+**`GET /me/refunds`** — Read own refunds.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Only records belonging to caller.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-191
+
+**`GET /me/reviews`** — Read own reviews.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "stars": 5,
+      "body": "Fits as measured",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Only records belonging to caller.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-192
+
+**`GET /me/notifications`** — Read own notifications.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "message": "Request accepted",
+      "read": false
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "message": "Shipment dispatched"
+}
+```
+
+- **Validation rules** — Only records belonging to caller.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-193
+
+**`PATCH /admin/products/batch`** — Bulk edit products.
+
+- **Auth / Role** — Staff session · products.update
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "ids": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "featured": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "changed": 1
+}
+```
+
+- **Validation rules** — 1–100 distinct IDs. Reject the entire set on validation failure.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-194
+
+**`PATCH /admin/pricing/batch`** — Bulk edit pricing.
+
+- **Auth / Role** — Staff session · pricing.update
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "ids": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "regular": 100000
+}
+```
+
+**Success response (200)**
+```json
+{
+  "changed": 1
+}
+```
+
+- **Validation rules** — 1–100 distinct IDs. Reject the entire set on validation failure.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-195
+
+**`GET /admin/orders/{id}/invoice`** — Print invoice.
+
+- **Auth / Role** — Staff session · orders.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "orderNumber": "SH-104",
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "unitPrice": 100000
+    }
+  ],
+  "address": {
+    "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
+    "recipient": "Asha",
+    "street": "Road 4",
+    "phone": "+8801700000000"
+  },
+  "subtotal": 100000,
+  "discount": 0,
+  "tax": 0,
+  "fee": 5000,
+  "total": 105000
+}
+```
+
+- **Validation rules** — Confirmed or fulfilled orders only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-196
+
+**`POST /auth/resend`** — Send a replacement link.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "email": "buyer@example.com"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "message": "Request accepted"
+}
+```
+
+- **Validation rules** — Return generic acknowledgement and invalidate older proof.
+- **Idempotent?** No, proofs are single use where applicable.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-197
+
+**`POST /admin/shipments/{id}/sync`** — Refresh tracking.
+
+- **Auth / Role** — Staff session · shipping.sync
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "tracking": "TEST-104",
+  "status": "dispatched"
+}
+```
+
+- **Validation rules** — Use stored carrier reference and ignore stale events; on verified delivery post operational amounts, at COD collection verify collection separately.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-198
+
+**`GET /admin/notifications`** — List staff alerts.
+
+- **Auth / Role** — Staff session · notifications.read
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "message": "Request accepted",
+      "read": false
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "message": "Low stock: SH-NV-M"
+}
+```
+
+- **Validation rules** — Only assigned alerts.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-199
+
+**`GET /admin/settlements`** — List collections.
+
+- **Auth / Role** — Staff session · payments.reconcile
+- **Path parameters** — None
+- **Query parameters** — from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "reference": "PO-101",
+      "gross": 105000,
+      "fee": 2000,
+      "net": 103000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Online settlements only; COD statements have separate reconciliation (start date must not exceed end date).
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-200
+
+**`GET /sitemap`** — List localized public URLs.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "path": "/bn/products/navy-shirt"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Omit unpublished and private routes.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+
+### API-201
+
+**`POST /admin/refunds`** — Start paid cancellation refund.
+
+- **Auth / Role** — Staff session · refunds.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "paymentId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reason": "Wrong size"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Require a paid cancellation with refundable balance.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-202
+
+**`POST /admin/returns`** — Record an assisted guest return.
+
+- **Auth / Role** — Staff session · returns.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 1,
+  "reason": "Wrong size"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Verify buyer proof through the registered order contact and audit the review. Apply normal return eligibility.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-203
+
+**`GET /auth/csrf`** — Issue initial browser proof.
+
+- **Auth / Role** — No · Public
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "csrfToken": "synthetic-token"
+}
+```
+
+- **Validation rules** — Bind proof to the browser session and return no-store.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+
+### API-204
+
+**`GET /auth/me`** — Resolve current account and effective grants.
+
+- **Auth / Role** — Session · Signed in
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "name": "Navy shirt",
+  "permissions": [
+    "products.read"
+  ]
+}
+```
+
+- **Validation rules** — Read active grants for the authenticated identity.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-205
+
+**`GET /admin/supplier-payables`** — List supplier balances.
+
+- **Auth / Role** — Staff session · supplier-payables.read
+- **Path parameters** — None
+- **Query parameters** — supplierId, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "liability": 100000,
+      "paid": 60000,
+      "credits": 0,
+      "outstanding": 40000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Compute balances from posted receipt liabilities, payments and credits; negative balances are store credits.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-206
+
+**`GET /admin/supplier-payables/entries`** — List payable and payment history.
+
+- **Auth / Role** — Staff session · supplier-payables.read
+- **Path parameters** — None
+- **Query parameters** — supplierId, kind, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "kind": "payment",
+      "amount": 60000,
+      "reference": "BANK-104",
+      "occurredAt": "2027-01-02T12:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Only permitted finance staff.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-207
+
+**`POST /admin/supplier-payables/invoices`** — Record supplier invoice.
+
+- **Auth / Role** — Staff session · supplier-payables.invoice
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reference": "INV-104",
+  "receiptIds": [
+    "11db933b-f87d-4a12-b0b6-16febb171810"
+  ],
+  "total": 100000,
+  "invoicedAt": "2027-01-02"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "verified"
+}
+```
+
+- **Validation rules** — Match invoice supplier, unique reference and receipt obligations. Invoice association never posts a second liability.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-208
+
+**`POST /admin/supplier-payables/payments`** — Record verified supplier payment.
+
+- **Auth / Role** — Staff session · supplier-payables.pay
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reference": "BANK-104",
+  "amount": 60000,
+  "occurredAt": "2027-01-02T12:00:00Z",
+  "allocations": [
+    {
+      "receiptEntryId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "amount": 60000
+    }
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "outstanding": 40000
+}
+```
+
+- **Validation rules** — Verify external payment evidence, unique supplier reference and allocated amounts. Do not execute a bank transfer from this API.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-209
+
+**`GET /admin/purchase-returns`** — Find supplier returns.
+
+- **Auth / Role** — Staff session · purchase-returns.read
+- **Path parameters** — None
+- **Query parameters** — supplierId, status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "reference": "PR-104",
+      "status": "requested",
+      "credit": 20000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Restrict by authorized supplier operation.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-210
+
+**`GET /admin/purchase-returns/{id}`** — Inspect supplier return.
+
+- **Auth / Role** — Staff session · purchase-returns.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reference": "PR-104",
+  "status": "requested",
+  "lines": [
+    {
+      "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "condition": "damaged",
+      "quantity": 2,
+      "credit": 20000
+    }
+  ]
+}
+```
+
+- **Validation rules** — Return original lot, condition and approved credit.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-211
+
+**`POST /admin/purchase-returns`** — Request supplier return.
+
+- **Auth / Role** — Staff session · purchase-returns.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reason": "Defective seam",
+  "lines": [
+    {
+      "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "condition": "damaged",
+      "quantity": 2
+    }
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "requested"
+}
+```
+
+- **Validation rules** — Lot originates from this supplier. Quantity is uncommitted and credit derives from original receipt cost.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-212
+
+**`POST /admin/purchase-returns/{id}/actions`** — Review or complete supplier return.
+
+- **Auth / Role** — Staff session · purchase-returns.transition
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "approve",
+  "reason": "Confirmed defect"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "approved"
+}
+```
+
+- **Validation rules** — Use approve, reject, complete or cancel only in valid state. On complete verify actual handover, remove eligible lot units, post credit once. Preserve reserved sellable stock; approval locks and claims free lot units; cancellation releases the claim; completion verifies claim and decrements quantities.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-213
+
+**`GET /admin/quality-control/inspections`** — List receipt inspections.
+
+- **Auth / Role** — Staff session · quality-control.read
+- **Path parameters** — None
+- **Query parameters** — warehouseId, status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 10,
+      "accepted": 8,
+      "rejected": 2,
+      "status": "completed"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Scope to authorized warehouses; subtract active inspection and approved supplier-return claims from quarantine.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-214
+
+**`GET /admin/quality-control/inspections/{id}`** — Read inspection details.
+
+- **Auth / Role** — Staff session · quality-control.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 10,
+  "accepted": 8,
+  "rejected": 2,
+  "reason": "Two defective seams",
+  "status": "completed"
+}
+```
+
+- **Validation rules** — Read inspection and remaining lot count.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-215
+
+**`POST /admin/quality-control/inspections`** — Start inspection.
+
+- **Auth / Role** — Staff session · quality-control.inspect
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "quantity": 10
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "pending"
+}
+```
+
+- **Validation rules** — Quantity must be uninspected quarantine and locked against concurrent inspection claims; subtract active inspection and approved supplier-return claims from quarantine.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-216
+
+**`POST /admin/quality-control/inspections/{id}/complete`** — Record inspection result.
+
+- **Auth / Role** — Staff session · quality-control.complete
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "accepted": 8,
+  "rejected": 2,
+  "reason": "Two defective seams"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "completed",
+  "sellableAdded": 8,
+  "damagedAdded": 2
+}
+```
+
+- **Validation rules** — Accepted and rejected counts must total the claimed quantity. Update lot and sellable balance atomically. Record damage source without posting a second loss.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-217
+
+**`GET /admin/inventory/damaged-stock`** — List damaged stock.
+
+- **Auth / Role** — Staff session · inventory.read
+- **Path parameters** — None
+- **Query parameters** — warehouseId, variantId, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "sku": "SH-NV-M",
+      "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 2,
+      "unitCost": 10000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "onHand": 5,
+  "reserved": 1
+}
+```
+
+- **Validation rules** — Scope to authorized warehouses and show current damaged quantity.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-218
+
+**`POST /admin/inventory/damaged-stock/actions`** — Record damaged stock or disposal.
+
+- **Auth / Role** — Staff session · inventory.damage
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "action": "dispose",
+  "quantity": 2,
+  "reason": "Unrecoverable seam defect"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "remainingDamaged": 0,
+  "loss": 20000
+}
+```
+
+- **Validation rules** — Action damage moves unreserved sellable units to damaged; dispose removes damaged units and posts irrecoverable cost once. Require supervisor grant.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+
+### API-219
+
+**`GET /admin/abandoned-carts`** — List inactive baskets.
+
+- **Auth / Role** — Staff session · cart.recovery.read
+- **Path parameters** — None
+- **Query parameters** — status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "cartId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "status": "detected",
+      "detectedAt": "2027-01-02T12:00:00Z",
+      "reminderEligible": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Exclude converted carts; omit contact details for staff without customer access.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-220
+
+**`POST /admin/abandoned-carts/{id}/remind`** — Queue a recovery reminder.
+
+- **Auth / Role** — Staff session · cart.recovery.send
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "message": "Reminder queued"
+}
+```
+
+- **Validation rules** — Recheck inactivity, verified contact, current consent, frequency cap and active cart before queueing and sending.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-221
+
+**`POST /cart/recover`** — Restore a recoverable cart.
+
+- **Auth / Role** — Session or guest proof · Shopper
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "token": "example-single-use-proof"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "lines": [
+    {
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1,
+      "price": 100000,
+      "available": true
+    }
+  ],
+  "subtotal": 100000
+}
+```
+
+- **Validation rules** — Consume unexpired token bound to owner proof once. Require account sign-in for customer carts. Merge available lines and reprice without stock reservation; use existing guest or authenticated account proof in addition to the link token.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-222
+
+**`GET /admin/risk-rules`** — List risk rule versions.
+
+- **Auth / Role** — Staff session · fraud-prevention.rules.read
+- **Path parameters** — None
+- **Query parameters** — q, active, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Repeated COD refusal",
+      "version": 1,
+      "conditions": {
+        "maxFailedDeliveries": 2
+      },
+      "active": false
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Include disabled and previous versions.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-223
+
+**`POST /admin/risk-rules`** — Create a rule version.
+
+- **Auth / Role** — Staff session · fraud-prevention.rules.update
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Repeated COD refusal",
+  "conditions": {
+    "maxFailedDeliveries": 2
+  },
+  "active": false
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "version": 1
+}
+```
+
+- **Validation rules** — Whitelist deterministic operational signals and bounded thresholds. A change creates a new version; do not use protected characteristics.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-224
+
+**`PATCH /admin/risk-rules/{id}`** — Activate or retire a rule.
+
+- **Auth / Role** — Staff session · fraud-prevention.rules.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "active": true
+}
+```
+
+- **Validation rules** — Record activation in audit. Existing order assessment evidence remains immutable.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-225
+
+**`GET /admin/risk-reviews`** — List orders awaiting risk review.
+
+- **Auth / Role** — Staff session · fraud-prevention.review
+- **Path parameters** — None
+- **Query parameters** — status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "status": "pending",
+      "hits": [
+        {
+          "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "version": 1,
+          "code": "FAILED_COD_LIMIT"
+        }
+      ]
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Restrict evidence to risk reviewers.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-226
+
+**`GET /admin/risk-reviews/{id}`** — Read a risk assessment.
+
+- **Auth / Role** — Staff session · fraud-prevention.review
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "pending",
+  "hits": [
+    {
+      "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "version": 1,
+      "code": "FAILED_COD_LIMIT"
+    }
+  ]
+}
+```
+
+- **Validation rules** — Read stored rule version and evidence, exclude unnecessary contact data.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-227
+
+**`POST /admin/risk-reviews/{id}/actions`** — Approve or reject a flagged order.
+
+- **Auth / Role** — Staff session · fraud-prevention.decide
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "approve",
+  "reason": "Customer verified"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "approved",
+  "dispatchAllowed": true
+}
+```
+
+- **Validation rules** — Lock order and review. Reject before dispatch only, triggering cancellation and paid refund review; approve clears risk hold without bypassing payment or stock checks.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-228
+
+**`GET /admin/cod-settlements`** — List courier settlement statements.
+
+- **Auth / Role** — Staff session · payments.reconcile
+- **Path parameters** — None
+- **Query parameters** — carrier, status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "carrier": "Pathao",
+      "reference": "COD-104",
+      "gross": 100000,
+      "fee": 5000,
+      "net": 95000,
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Scope to permitted reconciliation staff.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-229
+
+**`GET /admin/cod-settlements/{id}`** — Inspect courier statement matching.
+
+- **Auth / Role** — Staff session · payments.reconcile
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "reference": "COD-104",
+  "status": "pending",
+  "lines": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "tracking": "TEST-104",
+      "gross": 50000,
+      "fee": 2500,
+      "net": 47500,
+      "status": "unmatched"
+    }
+  ]
+}
+```
+
+- **Validation rules** — Show unmatched references and difference reasons.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-230
+
+**`POST /admin/cod-settlements`** — Record courier statement.
+
+- **Auth / Role** — Staff session · payments.reconcile
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "carrier": "Pathao",
+  "reference": "COD-104",
+  "statementDate": "2027-01-02",
+  "gross": 50000,
+  "fee": 2500,
+  "net": 47500,
+  "lines": [
+    {
+      "tracking": "TEST-104",
+      "gross": 50000,
+      "fee": 2500,
+      "net": 47500
+    }
+  ]
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "pending"
+}
+```
+
+- **Validation rules** — Require statement and line arithmetic; unique carrier reference and tracking within batch.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+
+### API-231
+
+**`POST /admin/cod-settlements/{id}/reconcile`** — Match courier statement.
+
+- **Auth / Role** — Staff session · payments.reconcile
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "reconciled",
+  "matched": 1,
+  "unmatched": 0
+}
+```
+
+- **Validation rules** — Match carrier, delivered tracking, collected COD and amount. A payment can match one active statement line. Leave disputes unresolved and retry only unmatched lines; a mismatched collection remains unmatched. A reconciliation fee posts only on successfully matched line.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+
+### API-232
+
+**`GET /me/support/tickets`** — List own support tickets.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "subject": "Exchange delivery",
+      "status": "open"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Owner only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-233
+
+**`POST /me/support/tickets`** — Open support ticket.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "subject": "Exchange delivery",
+  "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "body": "When will my replacement arrive?"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "open"
+}
+```
+
+- **Validation rules** — Subject and body length bounded; orderId optional and must belong to caller.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-234
+
+**`GET /me/support/tickets/{id}`** — Read ticket conversation.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "subject": "Exchange delivery",
+  "status": "open",
+  "messages": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "body": "When will my replacement arrive?",
+      "author": "customer"
+    }
+  ]
+}
+```
+
+- **Validation rules** — Owner only, chronological messages.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-235
+
+**`POST /me/support/tickets/{id}/messages`** — Reply to own ticket.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "body": "Thank you"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Owner only, reject closed ticket unless reopened by staff.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-236
+
+**`GET /admin/support/tickets`** — List staff ticket queue.
+
+- **Auth / Role** — Staff session · support.read
+- **Path parameters** — None
+- **Query parameters** — status, assigneeId, q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "subject": "Exchange delivery",
+      "status": "open",
+      "assigneeId": "11db933b-f87d-4a12-b0b6-16febb171810"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Apply queue or assignment scope.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-237
+
+**`GET /admin/support/tickets/{id}`** — Read authorized conversation.
+
+- **Auth / Role** — Staff session · support.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "subject": "Exchange delivery",
+  "status": "open",
+  "messages": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "body": "When will my replacement arrive?",
+      "author": "customer"
+    }
+  ]
+}
+```
+
+- **Validation rules** — Apply ticket or assignment permission.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-238
+
+**`POST /admin/support/tickets/{id}/messages`** — Reply as staff.
+
+- **Auth / Role** — Staff session · support.reply
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "body": "We are checking your shipment."
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Require ticket access, sanitize plain text, enqueue notice.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-239
+
+**`PATCH /admin/support/tickets/{id}`** — Assign or change ticket state.
+
+- **Auth / Role** — Staff session · support.assign
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "assigneeId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "resolved"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "resolved"
+}
+```
+
+- **Validation rules** — Assignee must hold support grant. Enforce open, in_progress, resolved, closed transitions and separate assignment or status action grants.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-240
+
+**`GET /me/privacy`** — Read current privacy preferences.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "policyVersion": "2027-01",
+  "purposes": [
+    {
+      "purpose": "cart_recovery",
+      "granted": false
+    }
+  ]
+}
+```
+
+- **Validation rules** — Show effective consent history by current purpose and policy version.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-241
+
+**`PUT /me/privacy/consents/{purpose}`** — Record consent preference.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — purpose
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "granted": true,
+  "policyVersion": "2027-01"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "purpose": "cart_recovery",
+  "granted": true
+}
+```
+
+- **Validation rules** — Require current policy version and recognized optional purpose. Append decision only on change; no bundled or preselected consent.
+- **Idempotent?** Yes, same target state.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-242
+
+**`GET /me/privacy/data-requests`** — List own personal data requests.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — status, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "kind": "access",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Owner only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-243
+
+**`POST /me/privacy/data-requests`** — Request data access or deletion.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "kind": "access"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "pending"
+}
+```
+
+- **Validation rules** — Require recent reauthentication; kind access or deletion, only one active request of same kind.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-244
+
+**`GET /me/privacy/data-requests/{id}/download`** — Download prepared personal data.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "url": "https://example.com/short-lived-export",
+  "expiresAt": "2027-01-02T12:05:00Z"
+}
+```
+
+- **Validation rules** — Require recent reauthentication and completed own access request. Short-lived scoped artifact access.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-245
+
+**`GET /admin/consent-records`** — Review consent records.
+
+- **Auth / Role** — Staff session · privacy.read
+- **Path parameters** — None
+- **Query parameters** — customerId, purpose, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "customerId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "purpose": "cart_recovery",
+      "policyVersion": "2027-01",
+      "granted": false
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Restrict contact access and return immutable history.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-246
+
+**`GET /admin/privacy-requests`** — List personal data requests.
+
+- **Auth / Role** — Staff session · privacy.review
+- **Path parameters** — None
+- **Query parameters** — kind, status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "customerId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "kind": "deletion",
+      "status": "pending"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Only privacy reviewers.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-247
+
+**`GET /admin/privacy-requests/{id}`** — Review request details.
+
+- **Auth / Role** — Staff session · privacy.review
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "kind": "deletion",
+  "status": "pending",
+  "reason": "Awaiting verification"
+}
+```
+
+- **Validation rules** — Record verification and fulfillment evidence without exposing unrelated orders.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-248
+
+**`POST /admin/privacy-requests/{id}/actions`** — Resolve a verified request.
+
+- **Auth / Role** — Staff session · privacy.resolve
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "approve",
+  "reason": "Identity verified"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "processing"
+}
+```
+
+- **Validation rules** — Approve or reject with reason after identity verification. Worker exports or anonymizes eligible data. Preserve financial history and hold records under approved policy; retain only approved necessary history; artifact never public and download requires recent owner authentication.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-249
+
+**`GET /admin/backup-runs`** — List backup and restore verification results.
+
+- **Auth / Role** — Staff session · backup.read
+- **Path parameters** — None
+- **Query parameters** — kind, status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "kind": "backup",
+      "status": "verified",
+      "completedAt": "2027-01-02T12:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Metadata only; no download, arbitrary command or restore trigger exposed.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 503 | UNAVAILABLE | Service unavailable | Probe failed |
+
+### API-250
+
+**`GET /admin/finance/overview`** — Review operational finance totals.
+
+- **Auth / Role** — Staff session · finance.read
+- **Path parameters** — None
+- **Query parameters** — from, to
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "netRevenue": 100000,
+  "cogs": 60000,
+  "grossProfit": 40000,
+  "expenses": 20000,
+  "fees": 5000,
+  "stockLoss": 0,
+  "operatingProfit": 15000
+}
+```
+
+- **Validation rules** — Use posted events only, Asia/Dhaka date range, tax excluded; receipts and supplier payments are not revenue or operating expense; use signed sums by event kind; gross and operating profit may be negative.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-251
+
+**`GET /admin/finance/cogs`** — Read cost of goods sold.
+
+- **Auth / Role** — Staff session · finance.read
+- **Path parameters** — None
+- **Query parameters** — from, to
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "cogs": 60000,
+  "rows": [
+    {
+      "sku": "SH-NV-M",
+      "deliveredUnits": 2,
+      "returnedSellableUnits": 0,
+      "netCogs": 60000
+    }
+  ]
+}
+```
+
+- **Validation rules** — Use linked cost issues and recognized recovery events, not current catalog cost.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-252
+
+**`GET /admin/finance/inventory-valuation`** — Read inventory cost by condition.
+
+- **Auth / Role** — Staff session · finance.read
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "sellable": 60000,
+  "quarantine": 30000,
+  "damaged": 10000,
+  "inTransit": 30000,
+  "total": 130000,
+  "asOf": "2027-01-02T12:00:00Z"
+}
+```
+
+- **Validation rules** — Sum remaining lot costs and outstanding dispatched issues. Internal cost valuation before any accounting write-down.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-253
+
+**`GET /admin/finance/profit-loss`** — Read operating profit and loss.
+
+- **Auth / Role** — Staff session · finance.read
+- **Path parameters** — None
+- **Query parameters** — from, to
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "netRevenue": 100000,
+  "cogs": 60000,
+  "grossProfit": 40000,
+  "expenses": 20000,
+  "fees": 5000,
+  "stockLoss": 0,
+  "operatingProfit": 15000
+}
+```
+
+- **Validation rules** — Summarize immutable signed postings in selected local period with traceable sources; use signed sums by event kind; gross and operating profit may be negative.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-254
+
+**`GET /admin/finance/events`** — Trace posted financial events.
+
+- **Auth / Role** — Staff session · finance.read
+- **Path parameters** — None
+- **Query parameters** — kind, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "kind": "cogs",
+      "direction": "debit",
+      "amount": 60000,
+      "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "recognizedAt": "2027-01-02T12:00:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Read immutable source-linked records only.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-255
+
+**`GET /admin/expense-categories`** — List expense classifications.
+
+- **Auth / Role** — Staff session · expenses.read
+- **Path parameters** — None
+- **Query parameters** — q, active, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Packaging",
+      "active": true
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Filter active or archived categories.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-256
+
+**`POST /admin/expense-categories`** — Create expense category.
+
+- **Auth / Role** — Staff session · expenses.category
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Packaging"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Unique normalized category name.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-257
+
+**`PATCH /admin/expense-categories/{id}`** — Edit expense classification.
+
+- **Auth / Role** — Staff session · expenses.category
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "name": "Packaging",
+  "active": true
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810"
+}
+```
+
+- **Validation rules** — Archive referenced categories without deleting history.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-258
+
+**`GET /admin/expenses`** — List expense records.
+
+- **Auth / Role** — Staff session · expenses.read
+- **Path parameters** — None
+- **Query parameters** — categoryId, status, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "categoryId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "amount": 20000,
+      "status": "posted",
+      "incurredAt": "2027-01-02"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Filter financial scope and local dates.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-259
+
+**`GET /admin/expenses/{id}`** — Read expense detail.
+
+- **Auth / Role** — Staff session · expenses.read
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "categoryId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "amount": 20000,
+  "description": "Packaging supplies",
+  "reference": "EX-104",
+  "status": "posted",
+  "incurredAt": "2027-01-02"
+}
+```
+
+- **Validation rules** — Include correction links and history.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+### API-260
+
+**`POST /admin/expenses`** — Record draft expense.
+
+- **Auth / Role** — Staff session · expenses.create
+- **Path parameters** — None
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "categoryId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "amount": 20000,
+  "description": "Packaging supplies",
+  "reference": "EX-104",
+  "incurredAt": "2027-01-02"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "draft"
+}
+```
+
+- **Validation rules** — Positive amount, active category; exclude inventory purchases, supplier settlement and already recorded carrier fees; reversesId is optional and must identify a reversed expense if supplied.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-261
+
+**`PATCH /admin/expenses/{id}`** — Edit draft expense.
+
+- **Auth / Role** — Staff session · expenses.update
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "amount": 21000,
+  "description": "Packaging supplies"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "draft"
+}
+```
+
+- **Validation rules** — Only a draft may be edited.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-262
+
+**`POST /admin/expenses/{id}/actions`** — Post or correct expense.
+
+- **Auth / Role** — Staff session · expenses.post
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "action": "post",
+  "reason": "Receipt verified"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "posted"
+}
+```
+
+- **Validation rules** — Post a draft once; reverse a posted expense with documented reason. Record a corrected expense as a new draft linked to the original, without rewriting original posting; a reversal posts an opposite event and a replacement draft may refer to original by reversesId; for reverse, require original posting and reason.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-263
+
+**`POST /admin/quality-control/inspections/{id}/cancel`** — Cancel incomplete inspection.
+
+- **Auth / Role** — Staff session · quality-control.inspect
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body**
+```json
+{
+  "reason": "Count must be repeated"
+}
+```
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "cancelled"
+}
+```
+
+- **Validation rules** — Pending inspection only; release its quarantine claim without moving units.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+
+### API-264
+
+**`GET /admin/supplier-payables/invoices`** — List matched supplier invoices.
+
+- **Auth / Role** — Staff session · supplier-payables.read
+- **Path parameters** — None
+- **Query parameters** — supplierId, from, to, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "reference": "INV-104",
+      "total": 100000,
+      "status": "verified"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Show receipt associations without posting duplicate liabilities.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-265
+
+**`GET /admin/finance/expense-report`** — Summarize costs by expense category.
+
+- **Auth / Role** — Staff session · finance.read
+- **Path parameters** — None
+- **Query parameters** — from, to
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "total": 20000,
+  "categories": [
+    {
+      "categoryId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Packaging",
+      "netPosted": 20000
+    }
+  ]
+}
+```
+
+- **Validation rules** — Include only posted expense and reversal events in selected period.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+## 5. Payment Endpoints Note
+
+COD creates an unpaid collection record at order placement. Online initialization creates a provider session for the stored amount. Accept only enabled providers. Callback examples show normalized fields after provider-specific decoding. Confirm native payload and signature rules in sandbox before enabling an adapter. Re-query transaction status server-side and compare merchant, order reference, BDT and gross amount. Provider callbacks in this design represent successful or status-bearing notifications. Failed checks cannot credit an order. Record the provider event and payment transition atomically. A replay returns the original acknowledgement. Late funds after expiry enter review and never resurrect released stock.
+
+Redirect to /{locale}/payment/success or /{locale}/payment/failed. Cancellation returns to checkout. Always fetch verified status before showing success. Map the verified callback result to the provider acknowledgement format.
+
+## 6. Common Error Format
+
+```json
+{"error":{"code":"CONFLICT","message":"Refresh before retrying","details":[{"field":"quoteId","reason":"Expired"}]}}
+```
+
+Common errors include 401 for expired credentials, 403 for denied access, 429 for throttling and 503 for dependency outages. Return a request ID without stack traces.
+
+## 7. Rate Limits & Security Headers
+
+Proposed per-minute limits are 5 sign-in or recovery attempts per account and IP, 20 checkout mutations per shopper and 120 reads per IP. Return Retry-After when limited. Isolate provider traffic. Apply Helmet, strict allowed origins, TLS, no-store on private data and content type protection. Register operations alongside Express routes with the same Zod request/response schemas in src/docs/openapi.document.ts and openapi.schemas.ts. Serve the assembled document in Swagger UI through bootstrap/swagger.setup.ts. Validate the exported specification and use openapi-to-postmanv2 for the Postman collection. See the [framework reference](https://expressjs.com/en/guide/using-middleware/).
