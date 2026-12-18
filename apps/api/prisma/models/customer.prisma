@@ -8,6 +8,7 @@ model Customer {
   locale      String
   preferences Json     @db.JsonB
   consents    ConsentEvent[]
+  addresses   Address[]
 
   @@map("customers")
 }

@@ -9,6 +9,7 @@ model Location {
   code       String     @unique
   name       String
   active     Boolean    @default(true)
+  addresses  Address[]
 
   @@unique([id, code])
   @@index([parentId])

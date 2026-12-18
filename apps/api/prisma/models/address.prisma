@@ -1,0 +1,18 @@
+model Address {
+  id         String    @id @default(uuid()) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  customerId String    @map("customer_id") @db.Uuid
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  locationId String    @map("location_id") @db.Uuid
+  location   Location  @relation(fields: [locationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recipient  String
+  phone      String
+  street     String
+  kind       String
+  isDefault  Boolean   @default(false) @map("is_default")
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz
+
+  @@index([customerId, kind])
+  @@index([locationId])
+  @@map("addresses")
+}
