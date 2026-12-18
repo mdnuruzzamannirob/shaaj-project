@@ -50,7 +50,7 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
       where: { id: id.data },
       select: {
         id: true, slug: true, names: true, descriptions: true, details: true,
-        status: true, featured: true, categories: { select: { categoryId: true } },
+        status: true, featured: true, sizeGuideId: true, categories: { select: { categoryId: true } },
       },
     });
     if (!product) {
@@ -59,7 +59,7 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
     }
 
     const { categories, ...draft } = product;
-    response.json({ ...draft, categoryIds: categories.map(({ categoryId }) => categoryId).sort(), mediaIds: [], sizeGuideId: null });
+    response.json({ ...draft, categoryIds: categories.map(({ categoryId }) => categoryId).sort(), mediaIds: [] });
   });
 
   router.get("/categories", requireStaffPermission(prisma, config, "categories.read"), async (request, response) => {
