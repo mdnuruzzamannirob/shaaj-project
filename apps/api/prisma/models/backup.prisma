@@ -1,0 +1,16 @@
+model BackupRun {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  kind        String
+  reference   String
+  status      String
+  artifactKey String?   @map("artifact_key")
+  checksum    String?
+  startedAt   DateTime  @map("started_at") @db.Timestamptz
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+  verifiedAt  DateTime? @map("verified_at") @db.Timestamptz
+  result      Json?     @db.JsonB
+
+  @@index([startedAt, id])
+  @@map("backup_runs")
+}
