@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.ts";
 import { attributeChoices, type attributeInput, choiceKey } from "../attributes/schemas/create-attribute.schema.ts";
+import { requirePricedVariant } from "../products/services/publication.service.ts";
 import { CatalogWriteError } from "../products/catalog-write-error.ts";
 import type { variantInput } from "./schemas/create-variant.schema.ts";
 import { generateSku } from "./sku.service.ts";
@@ -61,7 +62,9 @@ export async function writeVariant(
   const sku = input.sku ?? existing?.sku ?? generateSku(product, options);
   const data = { productId: product.id, sku, options, active: input.active };
 
-  return id
-    ? transaction.variant.update({ where: { id }, data, select: { id: true } })
-    : transaction.variant.create({ data, select: { id: true } });
+  const result = id
+    ? await transaction.variant.update({ where: { id }, data, select: { id: true } })
+    : await transaction.variant.create({ data, select: { id: true } });
+  if (product.status === "published" && !input.active) await requirePricedVariant(transaction, product.id);
+  return result;
 }
