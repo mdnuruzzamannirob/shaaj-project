@@ -61,6 +61,12 @@ Set `JWT_ACCESS_SECRET` to at least 32 random bytes and configure distinct `WEB_
 
 For a new staff account, generate the Prisma client, apply the migrations, export `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_NAME` and `BOOTSTRAP_STAFF_PASSWORD`, then run `corepack pnpm --filter @shaaj/api bootstrap:staff` against the intended database. This creates an active staff account with an `Administrator` grant for the staff role editor. Role and permission changes require `roles.assign`, the endpoint permission and an `Idempotency-Key`. The actor can delegate only permissions they already hold. An active administrator must retain `roles.update`, `roles.assign` and `users.update` through their combined roles.
 
+### Store settings
+
+Run `corepack pnpm --filter @shaaj/api seed:settings` with `SETTINGS_OPERATOR_ROLE` set to an existing operator role and `DATABASE_URL` pointing at the intended database. This grants that role the settings permissions and revokes its current sessions.
+
+The public settings endpoint exposes published store name, support contact and policy content. Notification defaults are protected settings. Keep credentials in the application environment or deployment secret store.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
