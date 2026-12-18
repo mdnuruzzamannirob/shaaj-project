@@ -1406,11 +1406,11 @@ flowchart TD
 **Register**
 
 - **Goal** — Create an account and request verification.
-- **Data shown** — Name, email and password.
+- **Data shown** — Name, email, password and Bangladesh mobile number.
 - **Components** — Labeled fields, validation summary and primary action.
 - **User actions → result** — Create an account and request verification → show the saved result.
 - **States** — Loading: reserve space for name. Empty: Show available choices. Error: Keep safe input and offer retry. Success: show the saved result.
-- **Form validation** — Normalize email and return the same acknowledgement on duplicate registration.
+- **Form validation** — Require a Bangladesh mobile number. Normalize email and return the same acknowledgement on duplicate registration.
 - **Mobile layout** — Stack fields above the primary action.
 - **Desktop layout** — Place the summary beside the main content.
 - **API used** — [API-001](07_api_documentation.md#api-001)

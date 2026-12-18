@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { once } from "node:events";
 import { test } from "node:test";
-import { app } from "../src/app.ts";
+import { createApp } from "../src/app.ts";
 
 test("the Express scaffold responds to an unknown route", async () => {
-  const server = app.listen(0, "127.0.0.1");
+  const server = createApp().listen(0, "127.0.0.1");
 
   try {
     await once(server, "listening");

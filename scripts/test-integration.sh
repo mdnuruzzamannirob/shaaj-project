@@ -24,4 +24,6 @@ redis_address=$("${compose[@]}" port redis 6379)
 
 export TEST_DATABASE_URL="postgresql://shaaj_test:shaaj_test@${postgres_address}/shaaj_test"
 export TEST_REDIS_URL="redis://${redis_address}"
+pnpm --filter @shaaj/api generate
+DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @shaaj/api exec prisma migrate deploy
 pnpm --filter @shaaj/api test:integration
