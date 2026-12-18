@@ -51,6 +51,10 @@ To build and check the API scaffold:
 corepack pnpm exec turbo run build lint typecheck test --filter=@shaaj/api
 ```
 
+### Integration tests
+
+With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
+
 ### Environment Variables
 
 Proposed configuration. Only the two public API base URLs belong in browser builds.
