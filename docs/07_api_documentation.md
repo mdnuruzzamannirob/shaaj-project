@@ -3162,7 +3162,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Unique SKU and option combination, omit sku to generate.
+- **Validation rules** — Require configured size and color choices and a unique combination per product. Omit sku to generate one. Explicit SKUs are normalized to uppercase.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3201,7 +3201,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Unique SKU and option combination, omit sku to generate.
+- **Validation rules** — Keep the product identity fixed and validate the selected choices and unique combination. Omit sku to keep the current SKU, or supply an explicit replacement.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3525,7 +3525,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body**
 ```json
 {
-  "name": "Navy shirt",
+  "name": "size",
   "choices": [
     "M",
     "L"
@@ -3540,7 +3540,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Keep choices referenced by active variants.
+- **Validation rules** — Require the size or color dimension and distinct choices. Keep choices referenced by active variants.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3562,7 +3562,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body**
 ```json
 {
-  "name": "Navy shirt",
+  "name": "size",
   "choices": [
     "M",
     "L"
@@ -3577,7 +3577,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Keep choices referenced by active variants.
+- **Validation rules** — Require the size or color dimension and distinct choices. Keep choices referenced by active variants.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
