@@ -13,6 +13,7 @@ import { writeCollection } from "../collections/collections.service.ts";
 import { collectionInput } from "../collections/schemas/create-collection.schema.ts";
 import { categoryInput } from "../categories/schemas/create-category.schema.ts";
 import { sizeGuideInput } from "../size-guides/schemas/create-size-guide.schema.ts";
+import { bulkProductInput } from "./schemas/bulk-update-products.schema.ts";
 import { draftInput } from "./schemas/create-product.schema.ts";
 
 export type CatalogInput =
@@ -23,7 +24,8 @@ export type CatalogInput =
   | { entity: "variant"; data: z.infer<typeof variantInput> }
   | { entity: "collection"; data: z.infer<typeof collectionInput> }
   | { entity: "price"; data: z.infer<typeof priceInput> }
-  | { entity: "price-batch"; data: z.infer<typeof priceBatchInput> };
+  | { entity: "price-batch"; data: z.infer<typeof priceBatchInput> }
+  | { entity: "product-batch"; data: z.infer<typeof bulkProductInput> };
 
 export { CatalogWriteError };
 
@@ -80,9 +82,9 @@ export async function writeCatalog(
 ) {
   const collection = {
     product: "products", category: "categories", "size-guide": "size-guides",
-    attribute: "attributes", variant: "variants", collection: "collections", price: "pricing", "price-batch": "pricing",
+    attribute: "attributes", variant: "variants", collection: "collections", price: "pricing", "price-batch": "pricing", "product-batch": "products",
   }[input.entity];
-  const batch = input.entity === "price-batch";
+  const batch = input.entity === "price-batch" || input.entity === "product-batch";
   const operation = id || batch ? "update" : "create";
   const permission = `${collection}.${operation}`;
   const scope = `${actor.userId}:${collection}:${batch ? "batch" : id ?? "create"}`;
@@ -146,9 +148,25 @@ export async function writeCatalog(
           result = { changed: changed.length };
           break;
         }
+        case "product-batch": {
+          const { ids, featured } = input.data;
+          const count = await transaction.product.count({ where: { id: { in: ids } } });
+          if (count !== ids.length) throw new CatalogWriteError(400);
+
+          const changed = await transaction.product.updateManyAndReturn({
+            where: { id: { in: ids }, featured: { not: featured } },
+            data: { featured },
+            select: { id: true },
+          });
+          for (const product of changed) {
+            await recordStaffMutation(transaction, actor.userId, "product.update", `products/${product.id}`);
+          }
+          result = { changed: changed.length };
+          break;
+        }
       }
 
-      if (input.entity !== "price-batch" && "id" in result) {
+      if (input.entity !== "price-batch" && input.entity !== "product-batch" && "id" in result) {
         await recordStaffMutation(transaction, actor.userId, `${input.entity}.${operation}`, `${collection}/${result.id}`);
       }
       await transaction.idempotency.create({

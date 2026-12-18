@@ -1097,3 +1097,47 @@ test("SKU prices validate sale windows and apply bulk changes atomically", async
   const { response: cleared } = await editor.request(`${path}/${id}`, "GET");
   expect(await cleared.json()).toMatchObject({ regular: 125_000, sale: null, effective: 125_000 });
 });
+
+test("bulk featured updates are atomic, idempotent and audited per changed product", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/products/batch";
+  const products = await prisma.product.createManyAndReturn({
+    data: ["first", "second"].map((suffix) => ({
+      slug: `test-bulk-${suffix}`,
+      names: { en: "Bulk fixture", bn: "নমুনা" },
+      descriptions: {},
+      details: {},
+    })),
+    select: { id: true },
+  });
+  const ids = products.map(({ id }) => id);
+
+  const { response: invalid } = await editor.request(path, "PATCH", {
+    ids: [ids[0], randomUUID()], featured: true,
+  }, true, randomUUID());
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+  expect(await prisma.product.count({ where: { id: { in: ids }, featured: true } })).toBe(0);
+
+  const { response: duplicate } = await editor.request(path, "PATCH", {
+    ids: [ids[0], ids[0]], featured: true,
+  }, true, randomUUID());
+  expect(duplicate.status).toBe(400);
+  await duplicate.json();
+
+  const key = randomUUID();
+  const { response: changed } = await editor.request(path, "PATCH", { ids, featured: true }, true, key);
+  expect(changed.status).toBe(200);
+  expect(await changed.json()).toEqual({ changed: 2 });
+
+  const { response: retry } = await editor.request(path, "PATCH", { ids: [...ids].reverse(), featured: true }, true, key);
+  expect(await retry.json()).toEqual({ changed: 2 });
+  const { response: repeated } = await editor.request(path, "PATCH", { ids, featured: true }, true, randomUUID());
+  expect(await repeated.json()).toEqual({ changed: 0 });
+  expect(await prisma.audit.count({ where: { action: "product.update", target: { in: ids.map((id) => `products/${id}`) } } })).toBe(2);
+});
