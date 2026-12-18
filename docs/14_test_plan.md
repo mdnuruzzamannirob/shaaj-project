@@ -156,3 +156,5 @@ All high-priority cases must pass. Reconcile inventory count and cost, supplier 
 | 88 | 0 | 0 | 0 | — | Unassigned |
 
 All 88 cases remain unexecuted.
+
+The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.
