@@ -2654,7 +2654,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Auth / Role** — No · Public
 - **Path parameters** — None
-- **Query parameters** — page, limit
+- **Query parameters** — level, parentId, page, limit
 
 **Request body** — None.
 
@@ -2679,7 +2679,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Omit parentId for divisions and reject cycles.
+- **Validation rules** — Return active locations with active ancestors. Filter by level or direct parent. Use `upazila` for both upazila and thana records. Omit parentId when requesting divisions.
 - **Idempotent?** Yes, read only.
 
 **Errors**

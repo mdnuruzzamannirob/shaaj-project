@@ -87,6 +87,12 @@ Publish an approved bilingual `privacy-policy` setting with a unique `version` t
 
 Grant `backup.read` to an existing operations role by running `corepack pnpm --filter @shaaj/api seed:backup` with `BACKUP_READER_ROLE` and `DATABASE_URL` set. The staff endpoint lists backup and restore drill status. Artifact references, checksums and operator results remain internal. Backup execution and isolated restore jobs are tracked separately.
 
+### Bangladesh address locations
+
+After applying migrations, run `corepack pnpm --filter @shaaj/api seed:locations` with `DATABASE_URL` set. The command imports the verified [DGHS geocode snapshot](https://fhir.dghs.gov.bd/core/CodeSystem-bd-geocodes.html) dated 15 October 2026 using its recorded SHA-256 hash. Pass a path to the same JSON snapshot as an argument to seed offline.
+
+The snapshot contains 8 divisions, 64 districts and 595 upazila/thana codes. Districts are linked to divisions and upazila/thana codes are linked to districts. City corporation segments stay in the official codes. Address geography and courier delivery coverage use separate records.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
