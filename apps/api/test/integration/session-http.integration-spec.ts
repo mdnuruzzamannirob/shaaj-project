@@ -350,3 +350,64 @@ test("editing a role revokes every affected session and leaves an unrelated sess
   expect(assignmentRevoked.status).toBe(401);
   await assignmentRevoked.json();
 });
+
+test("public settings expose only valid allowlisted values; admin writes require the scoped grant", async () => {
+  const email = bootstrapStaff();
+  const ungranted = await signInStaff(email);
+  const settingsPath = "/api/v1/admin/settings";
+  const { response: denied } = await ungranted.request(settingsPath, "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const output = execFileSync(process.execPath, ["prisma/seeds/settings.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, SETTINGS_OPERATOR_ROLE: "Administrator" },
+  });
+  expect(output).toContain("Settings permissions granted");
+  const actor = await signInStaff(email);
+  const { response: preflight } = await actor.request(settingsPath, "OPTIONS");
+  expect(preflight.status).toBe(204);
+  expect(preflight.headers.get("access-control-allow-origin")).toBe(adminOrigin);
+  expect(preflight.headers.get("access-control-allow-headers")).toContain("Idempotency-Key");
+
+  const policy = { key: "shipping-policy", value: { en: "Delivery areas", bn: "ডেলিভারি এলাকা" }, public: true };
+  const requestKey = randomUUID();
+  const { response: created } = await actor.request(settingsPath, "POST", policy, true, requestKey);
+  expect(created.status).toBe(200);
+  const stored = await created.json();
+  const { response: retry } = await actor.request(settingsPath, "POST", policy, true, requestKey);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual(stored);
+
+  const channels = { key: "default-notification-channels", value: { email: true, sms: false }, public: false };
+  const { response: exposed } = await actor.request(settingsPath, "POST", { ...channels, public: true }, true, randomUUID());
+  expect(exposed.status).toBe(400);
+  await exposed.json();
+  const { response: privateCreated } = await actor.request(settingsPath, "POST", channels, true, randomUUID());
+  expect(privateCreated.status).toBe(200);
+  await privateCreated.json();
+
+  await prisma.setting.createMany({
+    data: [
+      { key: "internal-example", value: { internal: "fixture only" }, public: true },
+      { key: "return-policy", value: { en: "Return text", bn: "ফেরতের নিয়ম", internal: "fixture only" }, public: true },
+    ],
+  });
+
+  const publicClient = browser(webOrigin);
+  const { response: publicResult } = await publicClient.request("/api/v1/settings", "GET");
+  expect(publicResult.status).toBe(200);
+  expect(await publicResult.json()).toMatchObject({ items: [policy], total: 1 });
+
+  const { response: hide } = await actor.request(
+    `${settingsPath}/${stored.id}`,
+    "PATCH",
+    { ...policy, public: false },
+    true,
+    randomUUID(),
+  );
+  expect(hide.status).toBe(200);
+  await hide.json();
+  const { response: publicAfter } = await publicClient.request("/api/v1/settings", "GET");
+  expect(await publicAfter.json()).toMatchObject({ items: [], total: 0 });
+});

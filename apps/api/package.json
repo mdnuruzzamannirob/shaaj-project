@@ -11,7 +11,8 @@
     "test": "node --test test/*.test.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "generate": "prisma generate",
-    "bootstrap:staff": "node --env-file-if-exists=.env prisma/seeds/admin.seed.ts"
+    "bootstrap:staff": "node --env-file-if-exists=.env prisma/seeds/admin.seed.ts",
+    "seed:settings": "node --env-file-if-exists=.env prisma/seeds/settings.seed.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

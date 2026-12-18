@@ -6,19 +6,20 @@ import { createAuthRouter } from "./modules/auth/auth.routes.ts";
 import { createSessionRouter, type SessionConfig } from "./modules/auth/session.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
 import { createRolesRouter } from "./modules/roles/roles.routes.ts";
+import { createAdminSettingsRouter } from "./modules/settings/admin-settings.routes.ts";
+import { createSettingsRouter } from "./modules/settings/settings.routes.ts";
 import { createStaffRouter } from "./modules/users/admin-users.routes.ts";
 
 export function createApp(prisma?: PrismaClient, sendVerification?: SendVerification, sessionConfig?: SessionConfig): express.Express {
   const app = express();
   app.disable("x-powered-by");
+  if (prisma) app.use("/api/v1/settings", createSettingsRouter(prisma));
   if (prisma && sessionConfig) {
-    app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
-    app.use("/api/v1/admin/roles", createRolesRouter(prisma, sessionConfig));
-    app.use("/api/v1/admin/permissions", createPermissionsRouter(prisma, sessionConfig));
-    app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
-
     app.options(
-      ["/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id"],
+      [
+        "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
+        "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
+      ],
       (request, response) => {
         const origin = request.get("origin");
         if (!origin || sessionConfig.origins.get(origin) !== "STAFF") {
@@ -33,6 +34,11 @@ export function createApp(prisma?: PrismaClient, sendVerification?: SendVerifica
         response.sendStatus(204);
       },
     );
+    app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/roles", createRolesRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/permissions", createPermissionsRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
   }
   app.use("/api/v1/auth", createAuthRouter(prisma, sendVerification));
   app.use(handleRequestError);
