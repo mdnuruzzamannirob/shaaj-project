@@ -20,6 +20,7 @@ import { createAdminCollectionsRouter } from "./modules/collections/admin-collec
 import { createCollectionsRouter } from "./modules/collections/collections.routes.ts";
 import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
 import { createProductsRouter } from "./modules/products/products.routes.ts";
+import { createAdminBannersRouter, createBannersRouter } from "./modules/banners/banners.routes.ts";
 import { createCatalogRouter } from "./modules/products/admin-products.routes.ts";
 import { createPricingRouter } from "./modules/pricing/pricing.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
@@ -47,6 +48,7 @@ export function createApp(
     app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
     app.use("/api/v1/collections", createCollectionsRouter(prisma));
     app.use("/api/v1/products", createProductsRouter(prisma, imageStorage));
+    app.use("/api/v1/banners", createBannersRouter(prisma, imageStorage));
   }
   if (prisma && sessionConfig) {
     app.options(
@@ -55,6 +57,7 @@ export function createApp(
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
         "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
         "/api/v1/admin/pricing", "/api/v1/admin/pricing/:id",
+        "/api/v1/admin/banners", "/api/v1/admin/banners/:id",
         "/api/v1/admin/media", "/api/v1/admin/media/:id",
         "/api/v1/admin/collections", "/api/v1/admin/collections/:id",
         "/api/v1/admin/attributes", "/api/v1/admin/attributes/:id", "/api/v1/admin/variants", "/api/v1/admin/variants/:id",
@@ -83,6 +86,7 @@ export function createApp(
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/size-guides", createAdminSizeGuidesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/pricing", createPricingRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/banners", createAdminBannersRouter(prisma, sessionConfig, imageStorage));
     app.use("/api/v1/admin/media", createMediaRouter(prisma, sessionConfig, imageStorage));
     app.use("/api/v1/admin/collections", createAdminCollectionsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));

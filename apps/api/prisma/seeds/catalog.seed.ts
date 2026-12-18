@@ -26,6 +26,9 @@ await grantOperatorPermissions(
     "pricing.read": "Read SKU prices",
     "pricing.create": "Create SKU prices",
     "pricing.update": "Edit SKU prices",
+    "banners.read": "Read storefront banners",
+    "banners.create": "Create storefront banners",
+    "banners.update": "Edit storefront banners",
   },
   "Catalog editor permissions",
 );
