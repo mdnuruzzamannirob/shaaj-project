@@ -11,6 +11,7 @@ export default defineConfig({
       "test/integration/session-http.integration-spec.ts",
       "test/integration/health.integration-spec.ts",
       "test/integration/mail.integration-spec.ts",
+      "test/integration/locations.integration-spec.ts",
     ],
   },
 });
