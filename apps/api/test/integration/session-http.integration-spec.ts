@@ -1141,3 +1141,78 @@ test("bulk featured updates are atomic, idempotent and audited per changed produ
   expect(await repeated.json()).toEqual({ changed: 0 });
   expect(await prisma.audit.count({ where: { action: "product.update", target: { in: ids.map((id) => `products/${id}`) } } })).toBe(2);
 });
+
+test("publication requires uploaded image and priced active SKU and preserves the published state on rejected edits", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const draft = { slug: "verified-publication-fixture", names: { en: "Publish test", bn: "প্রকাশ পরীক্ষা" } };
+  const products = "/api/v1/admin/products";
+  const { response: created } = await editor.request(products, "POST", draft, true, randomUUID());
+  expect(created.status).toBe(200);
+  const { id: productId } = await created.json();
+  const path = `${products}/${productId}`;
+  const publish = { ...draft, status: "published" };
+
+  const { response: noMedia } = await editor.request(path, "PATCH", publish, true, randomUUID());
+  expect(noMedia.status).toBe(409);
+  await noMedia.json();
+
+  const png = await sharp({ create: { width: 24, height: 24, channels: 3, background: "navy" } }).png().toBuffer();
+  const { response: image } = await editor.request(
+    "/api/v1/admin/media", "POST", { source: `data:image/png;base64,${png.toString("base64")}`, altText: "Publication fixture" },
+    true, randomUUID(),
+  );
+  expect(image.status).toBe(200);
+  const mediaId = (await image.json()).id;
+  const { response: noPrice } = await editor.request(path, "PATCH", { ...publish, mediaIds: [mediaId] }, true, randomUUID());
+  expect(noPrice.status).toBe(409);
+  await noPrice.json();
+  expect(await prisma.productMedia.count({ where: { productId } })).toBe(0);
+
+  for (const [name, choices] of [["size", ["M", "L"]], ["color", ["Navy", "Black"]]] as const) {
+    await prisma.attribute.upsert({ where: { name }, create: { name, choices: [...choices] }, update: {} });
+  }
+  const variantInput = { productId, options: { size: "M", color: "Navy" }, active: true };
+  const { response: variant } = await editor.request("/api/v1/admin/variants", "POST", variantInput, true, randomUUID());
+  expect(variant.status).toBe(200);
+  const variantId = (await variant.json()).id;
+  const { response: price } = await editor.request(
+    "/api/v1/admin/pricing", "POST", { variantId, regular: 100_000 }, true, randomUUID(),
+  );
+  expect(price.status).toBe(200);
+  await price.json();
+
+  const { response: published } = await editor.request(path, "PATCH", { ...publish, mediaIds: [mediaId] }, true, randomUUID());
+  expect(published.status).toBe(200);
+  await published.json();
+  const { response: view } = await editor.request(path, "GET");
+  expect(await view.json()).toMatchObject({
+    status: "published", mediaIds: [mediaId], publishedAt: expect.any(String),
+  });
+
+  const { response: collection } = await editor.request("/api/v1/admin/collections", "POST", {
+    slug: "published-fixture-collection",
+    names: { en: "Published", bn: "প্রকাশিত" },
+    startsAt: new Date(Date.now() - 60_000).toISOString(),
+    items: [{ productId, position: 1 }],
+  }, true, randomUUID());
+  expect(collection.status).toBe(200);
+  await collection.json();
+  const { response: live } = await browser(webOrigin).request("/api/v1/collections/published-fixture-collection", "GET");
+  expect(await live.json()).toMatchObject({ items: [{ productId, position: 1 }] });
+
+  const { response: removeImage } = await editor.request(path, "PATCH", { ...draft, mediaIds: [] }, true, randomUUID());
+  expect(removeImage.status).toBe(409);
+  await removeImage.json();
+  const { response: deactivate } = await editor.request(
+    `/api/v1/admin/variants/${variantId}`, "PATCH", { ...variantInput, active: false }, true, randomUUID(),
+  );
+  expect(deactivate.status).toBe(409);
+  await deactivate.json();
+  expect(await prisma.productMedia.count({ where: { productId } })).toBe(1);
+  expect(await prisma.variant.findUniqueOrThrow({ where: { id: variantId } })).toMatchObject({ active: true });
+});
