@@ -3,11 +3,11 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { RegisterInput } from "./schemas/register.schema.ts";
 import { hashPassword } from "./services/password.service.ts";
 
-export async function registerCustomer(prisma: PrismaClient, input: RegisterInput): Promise<void> {
+export async function registerCustomer(prisma: PrismaClient, input: RegisterInput): Promise<boolean> {
   const passwordHash = await hashPassword(input.password);
   const userId = randomUUID();
 
-  await prisma.$transaction(async (transaction) => {
+  return prisma.$transaction(async (transaction) => {
     const result = await transaction.user.createMany({
       data: {
         id: userId,
@@ -30,5 +30,7 @@ export async function registerCustomer(prisma: PrismaClient, input: RegisterInpu
         },
       });
     }
+
+    return result.count === 1;
   });
 }

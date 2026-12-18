@@ -1,9 +1,15 @@
 import { createApp } from "./app.ts";
 import { createPrismaClient } from "./infrastructure/database/prisma.service.ts";
 
+import { createVerificationSender } from "./infrastructure/mail/mail.service.ts";
+
 const databaseUrl = process.env.DATABASE_URL;
 const prisma = databaseUrl ? createPrismaClient(databaseUrl) : undefined;
-const app = createApp(prisma);
+const { SMTP_URL, MAIL_FROM, WEB_ORIGIN } = process.env;
+const sendVerification = SMTP_URL && MAIL_FROM && WEB_ORIGIN
+  ? createVerificationSender(SMTP_URL, MAIL_FROM, WEB_ORIGIN)
+  : undefined;
+const app = createApp(prisma, sendVerification);
 const port = Number(process.env.PORT ?? 4000);
 
 app.listen(port, () => {
