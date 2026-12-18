@@ -53,7 +53,7 @@ corepack pnpm exec turbo run build lint typecheck test --filter=@shaaj/api
 
 ### Registration API
 
-Set `DATABASE_URL` in `apps/api/.env` to a local development PostgreSQL database, then apply the migration with `corepack pnpm --filter @shaaj/api exec prisma migrate deploy`. Restart the API after changing its environment. Registration creates a pending customer account with a required Bangladesh mobile number. Set `SMTP_URL`, `MAIL_FROM` and `WEB_ORIGIN` in the API environment to enable verification email. The link includes a single-use proof in its fragment, which the storefront will submit to the API. Local integration tests capture the proof through a test sender.
+Set `DATABASE_URL` in `apps/api/.env` to a local development PostgreSQL database, then apply the migration with `corepack pnpm --filter @shaaj/api exec prisma migrate deploy`. Restart the API after changing its environment. Registration creates a pending customer account with a required Bangladesh mobile number. Set `EMAIL_VERIFICATION_SECRET` to at least 32 random bytes to issue verification proofs. Also set `SMTP_URL`, `MAIL_FROM` and `WEB_ORIGIN` to attempt delivery. Keep the verification secret stable while proofs and undelivered events are pending. The link includes a single-use proof in its fragment, which the storefront will submit to the API. Local integration tests capture verification and recovery email on a loopback SMTP server. Registration uses the verification sender. The recovery renderer is available to the password recovery flow.
 
 ### Customer and staff sessions
 
@@ -74,6 +74,32 @@ Run `corepack pnpm --filter @shaaj/api seed:audit` with `AUDIT_READER_ROLE` set 
 ### Health probes
 
 Use `GET /api/v1/health` for process liveness. Configure `DATABASE_URL`, `REDIS_URL` and a private `READINESS_TOKEN` of at least 32 bytes for the internal readiness monitor. Send the token in the Authorization bearer header to `GET /api/v1/health/ready`. The readiness response omits dependency addresses and failure details.
+
+### API logs
+
+The API writes structured Pino logs to stdout. Each response supplies a server-generated `X-Request-Id`. Request events contain method, route template when available, status and duration. They omit URL values, query strings, credentials, headers, bodies and exception details. Set `LOG_LEVEL` in the API environment to control verbosity.
+
+### Privacy preferences
+
+Publish an approved bilingual `privacy-policy` setting with a unique `version` to make privacy preferences available. Customers can grant or withdraw cart recovery consent for the current version. New versions start with the optional purpose disabled, and earlier decisions remain in the history. The repository seeds no live privacy policy or consent.
+
+### Backup run metadata
+
+Grant `backup.read` to an existing operations role by running `corepack pnpm --filter @shaaj/api seed:backup` with `BACKUP_READER_ROLE` and `DATABASE_URL` set. The staff endpoint lists backup and restore drill status. Artifact references, checksums and operator results remain internal. Backup execution and isolated restore jobs are tracked separately.
+
+### Bangladesh address locations
+
+After applying migrations, run `corepack pnpm --filter @shaaj/api seed:locations` with `DATABASE_URL` set. The command imports the verified [DGHS geocode snapshot](https://fhir.dghs.gov.bd/core/CodeSystem-bd-geocodes.html) dated 15 October 2026 using its recorded SHA-256 hash. Pass a path to the same JSON snapshot as an argument to seed offline.
+
+The snapshot contains 8 divisions, 64 districts and 595 upazila/thana codes. Districts are linked to divisions and upazila/thana codes are linked to districts. City corporation segments stay in the official codes. Address geography and courier delivery coverage use separate records.
+
+### Catalog drafts
+
+Grant catalog editor permissions to an existing role with `corepack pnpm --filter @shaaj/api seed:catalog` and `CATALOG_EDITOR_ROLE` set. Staff can create bilingual product drafts and category trees. Drafts accept category memberships and an optional size guide. A chart uses one unit and unique size rows with positive measurements. Editors configure size and color choices before creating variants. The API generates a unique SKU when omitted on creation and preserves the current SKU on edit unless a replacement is supplied. Publish a draft with at least one validated image and one active SKU with a stored price. The bulk product endpoint updates featured flags atomically.
+
+### Catalog media
+
+Configure `S3_BUCKET` and `S3_PUBLIC_BASE_URL` for WebP renditions. The API uses the AWS credential chain or the S3-compatible endpoint and credentials supplied in the environment. Grant the catalog editor role permission to upload. The API accepts JPEG, PNG and WebP data URLs up to 5 MiB and writes metadata after both renditions are stored.
 
 ### Integration tests
 

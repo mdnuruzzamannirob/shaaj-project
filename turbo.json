@@ -10,6 +10,7 @@
       "passThroughEnv": [
         "DATABASE_URL",
         "PORT",
+        "EMAIL_VERIFICATION_SECRET",
         "SMTP_URL",
         "MAIL_FROM",
         "WEB_ORIGIN",
@@ -17,7 +18,10 @@
         "JWT_ACCESS_SECRET",
         "NODE_ENV",
         "REDIS_URL",
-        "READINESS_TOKEN"
+        "READINESS_TOKEN",
+        "LOG_LEVEL",
+        "S3_*",
+        "AWS_*"
       ]
     },
     "build": {

@@ -1,0 +1,27 @@
+model Collection {
+  id        String           @id @default(uuid()) @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  slug      String           @unique
+  names     Json             @db.JsonB
+  featured  Boolean          @default(false)
+  startsAt  DateTime         @map("starts_at") @db.Timestamptz
+  endsAt    DateTime?        @map("ends_at") @db.Timestamptz
+  items     CollectionItem[]
+
+  @@map("collections")
+}
+
+model CollectionItem {
+  id           String     @id @default(uuid()) @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  collectionId String     @map("collection_id") @db.Uuid
+  productId    String     @map("product_id") @db.Uuid
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  position     Int
+
+  @@unique([collectionId, productId])
+  @@unique([collectionId, position])
+  @@index([productId])
+  @@map("collection_items")
+}

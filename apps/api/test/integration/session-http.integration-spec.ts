@@ -3,11 +3,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import sharp from "sharp";
 import { parseSetCookie } from "cookie";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "../../src/app.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { mutateStaffAccess } from "../../src/modules/roles/roles.service.ts";
+import { seedLocations } from "../../src/modules/locations/locations.service.ts";
 import { createSession } from "../../src/modules/auth/services/session.service.ts";
 import { hashPassword } from "../../src/modules/auth/services/password.service.ts";
 
@@ -24,6 +26,8 @@ let server: Server;
 let authUrl: string;
 let customerEmail: string;
 let staffEmail: string;
+const imageObjects = new Map<string, Buffer>();
+let failThumbnail = false;
 
 function bootstrapStaff(): string {
   const email = `staff-${randomUUID()}@example.test`;
@@ -59,10 +63,18 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  imageObjects.clear();
+  failThumbnail = false;
   const app = createApp(prisma, undefined, {
     origins: new Map([[webOrigin, "CUSTOMER"], [adminOrigin, "STAFF"]]),
     key: randomBytes(32),
     secureCookies: true,
+  }, undefined, {
+    async putImage(key, content) {
+      if (failThumbnail && key.endsWith("/thumbnail.webp")) throw new Error("Fixture storage unavailable");
+      imageObjects.set(key, content);
+    },
+    publicUrl: (key) => `https://media.example.test/${key}`,
   });
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -457,4 +469,1044 @@ test("audit reads require permission and expose identifiers without mutation pay
   expect(inspect.status).toBe(200);
   expect(await inspect.json()).toEqual(item);
   expect(Object.keys(item).sort()).toEqual(["action", "actor", "actorId", "createdAt", "id", "reason", "target"]);
+});
+
+test("consent follows the published version and appends changes without duplicating retries", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/settings.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, SETTINGS_OPERATOR_ROLE: "Administrator" },
+  });
+  const operator = await signInStaff(email);
+  const customer = browser(webOrigin);
+  await customer.getCsrf();
+  const { response: login } = await customer.request("login", "POST", { email: customerEmail, password });
+  expect(login.status).toBe(200);
+  const { id } = await login.json();
+  const owner = await prisma.customer.findUniqueOrThrow({ where: { userId: id } });
+  await customer.getCsrf();
+
+  const privacy = "/api/v1/me/privacy";
+  const consent = `${privacy}/consents/cart_recovery`;
+  const url = "/api/v1/admin/settings";
+  const { response: unpublished } = await customer.request(privacy, "GET");
+  expect(unpublished.status).toBe(503);
+  await unpublished.json();
+
+  const policy = { key: "privacy-policy", public: true, value: { en: "Example consent policy", bn: "সম্মতির উদাহরণ", version: "fixture-v1" } };
+  const { response: published } = await operator.request(url, "POST", policy, true, randomUUID());
+  expect(published.status).toBe(200);
+  const policyId = (await published.json()).id;
+
+  const { response: defaults } = await customer.request(privacy, "GET");
+  expect(await defaults.json()).toEqual({ policyVersion: "fixture-v1", purposes: [{ purpose: "cart_recovery", granted: false }] });
+
+  const repeated = await Promise.all([
+    customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" }),
+    customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" }),
+  ]);
+  for (const { response } of repeated) {
+    expect(response.status).toBe(200);
+    await response.json();
+  }
+
+  const { response: withdrawal } = await customer.request(consent, "PUT", { granted: false, policyVersion: "fixture-v1" });
+  expect(withdrawal.status).toBe(200);
+  expect(await withdrawal.json()).toEqual({ purpose: "cart_recovery", granted: false });
+
+  const recorded = await prisma.consentEvent.findMany({
+    where: { customerId: owner.id }, orderBy: { sequence: "asc" }, select: { granted: true, policyVersion: true },
+  });
+  expect(recorded).toEqual([
+    { granted: true, policyVersion: "fixture-v1" },
+    { granted: false, policyVersion: "fixture-v1" },
+  ]);
+
+  const { response: regrant } = await customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" });
+  expect(regrant.status).toBe(200);
+  await regrant.json();
+
+  const { response: changedWithSameVersion } = await operator.request(
+    `${url}/${policyId}`, "PATCH", { ...policy, value: { ...policy.value, en: "Changed content" } }, true, randomUUID(),
+  );
+  expect(changedWithSameVersion.status).toBe(409);
+  await changedWithSameVersion.json();
+
+  const { response: revision } = await operator.request(
+    `${url}/${policyId}`, "PATCH", { ...policy, value: { ...policy.value, version: "fixture-v2" } }, true, randomUUID(),
+  );
+  expect(revision.status).toBe(200);
+  await revision.json();
+  const { response: updated } = await customer.request(privacy, "GET");
+  expect(await updated.json()).toEqual({ policyVersion: "fixture-v2", purposes: [{ purpose: "cart_recovery", granted: false }] });
+  const { response: stale } = await customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" });
+  expect(stale.status).toBe(409);
+  await stale.json();
+
+  const { response: staffRead } = await operator.request(privacy, "GET");
+  expect(staffRead.status).toBe(403);
+  await staffRead.json();
+});
+
+test("backup runs require an explicit grant and return only filtered status metadata", async () => {
+  const email = bootstrapStaff();
+  const ungranted = await signInStaff(email);
+  const path = "/api/v1/admin/backup-runs";
+  const { response: denied } = await ungranted.request(path, "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const output = execFileSync(process.execPath, ["prisma/seeds/backup.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, BACKUP_READER_ROLE: "Administrator" },
+  });
+  expect(output).toContain("Backup metadata permission granted");
+  const reader = await signInStaff(email);
+
+  const run = await prisma.backupRun.create({
+    data: {
+      kind: "backup",
+      status: "verified",
+      reference: "internal-fixture-reference",
+      artifactKey: "internal/backup-artifact",
+      checksum: "private-checksum-fixture",
+      result: { details: "internal-result" },
+      startedAt: new Date("2027-01-01T19:00:00.000Z"),
+      completedAt: new Date("2027-01-01T19:10:00.000Z"),
+      verifiedAt: new Date("2027-01-01T19:15:00.000Z"),
+    },
+  });
+  await prisma.backupRun.create({
+    data: {
+      kind: "restore_drill",
+      status: "failed",
+      reference: "other-drill",
+      startedAt: new Date("2027-01-01T19:00:00.000Z"),
+    },
+  });
+
+  const { response: listed } = await reader.request(`${path}?kind=backup&status=verified&from=2027-01-02&to=2027-01-02`, "GET");
+  expect(listed.status).toBe(200);
+  expect(await listed.json()).toEqual({
+    items: [{ id: run.id, kind: "backup", status: "verified", completedAt: "2027-01-01T19:10:00.000Z" }],
+    page: 1,
+    limit: 20,
+    total: 1,
+  });
+
+  const { response: invalid } = await reader.request(`${path}?from=2027-01-03&to=2027-01-02`, "GET");
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+  const { response: mutation } = await reader.request(path, "POST", { action: "restore" });
+  expect(mutation.status).toBe(404);
+  await mutation.json();
+});
+
+test("customer profile and effective staff permissions resolve only from the scoped session", async () => {
+  const loggedOut = browser(webOrigin);
+  const { response: denied } = await loggedOut.request("/api/v1/me", "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const customer = browser(webOrigin);
+  await customer.getCsrf();
+  const { response: login } = await customer.request("login", "POST", { email: customerEmail, password });
+  expect(login.status).toBe(200);
+  const account = await login.json();
+  const profile = await prisma.customer.findUniqueOrThrow({ where: { userId: account.id } });
+  const { response: own } = await customer.request("/api/v1/me", "GET");
+  expect(own.status).toBe(200);
+  expect(own.headers.get("cache-control")).toBe("no-store");
+  expect(await own.json()).toEqual({ id: profile.id, name: profile.name, phone: profile.phone, email: customerEmail });
+
+  const { response: ownSession } = await customer.request("me", "GET");
+  expect(await ownSession.json()).toEqual({ id: account.id, name: profile.name, permissions: [] });
+
+  const email = bootstrapStaff();
+  const staff = await signInStaff(email);
+  const { response: access } = await staff.request("me", "GET");
+  expect(access.status).toBe(200);
+  expect(await access.json()).toMatchObject({
+    name: "Session Staff",
+    permissions: expect.arrayContaining(["roles.read", "roles.assign", "users.update"]),
+  });
+  const { response: forbidden } = await staff.request("/api/v1/me", "GET");
+  expect(forbidden.status).toBe(403);
+  await forbidden.json();
+});
+
+test("saved address defaults switch atomically and remain scoped by customer and kind", async () => {
+  await seedLocations(prisma, {
+    concept: [
+      { code: "97", display: "Address Test Division" },
+      { code: "9701", display: "Address Test District" },
+      { code: "97010001", display: "Address Test Thana" },
+    ],
+  });
+  const location = await prisma.location.findUniqueOrThrow({ where: { code: "97010001" } });
+  const district = await prisma.location.findUniqueOrThrow({ where: { code: "9701" } });
+  const customer = browser(webOrigin);
+  await customer.getCsrf();
+  const { response: login } = await customer.request("login", "POST", { email: customerEmail, password });
+  expect(login.status).toBe(200);
+  const actor = await login.json();
+  const owner = await prisma.customer.findUniqueOrThrow({ where: { userId: actor.id } });
+  await customer.getCsrf();
+
+  const path = "/api/v1/me/addresses";
+  const address = {
+    locationId: location.id, recipient: "Test Buyer", phone: "01700000000",
+    street: "Fixture Road 1", kind: "shipping", isDefault: false,
+  };
+  const invalid = await customer.request(path, "POST", { ...address, locationId: district.id }, true, randomUUID());
+  expect(invalid.response.status).toBe(400);
+  await invalid.response.json();
+
+  const key = randomUUID();
+  const { response: first } = await customer.request(path, "POST", address, true, key);
+  expect(first.status).toBe(200);
+  const firstAddress = await first.json();
+  const { response: retry } = await customer.request(path, "POST", address, true, key);
+  expect(await retry.json()).toEqual(firstAddress);
+  expect(await prisma.address.findUniqueOrThrow({ where: { id: firstAddress.id } })).toMatchObject({
+    isDefault: true, phone: "+8801700000000",
+  });
+
+  const writes = await Promise.all([
+    customer.request(path, "POST", { ...address, street: "Fixture Road 2", isDefault: true }, true, randomUUID()),
+    customer.request(path, "POST", { ...address, street: "Fixture Road 3", isDefault: true }, true, randomUUID()),
+    customer.request(path, "POST", { ...address, kind: "billing", isDefault: true }, true, randomUUID()),
+  ]);
+  for (const { response } of writes) {
+    expect(response.status).toBe(200);
+    await response.json();
+  }
+
+  const defaults = await prisma.address.findMany({
+    where: { customerId: owner.id, isDefault: true, deletedAt: null },
+    orderBy: { kind: "asc" },
+  });
+  expect(defaults.map(({ kind }) => kind)).toEqual(["billing", "shipping"]);
+  const shipping = defaults[1];
+  const otherEmail = `address-owner-${randomUUID()}@example.test`;
+  await prisma.user.create({
+    data: {
+      email: otherEmail, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(),
+      passwordHash: await hashPassword(password),
+      customer: { create: { name: "Another Buyer", phone: "+8801700000000", locale: "bn", preferences: {} } },
+    },
+  });
+  const other = browser(webOrigin);
+  await other.getCsrf();
+  const { response: otherLogin } = await other.request("login", "POST", { email: otherEmail, password });
+  expect(otherLogin.status).toBe(200);
+  await otherLogin.json();
+  await other.getCsrf();
+  const { response: otherList } = await other.request(path, "GET");
+  expect(await otherList.json()).toMatchObject({ items: [], total: 0 });
+  const { response: forbiddenEdit } = await other.request(`${path}/${shipping.id}`, "PATCH", address, true, randomUUID());
+  expect(forbiddenEdit.status).toBe(404);
+  await forbiddenEdit.json();
+
+  const { response: edited } = await customer.request(
+    `${path}/${firstAddress.id}`, "PATCH",
+    { ...address, street: "Updated Fixture Road", isDefault: true }, true, randomUUID(),
+  );
+  expect(edited.status).toBe(200);
+  await edited.json();
+  expect(await prisma.address.findUniqueOrThrow({ where: { id: firstAddress.id } })).toMatchObject({
+    isDefault: true, street: "Updated Fixture Road",
+  });
+  expect(await prisma.address.findUniqueOrThrow({ where: { id: shipping.id } })).toMatchObject({ isDefault: false });
+
+  for (let index = 0; index < 2; index++) {
+    const { response: deleted } = await customer.request(`${path}/${firstAddress.id}`, "DELETE");
+    expect(deleted.status).toBe(200);
+    await deleted.json();
+  }
+  const archived = await prisma.address.findUniqueOrThrow({ where: { id: firstAddress.id } });
+  expect(archived.deletedAt).toBeInstanceOf(Date);
+  expect(await prisma.address.count({
+    where: { customerId: owner.id, kind: "shipping", deletedAt: null, isDefault: true },
+  })).toBe(1);
+});
+
+test("staff can create and update a draft with validated category memberships", async () => {
+  const email = bootstrapStaff();
+  const ungranted = await signInStaff(email);
+  const products = "/api/v1/admin/products";
+  const categories = "/api/v1/admin/categories";
+  const { response: denied } = await ungranted.request(products, "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const output = execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  expect(output).toContain("Catalog editor permissions granted");
+  const editor = await signInStaff(email);
+  const department = { slug: "test-apparel", names: { en: "Apparel", bn: "পোশাক" } };
+  const garment = { slug: "test-shirts", names: { en: "Shirts", bn: "শার্ট" } };
+
+  const { response: root } = await editor.request(categories, "POST", department, true, randomUUID());
+  expect(root.status).toBe(200);
+  const parentId = (await root.json()).id;
+  const { response: child } = await editor.request(categories, "POST", { ...garment, parentId }, true, randomUUID());
+  expect(child.status).toBe(200);
+  const childId = (await child.json()).id;
+  const { response: cycle } = await editor.request(
+    `${categories}/${parentId}`, "PATCH", { ...department, parentId: childId }, true, randomUUID(),
+  );
+  expect(cycle.status).toBe(409);
+  await cycle.json();
+
+  const draft = {
+    slug: "test-navy-shirt",
+    names: { en: "Oxford Shirt", bn: "অক্সফোর্ড শার্ট" },
+    details: { fit: "Regular" },
+    status: "draft",
+    categoryIds: [parentId, childId],
+  };
+  const { response: unknownCategory } = await editor.request(
+    products, "POST", { ...draft, categoryIds: [randomUUID()] }, true, randomUUID(),
+  );
+  expect(unknownCategory.status).toBe(400);
+  await unknownCategory.json();
+  const { response: publish } = await editor.request(
+    products, "POST", { ...draft, status: "published" }, true, randomUUID(),
+  );
+  expect(publish.status).toBe(400);
+  await publish.json();
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(products, "POST", draft, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: retry } = await editor.request(
+    products, "POST", { ...draft, categoryIds: [childId, parentId] }, true, key,
+  );
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual({ id });
+
+  const { response: inspect } = await editor.request(`${products}/${id}`, "GET");
+  expect(await inspect.json()).toMatchObject({ id, status: "draft", categoryIds: [parentId, childId].sort() });
+  const { response: edit } = await editor.request(
+    `${products}/${id}`, "PATCH", { ...draft, categoryIds: [childId] }, true, randomUUID(),
+  );
+  expect(edit.status).toBe(200);
+  await edit.json();
+  expect(await prisma.productCategory.findMany({ where: { productId: id }, select: { categoryId: true } }))
+    .toEqual([{ categoryId: childId }]);
+  expect(await prisma.audit.count({ where: { target: `products/${id}`, action: "product.create" } })).toBe(1);
+});
+
+test("size charts use positive measurements, link to product drafts and update through the editor API", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const guides = "/api/v1/admin/size-guides";
+  const products = "/api/v1/admin/products";
+  const guide = { name: "Test Coat Chart", unit: "cm", rows: [{ size: "M", chest: 96, sleeveLength: 59.5 }] };
+
+  for (const invalid of [
+    { ...guide, rows: [{ size: "M", chest: 0 }] },
+    { ...guide, rows: [{ size: "M", unit: "in", chest: 40 }] },
+    { ...guide, rows: [{ size: "M", chest: 96 }, { size: "m", chest: 99 }] },
+  ]) {
+    const { response } = await editor.request(guides, "POST", invalid, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(guides, "POST", guide, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: retry } = await editor.request(guides, "POST", guide, true, key);
+  expect(await retry.json()).toEqual({ id });
+
+  const draft = { slug: "sample-coat-sized", names: { en: "Coat", bn: "কোট" }, sizeGuideId: id };
+  const { response: product } = await editor.request(products, "POST", draft, true, randomUUID());
+  expect(product.status).toBe(200);
+  const productId = (await product.json()).id;
+  const { sizeGuideId: _sizeGuideId, ...legacyDraft } = draft;
+  const { response: edited } = await editor.request(`${products}/${productId}`, "PATCH", legacyDraft, true, randomUUID());
+  expect(edited.status).toBe(200);
+  await edited.json();
+
+  const { response: linked } = await editor.request(`${products}/${productId}`, "GET");
+  expect(await linked.json()).toMatchObject({ sizeGuideId: id });
+
+  const revised = { ...guide, unit: "in", rows: [{ size: "M", chest: 38, sleeveLength: 23.5 }] };
+  const { response: saved } = await editor.request(`${guides}/${id}`, "PATCH", revised, true, randomUUID());
+  expect(saved.status).toBe(200);
+  await saved.json();
+
+  const anonymous = browser(webOrigin);
+  const { response: publicGuide } = await anonymous.request("/api/v1/size-guides", "GET");
+  expect(publicGuide.status).toBe(200);
+  expect((await publicGuide.json()).items).toContainEqual({ id, ...revised });
+  const { response: privateGuide } = await anonymous.request(`${guides}/${id}`, "GET");
+  expect(privateGuide.status).toBe(403);
+  await privateGuide.json();
+});
+
+test("variants use configured choices, canonical combinations and globally unique SKUs", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const variantPath = "/api/v1/admin/variants";
+  const attributePath = "/api/v1/admin/attributes";
+
+  const { response: size } = await editor.request(attributePath, "POST", { name: "size", choices: ["M", "L"] }, true, randomUUID());
+  expect(size.status).toBe(200);
+  const { id: sizeId } = await size.json();
+  const { response: color } = await editor.request(attributePath, "POST", { name: "color", choices: ["Navy", "Black"] }, true, randomUUID());
+  expect(color.status).toBe(200);
+  await color.json();
+
+  const { response: draft } = await editor.request(
+    "/api/v1/admin/products", "POST", { slug: "test-variant-shirt", names: { en: "Variant Shirt", bn: "শার্ট" } }, true, randomUUID(),
+  );
+  expect(draft.status).toBe(200);
+  const { id: productId } = await draft.json();
+
+  const payload = { productId, options: { size: "m", color: " navy " } };
+  const { response: unlisted } = await editor.request(
+    variantPath, "POST", { ...payload, options: { size: "XS", color: "Navy" } }, true, randomUUID(),
+  );
+  expect(unlisted.status).toBe(400);
+  await unlisted.json();
+
+  const requests = await Promise.all([
+    editor.request(variantPath, "POST", payload, true, randomUUID()),
+    editor.request(variantPath, "POST", { ...payload, options: { size: "M", color: "NAVY" } }, true, randomUUID()),
+  ]);
+  expect(requests.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  const created = await prisma.variant.findFirstOrThrow({ where: { productId } });
+  expect(created.options).toEqual({ size: "M", color: "Navy" });
+  expect(created.sku).toMatch(/^TEST-VARIANT-SHIRT-NAVY-M-[0-9A-F]{16}$/);
+  await Promise.all(requests.map(({ response }) => response.json()));
+
+  const { response: collision } = await editor.request(
+    variantPath, "POST", { ...payload, sku: created.sku.toLowerCase(), options: { size: "L", color: "Black" } },
+    true, randomUUID(),
+  );
+  expect(collision.status).toBe(409);
+  await collision.json();
+
+  const { response: manual } = await editor.request(
+    variantPath, "POST", { ...payload, sku: " manual-black-l ", options: { size: "L", color: "Black" } },
+    true, randomUUID(),
+  );
+  expect(manual.status).toBe(200);
+  const { id: manualId } = await manual.json();
+
+  const { response: removal } = await editor.request(
+    `${attributePath}/${sizeId}`, "PATCH", { name: "size", choices: ["M"] }, true, randomUUID(),
+  );
+  expect(removal.status).toBe(409);
+  await removal.json();
+
+  const { response: update } = await editor.request(
+    `${variantPath}/${manualId}`, "PATCH", { ...payload, active: false, options: { size: "L", color: "Black" } },
+    true, randomUUID(),
+  );
+  expect(update.status).toBe(200);
+  await update.json();
+  expect(await prisma.variant.findUniqueOrThrow({ where: { id: manualId } }))
+    .toMatchObject({ sku: "MANUAL-BLACK-L", active: false });
+});
+
+test("collections show only live windows and published products in featured and item order", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const customer = browser(webOrigin);
+  const admin = "/api/v1/admin/collections";
+  const publicPath = "/api/v1/collections";
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const products = await prisma.product.createManyAndReturn({
+    data: [
+      { slug: "collection-a", names: { en: "A", bn: "ক" }, descriptions: {}, details: {}, status: "published", publishedAt: yesterday },
+      { slug: "collection-b", names: { en: "B", bn: "খ" }, descriptions: {}, details: {}, status: "published", publishedAt: yesterday },
+      { slug: "collection-draft", names: { en: "Draft", bn: "খসড়া" }, descriptions: {}, details: {} },
+    ],
+    select: { id: true, slug: true },
+  });
+  const productsBySlug = new Map(products.map(({ slug, id }) => [slug, id]));
+  const first = productsBySlug.get("collection-a")!;
+  const second = productsBySlug.get("collection-b")!;
+  const draft = productsBySlug.get("collection-draft")!;
+
+  const input = {
+    slug: "range-a",
+    names: { en: "Collection A", bn: "সংগ্রহ ক" },
+    startsAt: yesterday.toISOString(),
+    items: [{ productId: first, position: 2 }, { productId: second, position: 1 }],
+  };
+  const invalid = await editor.request(admin, "POST", {
+    ...input, slug: "without-published-items", items: [{ productId: draft, position: 1 }],
+  }, true, randomUUID());
+  expect(invalid.response.status).toBe(400);
+  await invalid.response.json();
+
+  const { response: firstCollection } = await editor.request(admin, "POST", input, true, randomUUID());
+  expect(firstCollection.status).toBe(200);
+  const collectionId = (await firstCollection.json()).id;
+  const { response: featured } = await editor.request(admin, "POST", { ...input, slug: "range-featured", featured: true }, true, randomUUID());
+  expect(featured.status).toBe(200);
+  await featured.json();
+  const { response: future } = await editor.request(admin, "POST", {
+    ...input, slug: "range-future", startsAt: tomorrow.toISOString(), featured: true,
+  }, true, randomUUID());
+  expect(future.status).toBe(200);
+  await future.json();
+
+  const { response: live } = await customer.request(publicPath, "GET");
+  const list = await live.json();
+  expect(list.items.map(({ slug }: { slug: string }) => slug)).toEqual(["range-featured", "range-a"]);
+  expect(list.items[0].items).toEqual([{ productId: second, position: 1 }, { productId: first, position: 2 }]);
+
+  const { response: reorder } = await editor.request(`${admin}/${collectionId}`, "PATCH", {
+    ...input, items: [{ productId: first, position: 1 }, { productId: second, position: 2 }],
+  }, true, randomUUID());
+  expect(reorder.status).toBe(200);
+  await reorder.json();
+  await prisma.product.update({ where: { id: second }, data: { status: "archived" } });
+
+  const { response: browsed } = await customer.request(`${publicPath}/range-a`, "GET");
+  expect(await browsed.json()).toMatchObject({ items: [{ productId: first, position: 1 }] });
+  const { response: hidden } = await customer.request(`${publicPath}/range-future`, "GET");
+  expect(hidden.status).toBe(404);
+  await hidden.json();
+});
+
+test("catalog media validates image bytes and records only completed WebP renditions", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/media";
+  const jpeg = await sharp({ create: { width: 900, height: 450, channels: 3, background: "navy" } })
+    .withMetadata({ orientation: 6 }).jpeg().toBuffer();
+  const source = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+
+  for (const invalid of ["https://example.test/image.jpeg", source.replace("image/jpeg", "image/png"), source.slice(0, -40)]) {
+    const { response } = await editor.request(path, "POST", { source: invalid, altText: "Invalid fixture" }, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+  expect(imageObjects.size).toBe(0);
+
+  const key = randomUUID();
+  const input = { source, altText: "Navy catalog fixture" };
+  failThumbnail = true;
+  const { response: failed } = await editor.request(path, "POST", input, true, key);
+  expect(failed.status).toBe(503);
+  await failed.json();
+  expect(await prisma.media.count({ where: { altText: input.altText } })).toBe(0);
+
+  failThumbnail = false;
+  const { response: uploaded } = await editor.request(path, "POST", input, true, key);
+  expect(uploaded.status).toBe(200);
+  const record = await uploaded.json();
+  const { response: retry } = await editor.request(path, "POST", input, true, key);
+  expect(await retry.json()).toEqual(record);
+  expect(imageObjects.size).toBe(2);
+  for (const [, bytes] of imageObjects) {
+    const metadata = await sharp(bytes).metadata();
+    expect(metadata.format).toBe("webp");
+    expect(metadata.exif).toBeUndefined();
+  }
+  const { response: lookup } = await editor.request(`${path}/${record.id}`, "GET");
+  expect(await lookup.json()).toMatchObject({
+    altText: input.altText,
+    renditions: [{ name: "display", width: 450, height: 900 }, { name: "thumbnail", width: 160, height: 320 }],
+  });
+});
+
+test("SKU prices validate sale windows and apply bulk changes atomically", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const product = await prisma.product.create({
+    data: { slug: "price-fixture", names: { en: "Pricing", bn: "দাম" }, descriptions: {}, details: {} },
+  });
+  const first = await prisma.variant.create({
+    data: { productId: product.id, sku: "PRICE-FIXTURE-M", options: { size: "M", color: "Navy" } },
+  });
+  const second = await prisma.variant.create({
+    data: { productId: product.id, sku: "PRICE-FIXTURE-L", options: { size: "L", color: "Navy" } },
+  });
+
+  const path = "/api/v1/admin/pricing";
+  const startsAt = new Date(Date.now() - 60_000).toISOString();
+  const endsAt = new Date(Date.now() + 60_000).toISOString();
+  const sale = { variantId: first.id, regular: 100_000, sale: 90_000, startsAt, endsAt };
+  const { response: invalid } = await editor.request(path, "POST", { ...sale, endsAt: startsAt }, true, randomUUID());
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(path, "POST", sale, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: retry } = await editor.request(path, "POST", sale, true, key);
+  expect(await retry.json()).toEqual({ id });
+
+  const { response: lookup } = await editor.request(`${path}/${id}`, "GET");
+  expect(await lookup.json()).toMatchObject({ regular: 100_000, sale: 90_000, effective: 90_000 });
+
+  const { response: other } = await editor.request(path, "POST", { variantId: second.id, regular: 100_000 }, true, randomUUID());
+  expect(other.status).toBe(200);
+  const otherId = (await other.json()).id;
+  const { response: rejectedBatch } = await editor.request(
+    `${path}/batch`, "PATCH", { ids: [id, otherId], regular: 80_000 }, true, randomUUID(),
+  );
+  expect(rejectedBatch.status).toBe(400);
+  await rejectedBatch.json();
+  expect(await prisma.price.count({ where: { id: { in: [id, otherId] }, regular: 100_000n } })).toBe(2);
+
+  const { response: bulk } = await editor.request(
+    `${path}/batch`, "PATCH", { ids: [id, otherId], regular: 120_000 }, true, randomUUID(),
+  );
+  expect(await bulk.json()).toEqual({ changed: 2 });
+
+  const { response: edit } = await editor.request(
+    `${path}/${id}`, "PATCH", { variantId: first.id, regular: 125_000 }, true, randomUUID(),
+  );
+  expect(edit.status).toBe(200);
+  await edit.json();
+  const { response: cleared } = await editor.request(`${path}/${id}`, "GET");
+  expect(await cleared.json()).toMatchObject({ regular: 125_000, sale: null, effective: 125_000 });
+});
+
+test("bulk featured updates are atomic, idempotent and audited per changed product", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/products/batch";
+  const products = await prisma.product.createManyAndReturn({
+    data: ["first", "second"].map((suffix) => ({
+      slug: `test-bulk-${suffix}`,
+      names: { en: "Bulk fixture", bn: "নমুনা" },
+      descriptions: {},
+      details: {},
+    })),
+    select: { id: true },
+  });
+  const ids = products.map(({ id }) => id);
+
+  const { response: invalid } = await editor.request(path, "PATCH", {
+    ids: [ids[0], randomUUID()], featured: true,
+  }, true, randomUUID());
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+  expect(await prisma.product.count({ where: { id: { in: ids }, featured: true } })).toBe(0);
+
+  const { response: duplicate } = await editor.request(path, "PATCH", {
+    ids: [ids[0], ids[0]], featured: true,
+  }, true, randomUUID());
+  expect(duplicate.status).toBe(400);
+  await duplicate.json();
+
+  const key = randomUUID();
+  const { response: changed } = await editor.request(path, "PATCH", { ids, featured: true }, true, key);
+  expect(changed.status).toBe(200);
+  expect(await changed.json()).toEqual({ changed: 2 });
+
+  const { response: retry } = await editor.request(path, "PATCH", { ids: [...ids].reverse(), featured: true }, true, key);
+  expect(await retry.json()).toEqual({ changed: 2 });
+  const { response: repeated } = await editor.request(path, "PATCH", { ids, featured: true }, true, randomUUID());
+  expect(await repeated.json()).toEqual({ changed: 0 });
+  expect(await prisma.audit.count({ where: { action: "product.update", target: { in: ids.map((id) => `products/${id}`) } } })).toBe(2);
+});
+
+test("publication requires uploaded image and priced active SKU and preserves the published state on rejected edits", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const draft = { slug: "verified-publication-fixture", names: { en: "Publish test", bn: "প্রকাশ পরীক্ষা" } };
+  const products = "/api/v1/admin/products";
+  const { response: created } = await editor.request(products, "POST", draft, true, randomUUID());
+  expect(created.status).toBe(200);
+  const { id: productId } = await created.json();
+  const path = `${products}/${productId}`;
+  const publish = { ...draft, status: "published" };
+
+  const { response: noMedia } = await editor.request(path, "PATCH", publish, true, randomUUID());
+  expect(noMedia.status).toBe(409);
+  await noMedia.json();
+
+  const png = await sharp({ create: { width: 24, height: 24, channels: 3, background: "navy" } }).png().toBuffer();
+  const { response: image } = await editor.request(
+    "/api/v1/admin/media", "POST", { source: `data:image/png;base64,${png.toString("base64")}`, altText: "Publication fixture" },
+    true, randomUUID(),
+  );
+  expect(image.status).toBe(200);
+  const mediaId = (await image.json()).id;
+  const { response: noPrice } = await editor.request(path, "PATCH", { ...publish, mediaIds: [mediaId] }, true, randomUUID());
+  expect(noPrice.status).toBe(409);
+  await noPrice.json();
+  expect(await prisma.productMedia.count({ where: { productId } })).toBe(0);
+
+  for (const [name, choices] of [["size", ["M", "L"]], ["color", ["Navy", "Black"]]] as const) {
+    await prisma.attribute.upsert({ where: { name }, create: { name, choices: [...choices] }, update: {} });
+  }
+  const variantInput = { productId, options: { size: "M", color: "Navy" }, active: true };
+  const { response: variant } = await editor.request("/api/v1/admin/variants", "POST", variantInput, true, randomUUID());
+  expect(variant.status).toBe(200);
+  const variantId = (await variant.json()).id;
+  const { response: price } = await editor.request(
+    "/api/v1/admin/pricing", "POST", { variantId, regular: 100_000 }, true, randomUUID(),
+  );
+  expect(price.status).toBe(200);
+  await price.json();
+
+  const { response: published } = await editor.request(path, "PATCH", { ...publish, mediaIds: [mediaId] }, true, randomUUID());
+  expect(published.status).toBe(200);
+  await published.json();
+  const { response: view } = await editor.request(path, "GET");
+  expect(await view.json()).toMatchObject({
+    status: "published", mediaIds: [mediaId], publishedAt: expect.any(String),
+  });
+
+  const { response: collection } = await editor.request("/api/v1/admin/collections", "POST", {
+    slug: "published-fixture-collection",
+    names: { en: "Published", bn: "প্রকাশিত" },
+    startsAt: new Date(Date.now() - 60_000).toISOString(),
+    items: [{ productId, position: 1 }],
+  }, true, randomUUID());
+  expect(collection.status).toBe(200);
+  await collection.json();
+  const { response: live } = await browser(webOrigin).request("/api/v1/collections/published-fixture-collection", "GET");
+  expect(await live.json()).toMatchObject({ items: [{ productId, position: 1 }] });
+
+  const { response: removeImage } = await editor.request(path, "PATCH", { ...draft, mediaIds: [] }, true, randomUUID());
+  expect(removeImage.status).toBe(409);
+  await removeImage.json();
+  const { response: deactivate } = await editor.request(
+    `/api/v1/admin/variants/${variantId}`, "PATCH", { ...variantInput, active: false }, true, randomUUID(),
+  );
+  expect(deactivate.status).toBe(409);
+  await deactivate.json();
+  expect(await prisma.productMedia.count({ where: { productId } })).toBe(1);
+  expect(await prisma.variant.findUniqueOrThrow({ where: { id: variantId } })).toMatchObject({ active: true });
+});
+
+test("public product detail localizes published data and filters related items and variants", async () => {
+  const category = await prisma.category.create({ data: { slug: "detail-fixture", names: { en: "Detail", bn: "বিস্তারিত" } } });
+  const media = await prisma.media.create({
+    data: { objectKey: "catalog/detail-fixture/display.webp", mime: "image/webp", bytes: 10, altText: "Detail", variants: [] },
+  });
+  const chart = await prisma.sizeGuide.create({
+    data: { name: "Detail chart", unit: "cm", rows: [{ size: "M", chest: 96 }] },
+  });
+  const startsAt = new Date(Date.now() - 60_000);
+  const endsAt = new Date(Date.now() + 60_000);
+
+  async function fixture(slug: string, status: string, sameCategory: boolean) {
+    return prisma.product.create({
+      data: {
+        slug, status, publishedAt: status === "published" ? startsAt : null,
+        names: { en: "Oxford shirt", bn: "অক্সফোর্ড শার্ট" }, descriptions: { en: "Cotton", bn: "সুতি" }, details: {},
+        sizeGuideId: chart.id,
+        media: { create: { mediaId: media.id, position: 1 } },
+        categories: sameCategory ? { create: { categoryId: category.id } } : undefined,
+        variants: { create: [{
+          sku: `${slug.toUpperCase()}-M`, options: { size: "M", color: "Navy" },
+          price: { create: { regular: 100_000n, sale: 85_000n, startsAt, endsAt } },
+        }, {
+          sku: `${slug.toUpperCase()}-L`, options: { size: "L", color: "Navy" }, active: false,
+        }] },
+      },
+    });
+  }
+
+  await fixture("detail-fixture-main", "published", true);
+  await fixture("detail-fixture-related", "published", true);
+  await fixture("detail-fixture-unrelated", "published", false);
+  await fixture("detail-fixture-draft", "draft", true);
+  const root = new URL("/api/v1/products/", authUrl);
+  const response = await fetch(new URL("detail-fixture-main", root), { headers: { "Accept-Language": "bn-BD,en;q=0.8" } });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("vary")).toContain("Accept-Language");
+  const detail = await response.json();
+  expect(detail).toMatchObject({
+    name: "অক্সফোর্ড শার্ট", description: "সুতি", price: 85_000,
+    options: { size: ["M"], color: ["Navy"] },
+    variants: [{ sku: "DETAIL-FIXTURE-MAIN-M", price: 85_000, available: null }],
+    images: ["https://media.example.test/catalog/detail-fixture/display.webp"],
+    guide: { unit: "cm", rows: [{ size: "M", chest: 96 }] },
+    related: [{ slug: "detail-fixture-related", name: "অক্সফোর্ড শার্ট" }],
+  });
+
+  const english = await fetch(new URL("detail-fixture-main", root));
+  expect(await english.json()).toMatchObject({ name: "Oxford shirt", description: "Cotton" });
+  const hidden = await fetch(new URL("detail-fixture-draft", root));
+  expect(hidden.status).toBe(404);
+  await hidden.json();
+});
+
+test("gallery updates preserve order and scheduled banners reject unsafe targets", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const [first, second] = await Promise.all(["a", "b"].map((key) => prisma.media.create({
+    data: { objectKey: `catalog/gallery-${key}/display.webp`, mime: "image/webp", bytes: 10, altText: key, variants: [] },
+  })));
+  const names = { en: "Gallery", bn: "গ্যালারি" };
+  const slug = "banner-gallery-fixture";
+  const startsAt = new Date(Date.now() - 60_000);
+  const product = await prisma.product.create({ data: {
+    slug, names, descriptions: {}, details: {}, status: "published", publishedAt: startsAt,
+    media: { create: [{ mediaId: first.id, position: 1 }, { mediaId: second.id, position: 2 }] },
+    variants: { create: { sku: "BANNER-GALLERY-FIXTURE", options: { size: "M", color: "Navy" }, price: { create: { regular: 100_000n } } } },
+  } });
+
+  const { response: reorder } = await editor.request(
+    `/api/v1/admin/products/${product.id}`, "PATCH",
+    { slug, names, mediaIds: [second.id, first.id] }, true, randomUUID(),
+  );
+  expect(reorder.status).toBe(200);
+  await reorder.json();
+  const viewer = browser(webOrigin);
+  const { response: view } = await viewer.request(`/api/v1/products/${slug}`, "GET");
+  expect(await view.json()).toMatchObject({
+    images: [`https://media.example.test/${second.objectKey}`, `https://media.example.test/${first.objectKey}`],
+  });
+
+  const path = "/api/v1/admin/banners";
+  const banner = { mediaId: first.id, position: 2, startsAt: startsAt.toISOString(), target: `/products/${slug}` };
+  for (const target of ["https://example.test", "//example.test", "/%2f%2fexample.test", "/../admin"]) {
+    const { response } = await editor.request(path, "POST", { ...banner, target }, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const { response: created } = await editor.request(path, "POST", banner, true, randomUUID());
+  expect(created.status).toBe(200);
+  await created.json();
+  const { response: later } = await editor.request(
+    path, "POST", { ...banner, position: 1, startsAt: new Date(Date.now() + 600_000).toISOString() }, true, randomUUID(),
+  );
+  expect(later.status).toBe(200);
+  await later.json();
+  const { response: earlier } = await editor.request(
+    path, "POST", { ...banner, mediaId: second.id, position: 1 }, true, randomUUID(),
+  );
+  expect(earlier.status).toBe(200);
+  await earlier.json();
+
+  const { response: displayed } = await viewer.request("/api/v1/banners", "GET");
+  expect(await displayed.json()).toMatchObject({
+    total: 2, items: [
+      { position: 1, target: banner.target, imageUrl: `https://media.example.test/${second.objectKey}` },
+      { position: 2, target: banner.target, imageUrl: `https://media.example.test/${first.objectKey}` },
+    ],
+  });
+});
+
+test("published lookbooks link to visible products and hide archived looks", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const shopper = browser(webOrigin);
+  const image = await prisma.media.create({
+    data: { objectKey: "catalog/lookbook-fixture/display.webp", mime: "image/webp", bytes: 10, altText: "Outfit", variants: [] },
+  });
+  const product = await prisma.product.create({
+    data: {
+      slug: "lookbook-fixture-garment", names: { en: "Outfit", bn: "পোশাক" }, descriptions: {}, details: {},
+      media: { create: { mediaId: image.id, position: 1 } },
+      variants: { create: {
+        sku: "LOOKBOOK-FIXTURE-GARMENT", options: { size: "M", color: "Navy" }, price: { create: { regular: 100_000n } },
+      } },
+    },
+  });
+  const api = "/api/v1/admin/lookbooks";
+  const publicUrl = "/api/v1/lookbooks/fixture-outfit";
+  const input = {
+    slug: "fixture-outfit", names: { en: "Outfit selection", bn: "পোশাক নির্বাচন" },
+    lookItems: [{ mediaId: image.id, productId: product.id, position: 1 }],
+  };
+
+  const { response: invalid } = await editor.request(api, "POST", { ...input, status: "published" }, true, randomUUID());
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+  const { response: pending } = await editor.request(api, "POST", { ...input, status: "pending" }, true, randomUUID());
+  expect(pending.status).toBe(200);
+  const { id } = await pending.json();
+  const { response: hidden } = await shopper.request(publicUrl, "GET");
+  expect(hidden.status).toBe(404);
+  await hidden.json();
+
+  const { response: publishProduct } = await editor.request(
+    `/api/v1/admin/products/${product.id}`, "PATCH",
+    { slug: product.slug, names: product.names, status: "published" }, true, randomUUID(),
+  );
+  expect(publishProduct.status).toBe(200);
+  await publishProduct.json();
+  const { response: published } = await editor.request(`${api}/${id}`, "PATCH", { ...input, status: "published" }, true, randomUUID());
+  expect(published.status).toBe(200);
+  await published.json();
+
+  const { response: visible } = await shopper.request(publicUrl, "GET");
+  expect(await visible.json()).toMatchObject({
+    status: "published", lookItems: [{ productId: product.id, productSlug: product.slug, imageUrl: `https://media.example.test/${image.objectKey}` }],
+  });
+  const { response: archived } = await editor.request(
+    `/api/v1/admin/products/${product.id}`, "PATCH",
+    { slug: product.slug, names: product.names, status: "archived" }, true, randomUUID(),
+  );
+  expect(archived.status).toBe(200);
+  await archived.json();
+  const { response: removed } = await shopper.request(publicUrl, "GET");
+  expect(removed.status).toBe(404);
+  await removed.json();
+});
+
+test("coupon configuration validates eligibility rules and idempotent code creation", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/coupons";
+  const input = {
+    code: " fixture-10 ", rules: { percent: 10, minimumSubtotal: 2000 }, maxUses: 4,
+    startsAt: "2027-01-01T00:00:00.000Z", endsAt: "2027-02-01T00:00:00.000Z",
+  };
+  for (const invalid of [{ ...input, maxUses: 0 }, { ...input, endsAt: input.startsAt }, { ...input, rules: { percent: 101 } }]) {
+    const { response } = await editor.request(path, "POST", invalid, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(path, "POST", input, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: replay } = await editor.request(path, "POST", { ...input, code: "FIXTURE-10" }, true, key);
+  expect(await replay.json()).toEqual({ id });
+  const { response: conflict } = await editor.request(path, "POST", { ...input, code: "fixture-10" }, true, randomUUID());
+  expect(conflict.status).toBe(409);
+  await conflict.json();
+
+  const { response: read } = await editor.request(`${path}/${id}`, "GET");
+  expect(await read.json()).toMatchObject({ code: "FIXTURE-10", maxUses: 4, rules: input.rules });
+});
+
+test("catalog editor search matches English and Bangla names and updates the index after edits", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/products";
+  const fixture = { slug: "unique-search-fixture", names: { en: "Indigo Kurta", bn: "নীল পাঞ্জাবি" } };
+  const { response: created } = await editor.request(path, "POST", fixture, true, randomUUID());
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  for (const query of ["Indigo", "পাঞ্জাবি", "search-fixt"]) {
+    const { response } = await editor.request(`${path}?q=${encodeURIComponent(query)}&status=draft`, "GET");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ total: 1, items: [{ id }] });
+  }
+
+  const { response: renamed } = await editor.request(`${path}/${id}`, "PATCH", {
+    ...fixture, names: { en: "Scarlet Waistcoat", bn: "লাল কোট" },
+  }, true, randomUUID());
+  expect(renamed.status).toBe(200);
+  await renamed.json();
+  const { response: prior } = await editor.request(`${path}?q=Indigo&status=draft`, "GET");
+  expect(await prior.json()).toMatchObject({ total: 0 });
+  const { response: updated } = await editor.request(`${path}?q=${encodeURIComponent("কোট")}`, "GET");
+  expect(await updated.json()).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ id })]) });
+
+  const plan = await prisma.$transaction(async (transaction) => {
+    await transaction.$executeRaw`SET LOCAL enable_seqscan = off`;
+    return transaction.$queryRaw`EXPLAIN SELECT id FROM products
+      WHERE catalog_product_name_vector(names) @@ plainto_tsquery('simple'::regconfig, 'Scarlet')`;
+  });
+  expect(JSON.stringify(plan)).toContain("products_localized_names_fts");
+});
+
+test("search combines filters on one priced active SKU and suggests only visible product names", async () => {
+  const id = (await prisma.category.create({
+    data: { slug: "search-category-fixture", names: { en: "Search", bn: "খোঁজ" } },
+  })).id;
+  const media = await prisma.media.create({
+    data: { objectKey: "catalog/search-filter-fixture/display.webp", mime: "image/webp", bytes: 10, altText: "Search", variants: [] },
+  });
+  const before = new Date(Date.now() - 60_000);
+  const after = new Date(Date.now() + 60_000);
+
+  for (const status of ["published", "draft"]) {
+    const sku = status.toUpperCase();
+    await prisma.product.create({ data: {
+      slug: `search-filter-fixture-${status}`,
+      names: { en: "Turquoise SearchFixture", bn: "ফিরোজা অনুসন্ধান" }, descriptions: {}, details: {},
+      status, publishedAt: status === "published" ? before : null,
+      categories: { create: { categoryId: id } },
+      media: { create: { mediaId: media.id, position: 1 } },
+      variants: { create: [
+        { sku: `${sku}-FIXTURE-M-BLACK`, options: { size: "M", color: "Black" }, price: { create: { regular: 100_000n } } },
+        { sku: `${sku}-FIXTURE-L-NAVY`, options: { size: "L", color: "Navy" },
+          price: { create: { regular: 110_000n, sale: 80_000n, startsAt: before, endsAt: after } } },
+      ] },
+    } });
+  }
+
+  const root = new URL("/api/v1/search", authUrl);
+  const mismatch = await fetch(`${root}?q=Turquoise&size=M&color=Navy`);
+  expect(await mismatch.json()).toMatchObject({ items: [], total: 0 });
+
+  const match = await fetch(
+    `${root}?q=${encodeURIComponent("ফিরোজা")}&size=l&color=navy&category=search-category-fixture&maxPrice=85000`,
+    { headers: { "Accept-Language": "bn" } },
+  );
+  expect(match.status).toBe(200);
+  expect(await match.json()).toMatchObject({
+    total: 1, items: [{ slug: "search-filter-fixture-published", name: "ফিরোজা অনুসন্ধান", price: 80_000 }],
+  });
+
+  const suggestions = await fetch(`${root}/suggestions?q=Turq`);
+  expect(await suggestions.json()).toMatchObject({
+    total: 1, items: [{ slug: "search-filter-fixture-published", name: "Turquoise SearchFixture" }],
+  });
+  const stock = await fetch(`${root}?available=true`);
+  expect(stock.status).toBe(503);
+  await stock.json();
 });

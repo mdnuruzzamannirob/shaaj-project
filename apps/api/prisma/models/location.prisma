@@ -1,0 +1,17 @@
+model Location {
+  id         String     @id @default(uuid()) @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  parentId   String?    @map("parent_id") @db.Uuid
+  parentCode String?    @map("parent_code")
+  parent     Location?  @relation("LocationHierarchy", fields: [parentId, parentCode], references: [id, code], onDelete: Restrict, onUpdate: Restrict)
+  children   Location[] @relation("LocationHierarchy")
+  level      String
+  code       String     @unique
+  name       String
+  active     Boolean    @default(true)
+  addresses  Address[]
+
+  @@unique([id, code])
+  @@index([parentId])
+  @@map("locations")
+}

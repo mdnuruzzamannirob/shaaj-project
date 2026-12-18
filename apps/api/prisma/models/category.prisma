@@ -1,0 +1,14 @@
+model Category {
+  id        String            @id @default(uuid()) @db.Uuid
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  parentId  String?           @map("parent_id") @db.Uuid
+  parent    Category?         @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children  Category[]        @relation("CategoryHierarchy")
+  slug      String            @unique
+  names     Json              @db.JsonB
+  featured  Boolean           @default(false)
+  products  ProductCategory[]
+
+  @@index([parentId])
+  @@map("categories")
+}

@@ -1736,16 +1736,21 @@ Keep consumed digests until the session family expires so that a replay can revo
 | --- | --- | --- | --- | --- | --- | --- |
 | id | uuid | No | App | PK | Unique | Record identity |
 | created_at | timestamptz | No | now() | — | — | Creation time |
+| sequence | bigint | No | Database sequence | — | Unique | Latest decision ordering |
 | customer_id | uuid | No | Required | FK | Index | References customers.id |
 | purpose | text | No | Required | — | — | Purpose |
-| policy_version | text | No | Required | — | — | Policy version |
+| policy_version | text | No | Required | FK | Index | References privacy_policy_versions.version |
 | granted | boolean | No | Required | — | — | Granted |
 | source | text | No | Required | — | — | Source |
 | recorded_at | timestamptz | No | Required | — | — | Recorded at |
 
-**Indexes** — Primary key, customer_id.
+**Indexes** — Primary key, unique sequence, (customer_id, purpose, policy_version, sequence).
 
 **On delete / update** — Restrict referenced keys.
+
+### Table: privacy_policy_versions
+
+Stores each published version, a content digest and its publication timestamp. A published version is immutable. The published `privacy-policy` setting determines the current version.
 
 ### Table: data_requests
 
