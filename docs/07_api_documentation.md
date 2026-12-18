@@ -333,7 +333,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require name, email, password and a Bangladesh mobile number. Accept the local or international phone format and store it as `+8801XXXXXXXXX`. Trim and lowercase email. Apply the password policy in DOC-12. Return the same acknowledgement on duplicate registration. A new account starts pending email verification.
+- **Validation rules** — Require name, email, password and a Bangladesh mobile number. Accept the local or international phone format and store it as `+8801XXXXXXXXX`. Trim and lowercase email. Apply the password policy in DOC-12. Return the same acknowledgement on duplicate registration. A new account starts pending email verification. When SMTP is configured, the API issues a single-use proof and sends the initial verification email.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -342,7 +342,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
-| 503 | SERVICE_UNAVAILABLE | Registration is unavailable | The API has no database connection configured |
+| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
 
 ### API-002
 
@@ -366,7 +366,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Consume an unexpired verification token once.
+- **Validation rules** — Consume an unexpired verification token once and activate the pending customer. Proofs expire after 24 hours. Invalid, expired and consumed proofs return the same error.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -375,6 +375,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
 
 ### API-003
 
@@ -7585,7 +7586,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Return generic acknowledgement and invalidate older proof.
+- **Validation rules** — Return the same acknowledgement for unknown addresses, verified customers and requests inside the 60-second resend interval. When a replacement is issued for a pending customer, invalidate older proofs.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -7594,6 +7595,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API needs a database and verification email transport |
 
 ### API-197
 

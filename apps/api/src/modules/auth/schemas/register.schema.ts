@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+export const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
+
 export const registerSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  email: emailSchema,
   password: z.string().refine((password) => {
     const length = [...password].length;
     return length >= 15 && length <= 128;
