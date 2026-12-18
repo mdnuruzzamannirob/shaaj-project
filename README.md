@@ -59,7 +59,7 @@ Set `DATABASE_URL` in `apps/api/.env` to a local development PostgreSQL database
 
 Set `JWT_ACCESS_SECRET` to at least 32 random bytes and configure distinct `WEB_ORIGIN` and `ADMIN_ORIGIN` values. The browser fetches `GET /api/v1/auth/csrf` with credentials from its configured origin and sends the returned proof in `X-CSRF-Token` on login, refresh and logout. Fetch a fresh CSRF proof after login and refresh.
 
-For a new staff account, generate the Prisma client, apply the migrations, export `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_NAME` and `BOOTSTRAP_STAFF_PASSWORD`, then run `corepack pnpm --filter @shaaj/api bootstrap:staff` against the intended database. This creates an active staff user and a `Staff` login grant. Operational permissions remain subject to the roles and permissions work.
+For a new staff account, generate the Prisma client, apply the migrations, export `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_NAME` and `BOOTSTRAP_STAFF_PASSWORD`, then run `corepack pnpm --filter @shaaj/api bootstrap:staff` against the intended database. This creates an active staff account with an `Administrator` grant for the staff role editor. Role and permission changes require `roles.assign`, the endpoint permission and an `Idempotency-Key`. The actor can delegate only permissions they already hold. An active administrator must retain `roles.update`, `roles.assign` and `users.update` through their combined roles.
 
 ### Integration tests
 

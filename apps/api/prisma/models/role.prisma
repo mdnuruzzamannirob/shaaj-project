@@ -3,6 +3,7 @@ model Role {
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
   name      String     @unique
   users     UserRole[]
+  permissions RolePermission[]
 
   @@map("roles")
 }
