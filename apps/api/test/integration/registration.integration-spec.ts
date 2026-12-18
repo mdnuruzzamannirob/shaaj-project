@@ -90,6 +90,15 @@ test("registers a pending customer and gives the same acknowledgement for concur
     include: { customer: true },
   });
   expect(updated).toEqual(user);
+  const events = await prisma.outbox.findMany({
+    where: { eventKey: `account.registered:${user.id}` },
+    select: { kind: true, payload: true },
+  });
+  expect(events).toEqual([{
+    kind: "account.registered",
+    payload: { kind: "account.registered", userId: user.id },
+  }]);
+
 });
 
 test("rejects missing phone, invalid phone, short passwords, extra fields and malformed JSON", async () => {
