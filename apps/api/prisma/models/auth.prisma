@@ -11,3 +11,27 @@ model Token {
   @@index([userId, purpose])
   @@map("tokens")
 }
+
+model Session {
+  id         String           @id @default(uuid()) @db.Uuid
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  userId     String           @map("user_id") @db.Uuid
+  user       User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  expiresAt  DateTime         @map("expires_at") @db.Timestamptz
+  revokedAt  DateTime?        @map("revoked_at") @db.Timestamptz
+  proofs     SessionRefresh[]
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model SessionRefresh {
+  digest    String    @id
+  sessionId String    @map("session_id") @db.Uuid
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+
+  @@index([sessionId])
+  @@map("session_refresh_proofs")
+}

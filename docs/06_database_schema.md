@@ -393,6 +393,7 @@ BACKUP_RUNS {
 | id | uuid | No | App | PK | Unique | Record identity |
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | email | text | No | Required | — | Unique | Email |
+| display_name | text | Yes | NULL | — | — | Staff display name |
 | password_hash | text | No | Required | — | — | Password hash |
 | kind | text | No | Required | — | — | Classification |
 | status | text | No | Required | — | — | Account identity and sign-in eligibility state |
@@ -457,16 +458,26 @@ BACKUP_RUNS {
 
 | Column | Type | Null | Default | Key | Constraint / Index | Description |
 | --- | --- | --- | --- | --- | --- | --- |
-| id | uuid | No | App | PK | Unique | Record identity |
+| id | uuid | No | App | PK | Unique | Session family |
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | user_id | uuid | No | Required | FK | Index | References users.id |
-| refresh_hash | text | No | Required | — | Unique | Refresh hash |
-| expires_at | timestamptz | No | Required | — | — | Expires at |
+| expires_at | timestamptz | No | Required | — | — | Session expiry |
 | revoked_at | timestamptz | Yes | NULL | — | — | Revoked at |
 
-**Indexes** — Primary key, user_id, unique refresh_hash.
+**Indexes** — Primary key, user_id.
 
 **On delete / update** — Restrict referenced keys.
+
+### Table: session_refresh_proofs
+
+| Column | Type | Null | Default | Key | Constraint / Index | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| digest | text | No | Required | PK | Unique | Hash of the refresh proof |
+| session_id | uuid | No | Required | FK | Index | References sessions.id |
+| created_at | timestamptz | No | now() | — | — | Issued at |
+| used_at | timestamptz | Yes | NULL | — | — | First rotation time |
+
+Keep consumed digests until the session family expires so that a replay can revoke the family. Proofs are deleted with their session.
 
 ### Table: tokens
 
