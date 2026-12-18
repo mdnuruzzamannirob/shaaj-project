@@ -7,6 +7,7 @@ model Media {
   altText   String   @map("alt_text")
   variants  Json     @db.JsonB
   products  ProductMedia[]
+  banners   Banner[]
 
   @@map("media")
 }
