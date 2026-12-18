@@ -6848,7 +6848,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Never publish private keys or secrets and keep secrets outside settings.
+- **Validation rules** — Return only published allowlisted keys with valid data: `store-name`, `support-contact`, `shipping-policy`, `return-policy`, `privacy-policy` and `terms-and-conditions`. Keep credentials outside settings.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -6958,7 +6958,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Never publish private keys or secrets and keep secrets outside settings.
+- **Validation rules** — Validate each key against its value schema. Public keys may be saved as private drafts. `default-notification-channels` accepts `email` and `sms` boolean fields and is always private. Keep credentials outside settings.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6996,7 +6996,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Never publish private keys or secrets and keep secrets outside settings.
+- **Validation rules** — Validate each key against its value schema. Public keys may be saved as private drafts. `default-notification-channels` accepts `email` and `sms` boolean fields and is always private. Keep credentials outside settings.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
