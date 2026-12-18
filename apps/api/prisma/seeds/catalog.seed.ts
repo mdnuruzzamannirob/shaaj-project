@@ -1,0 +1,14 @@
+import { grantOperatorPermissions } from "./role-permissions.ts";
+
+await grantOperatorPermissions(
+  "CATALOG_EDITOR_ROLE",
+  {
+    "products.read": "Read product drafts",
+    "products.create": "Create product drafts",
+    "products.update": "Edit product drafts",
+    "categories.read": "Read catalog categories",
+    "categories.create": "Create catalog categories",
+    "categories.update": "Edit catalog categories",
+  },
+  "Catalog editor permissions",
+);
