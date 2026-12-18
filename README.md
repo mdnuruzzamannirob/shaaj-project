@@ -55,6 +55,12 @@ corepack pnpm exec turbo run build lint typecheck test --filter=@shaaj/api
 
 Set `DATABASE_URL` in `apps/api/.env` to a local development PostgreSQL database, then apply the migration with `corepack pnpm --filter @shaaj/api exec prisma migrate deploy`. Restart the API after changing its environment. Registration creates a pending customer account with a required Bangladesh mobile number. Set `SMTP_URL`, `MAIL_FROM` and `WEB_ORIGIN` in the API environment to enable verification email. The link includes a single-use proof in its fragment, which the storefront will submit to the API. Local integration tests capture the proof through a test sender.
 
+### Customer and staff sessions
+
+Set `JWT_ACCESS_SECRET` to at least 32 random bytes and configure distinct `WEB_ORIGIN` and `ADMIN_ORIGIN` values. The browser fetches `GET /api/v1/auth/csrf` with credentials from its configured origin and sends the returned proof in `X-CSRF-Token` on login, refresh and logout. Fetch a fresh CSRF proof after login and refresh.
+
+For a new staff account, generate the Prisma client, apply the migrations, export `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_NAME` and `BOOTSTRAP_STAFF_PASSWORD`, then run `corepack pnpm --filter @shaaj/api bootstrap:staff` against the intended database. This creates an active staff user and a `Staff` login grant. Operational permissions remain subject to the roles and permissions work.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
