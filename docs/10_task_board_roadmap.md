@@ -43,7 +43,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-013 | Expose liveness and internal readiness | M-1 | F-18 | 1–2 days | Pending | Review |
 | T-014 | Wire request logging and error redaction | M-1 | F-18 | 1–2 days | Pending | Review |
 | T-015 | Persist outbox events with account changes | M-1 | F-16 | 1–2 days | Pending | Review |
-| T-016 | Render verification and recovery mail in local SMTP | M-1 | F-16 | 1–2 days | Pending | To Do |
+| T-016 | Render verification and recovery mail in local SMTP | M-1 | F-16 | 1–2 days | Pending | Review |
 | T-017 | Record versioned privacy consent and current preference lookup | M-1 | F-02 | 1–2 days | Pending | To Do |
 | T-018 | Create restricted backup run metadata and operational access grant | M-1 | F-18 | 1–2 days | Pending | To Do |
 | T-019 | Add profile and staff lookup views | M-2 | F-02 | 1–2 days | Pending | To Do |
