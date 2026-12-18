@@ -1,0 +1,25 @@
+model PrivacyPolicyVersion {
+  version     String         @id
+  publishedAt DateTime       @default(now()) @map("published_at") @db.Timestamptz
+  contentHash String         @map("content_hash")
+  decisions   ConsentEvent[]
+
+  @@map("privacy_policy_versions")
+}
+
+model ConsentEvent {
+  id            String               @id @default(uuid()) @db.Uuid
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  sequence      BigInt               @unique @default(autoincrement())
+  customerId    String               @map("customer_id") @db.Uuid
+  customer      Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  purpose       String
+  policyVersion String               @map("policy_version")
+  policy        PrivacyPolicyVersion @relation(fields: [policyVersion], references: [version], onDelete: Restrict, onUpdate: Restrict)
+  granted       Boolean
+  source        String
+  recordedAt    DateTime             @default(now()) @map("recorded_at") @db.Timestamptz
+
+  @@index([customerId, purpose, policyVersion, sequence])
+  @@map("consent_events")
+}
