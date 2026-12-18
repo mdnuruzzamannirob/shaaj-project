@@ -1,0 +1,10 @@
+model SizeGuide {
+  id        String    @id @default(uuid()) @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  name      String
+  unit      String
+  rows      Json      @db.JsonB
+  products  Product[]
+
+  @@map("size_guides")
+}
