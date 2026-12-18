@@ -1,3 +1,4 @@
+import { createSearchRouter } from "./modules/search/search.routes.ts";
 import { createCouponsRouter } from "./modules/coupons/coupons.routes.ts";
 import { createLookbooksRouter } from "./modules/lookbooks/lookbooks.routes.ts";
 import express from "express";
@@ -50,6 +51,7 @@ export function createApp(
     app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
     app.use("/api/v1/collections", createCollectionsRouter(prisma));
     app.use("/api/v1/products", createProductsRouter(prisma, imageStorage));
+    app.use("/api/v1/search", createSearchRouter(prisma));
     app.use("/api/v1/banners", createBannersRouter(prisma, imageStorage));
     app.use("/api/v1/lookbooks", createLookbooksRouter(prisma, imageStorage));
   }

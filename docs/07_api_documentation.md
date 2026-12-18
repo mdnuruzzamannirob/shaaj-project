@@ -965,7 +965,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — All selected options must match the same active SKU.
+- **Validation rules** — All selected options and effective price bounds must match the same active priced SKU. Category uses a slug. Price bounds are integer paisa. Supported sort values are newest, price-asc and price-desc. Requests with an availability filter return 503 until sellable inventory is connected.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -973,6 +973,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 503 | UNAVAILABLE | Stock availability filtering is unavailable | Sellable inventory is disconnected |
 
 ### API-020
 
