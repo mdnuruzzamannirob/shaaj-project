@@ -53,7 +53,7 @@ corepack pnpm exec turbo run build lint typecheck test --filter=@shaaj/api
 
 ### Registration API
 
-Set `DATABASE_URL` in `apps/api/.env` to a local development PostgreSQL database, then apply the migration with `corepack pnpm --filter @shaaj/api exec prisma migrate deploy`. Restart the API after changing its environment. Registration creates a pending customer account with a required Bangladesh mobile number. Set `SMTP_URL`, `MAIL_FROM` and `WEB_ORIGIN` in the API environment to enable verification email. The link includes a single-use proof in its fragment, which the storefront will submit to the API. Local integration tests capture the proof through a test sender.
+Set `DATABASE_URL` in `apps/api/.env` to a local development PostgreSQL database, then apply the migration with `corepack pnpm --filter @shaaj/api exec prisma migrate deploy`. Restart the API after changing its environment. Registration creates a pending customer account with a required Bangladesh mobile number. Set `EMAIL_VERIFICATION_SECRET` to at least 32 random bytes to issue verification proofs. Also set `SMTP_URL`, `MAIL_FROM` and `WEB_ORIGIN` to attempt delivery. Keep the verification secret stable while proofs and undelivered events are pending. The link includes a single-use proof in its fragment, which the storefront will submit to the API. Local integration tests capture the proof through a test sender.
 
 ### Customer and staff sessions
 
