@@ -535,3 +535,57 @@ test("consent follows the published version and appends changes without duplicat
   expect(staffRead.status).toBe(403);
   await staffRead.json();
 });
+
+test("backup runs require an explicit grant and return only filtered status metadata", async () => {
+  const email = bootstrapStaff();
+  const ungranted = await signInStaff(email);
+  const path = "/api/v1/admin/backup-runs";
+  const { response: denied } = await ungranted.request(path, "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const output = execFileSync(process.execPath, ["prisma/seeds/backup.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, BACKUP_READER_ROLE: "Administrator" },
+  });
+  expect(output).toContain("Backup metadata permission granted");
+  const reader = await signInStaff(email);
+
+  const run = await prisma.backupRun.create({
+    data: {
+      kind: "backup",
+      status: "verified",
+      reference: "internal-fixture-reference",
+      artifactKey: "internal/backup-artifact",
+      checksum: "private-checksum-fixture",
+      result: { details: "internal-result" },
+      startedAt: new Date("2027-01-01T19:00:00.000Z"),
+      completedAt: new Date("2027-01-01T19:10:00.000Z"),
+      verifiedAt: new Date("2027-01-01T19:15:00.000Z"),
+    },
+  });
+  await prisma.backupRun.create({
+    data: {
+      kind: "restore_drill",
+      status: "failed",
+      reference: "other-drill",
+      startedAt: new Date("2027-01-01T19:00:00.000Z"),
+    },
+  });
+
+  const { response: listed } = await reader.request(`${path}?kind=backup&status=verified&from=2027-01-02&to=2027-01-02`, "GET");
+  expect(listed.status).toBe(200);
+  expect(await listed.json()).toEqual({
+    items: [{ id: run.id, kind: "backup", status: "verified", completedAt: "2027-01-01T19:10:00.000Z" }],
+    page: 1,
+    limit: 20,
+    total: 1,
+  });
+
+  const { response: invalid } = await reader.request(`${path}?from=2027-01-03&to=2027-01-02`, "GET");
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+  const { response: mutation } = await reader.request(path, "POST", { action: "restore" });
+  expect(mutation.status).toBe(404);
+  await mutation.json();
+});
