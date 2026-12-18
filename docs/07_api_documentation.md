@@ -9213,7 +9213,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Show effective consent history by current purpose and policy version.
+- **Validation rules** — Show effective consent by purpose for the published privacy policy version. Optional purposes default to false for each new version.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9221,6 +9221,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 503 | UNAVAILABLE | Privacy preferences are unavailable | No versioned policy is published |
 
 ### API-241
 
@@ -9246,7 +9247,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require current policy version and recognized optional purpose. Append decision only on change; no bundled or preselected consent.
+- **Validation rules** — Require current policy version and recognized optional purpose. Append a decision only when the effective preference changes. Require the customer browser origin and CSRF proof.
 - **Idempotent?** Yes, same target state.
 
 **Errors**
@@ -9255,6 +9256,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| 503 | UNAVAILABLE | Privacy preferences are unavailable | No versioned policy is published |
 | 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-242
