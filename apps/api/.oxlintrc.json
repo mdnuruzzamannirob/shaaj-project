@@ -1,1 +1,1 @@
-{}
+{"ignorePatterns": ["src/generated/prisma/**"]}

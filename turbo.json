@@ -3,11 +3,19 @@
   "tasks": {
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "dependsOn": [
+        "generate"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "PORT"
+      ]
     },
     "build": {
       "dependsOn": [
-        "^build"
+        "^build",
+        "generate"
       ],
       "outputs": [
         "dist/**",
@@ -17,13 +25,27 @@
     },
     "typecheck": {
       "dependsOn": [
-        "^typecheck"
+        "^typecheck",
+        "generate"
       ]
     },
-    "lint": {},
-    "test": {},
+    "lint": {
+      "dependsOn": [
+        "generate"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "generate"
+      ]
+    },
     "test:e2e": {
       "cache": false
+    },
+    "generate": {
+      "outputs": [
+        "src/generated/prisma/**"
+      ]
     }
   }
 }

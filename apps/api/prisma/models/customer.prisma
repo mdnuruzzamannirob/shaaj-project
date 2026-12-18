@@ -1,0 +1,12 @@
+model Customer {
+  id          String   @id @default(uuid()) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  userId      String   @unique @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  name        String
+  phone       String
+  locale      String
+  preferences Json     @db.JsonB
+
+  @@map("customers")
+}
