@@ -32,7 +32,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-002 | Pin the runtime and create CI checks | M-1 | F-01 | 1–2 days | Pending | Review |
 | T-003 | Set up isolated DB, Redis and test fixtures | M-1 | F-01 | 1–2 days | Pending | Review |
 | T-004 | Implement email registration and uniqueness | M-1 | F-01 | 1–2 days | Pending | Review |
-| T-005 | Add one-time verification and resend | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-005 | Add one-time verification and resend | M-1 | F-01 | 1–2 days | Pending | Review |
 | T-006 | Add customer and staff sign-in forms | M-1 | F-01 | 1–2 days | Pending | To Do |
 | T-007 | Implement refresh rotation and revocation | M-1 | F-01 | 1–2 days | Pending | To Do |
 | T-008 | Build password recovery and change forms | M-1 | F-01 | 1–2 days | Pending | To Do |

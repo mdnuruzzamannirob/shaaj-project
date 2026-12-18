@@ -9,7 +9,10 @@
       ],
       "passThroughEnv": [
         "DATABASE_URL",
-        "PORT"
+        "PORT",
+        "SMTP_URL",
+        "MAIL_FROM",
+        "WEB_ORIGIN"
       ]
     },
     "build": {
