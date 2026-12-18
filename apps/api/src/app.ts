@@ -1,4 +1,7 @@
 import express from "express";
+import { notFound } from "./common/middleware/not-found.middleware.ts";
+import { requestId } from "./common/middleware/request-id.middleware.ts";
+import { createRequestLogger } from "./common/middleware/request-logger.middleware.ts";
 import { handleRequestError } from "./common/middleware/error.middleware.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import { createAuditRouter } from "./modules/audit/audit.routes.ts";
@@ -20,6 +23,7 @@ export function createApp(
 ): express.Express {
   const app = express();
   app.disable("x-powered-by");
+  app.use(requestId, createRequestLogger());
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
   if (prisma) app.use("/api/v1/settings", createSettingsRouter(prisma));
   if (prisma && sessionConfig) {
@@ -50,6 +54,7 @@ export function createApp(
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
   }
   app.use("/api/v1/auth", createAuthRouter(prisma, sendVerification));
+  app.use(notFound);
   app.use(handleRequestError);
   return app;
 }

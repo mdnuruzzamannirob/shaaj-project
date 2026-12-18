@@ -1,4 +1,5 @@
 import { createApp } from "./app.ts";
+import { logger } from "./config/logger.config.ts";
 import { loadSessionConfig } from "./config/jwt.config.ts";
 import { createPrismaClient } from "./infrastructure/database/prisma.service.ts";
 
@@ -18,5 +19,5 @@ const app = createApp(prisma, sendVerification, loadSessionConfig(process.env), 
 const port = Number(process.env.PORT ?? 4000);
 
 app.listen(port, () => {
-  console.info(`API listening on port ${port}`);
+  logger.info({ port }, "API listening");
 });
