@@ -15,7 +15,9 @@
         "WEB_ORIGIN",
         "ADMIN_ORIGIN",
         "JWT_ACCESS_SECRET",
-        "NODE_ENV"
+        "NODE_ENV",
+        "REDIS_URL",
+        "READINESS_TOKEN"
       ]
     },
     "build": {

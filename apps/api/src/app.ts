@@ -5,15 +5,22 @@ import { createAuditRouter } from "./modules/audit/audit.routes.ts";
 import type { SendVerification } from "./modules/auth/services/email-verification.service.ts";
 import { createAuthRouter } from "./modules/auth/auth.routes.ts";
 import { createSessionRouter, type SessionConfig } from "./modules/auth/session.routes.ts";
+import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
 import { createRolesRouter } from "./modules/roles/roles.routes.ts";
 import { createAdminSettingsRouter } from "./modules/settings/admin-settings.routes.ts";
 import { createSettingsRouter } from "./modules/settings/settings.routes.ts";
 import { createStaffRouter } from "./modules/users/admin-users.routes.ts";
 
-export function createApp(prisma?: PrismaClient, sendVerification?: SendVerification, sessionConfig?: SessionConfig): express.Express {
+export function createApp(
+  prisma?: PrismaClient,
+  sendVerification?: SendVerification,
+  sessionConfig?: SessionConfig,
+  readinessConfig?: ReadinessConfig,
+): express.Express {
   const app = express();
   app.disable("x-powered-by");
+  app.use("/api/v1/health", createHealthRouter(readinessConfig));
   if (prisma) app.use("/api/v1/settings", createSettingsRouter(prisma));
   if (prisma && sessionConfig) {
     app.options(
