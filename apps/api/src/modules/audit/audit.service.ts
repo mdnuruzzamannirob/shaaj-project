@@ -16,6 +16,8 @@ const auditReasons = {
   "attribute.update": "Variant attribute changed",
   "variant.create": "Product variant created",
   "variant.update": "Product variant changed",
+  "collection.create": "Catalog collection created",
+  "collection.update": "Catalog collection changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

@@ -18,6 +18,9 @@ await grantOperatorPermissions(
     "variants.read": "Read product variants",
     "variants.create": "Create product variants",
     "variants.update": "Edit product variants",
+    "collections.read": "Read catalog collections",
+    "collections.create": "Create catalog collections",
+    "collections.update": "Edit catalog collections",
   },
   "Catalog editor permissions",
 );

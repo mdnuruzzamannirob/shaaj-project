@@ -6,6 +6,8 @@ import { variantInput } from "../variants/schemas/create-variant.schema.ts";
 import { writeAttribute, writeVariant } from "../variants/variants.service.ts";
 import { CatalogWriteError } from "./catalog-write-error.ts";
 import { recordStaffMutation } from "../audit/audit.service.ts";
+import { writeCollection } from "../collections/collections.service.ts";
+import { collectionInput } from "../collections/schemas/create-collection.schema.ts";
 import { categoryInput } from "../categories/schemas/create-category.schema.ts";
 import { sizeGuideInput } from "../size-guides/schemas/create-size-guide.schema.ts";
 import { draftInput } from "./schemas/create-product.schema.ts";
@@ -15,7 +17,8 @@ export type CatalogInput =
   | { entity: "product"; data: z.infer<typeof draftInput> }
   | { entity: "size-guide"; data: z.infer<typeof sizeGuideInput> }
   | { entity: "attribute"; data: z.infer<typeof attributeInput> }
-  | { entity: "variant"; data: z.infer<typeof variantInput> };
+  | { entity: "variant"; data: z.infer<typeof variantInput> }
+  | { entity: "collection"; data: z.infer<typeof collectionInput> };
 
 export { CatalogWriteError };
 
@@ -72,7 +75,7 @@ export async function writeCatalog(
 ) {
   const collection = {
     product: "products", category: "categories", "size-guide": "size-guides",
-    attribute: "attributes", variant: "variants",
+    attribute: "attributes", variant: "variants", collection: "collections",
   }[input.entity];
   const operation = id ? "update" : "create";
   const permission = `${collection}.${operation}`;
@@ -122,6 +125,9 @@ export async function writeCatalog(
           break;
         case "variant":
           result = await writeVariant(transaction, input.data, id);
+          break;
+        case "collection":
+          result = await writeCollection(transaction, input.data, id);
           break;
       }
 
