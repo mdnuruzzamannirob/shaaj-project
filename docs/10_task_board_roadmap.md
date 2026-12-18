@@ -61,7 +61,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-031 | Edit SKU prices and sale windows | M-2 | F-13 | 1–2 days | Pending | Review |
 | T-032 | Add coupon eligibility and cap checks | M-2 | F-13 | 1–2 days | Pending | Review (rules) |
 | T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | Review (fixtures) |
-| T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | To Do |
+| T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | Review |
 | T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | To Do |
 | T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | To Do |
 | T-037 | Build locale routes and switchable themes | M-2 | F-19 | 1–2 days | Pending | To Do |

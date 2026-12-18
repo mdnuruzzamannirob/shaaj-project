@@ -2910,7 +2910,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Apply staff scope before pagination. Search Bangla and English product names by token and preserve partial slug lookup.
 - **Idempotent?** Yes, read only.
 
 **Errors**
