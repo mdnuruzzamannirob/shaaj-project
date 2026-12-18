@@ -7,7 +7,12 @@ export const handleRequestError: ErrorRequestHandler = (error, _request, respons
   }
 
   response.set("Cache-Control", "no-store");
-  if (error?.type === "entity.parse.failed" || error?.type === "entity.too.large") {
+  if (
+    error?.type === "entity.parse.failed" ||
+    error?.type === "entity.too.large" ||
+    error?.type === "charset.unsupported" ||
+    error?.type === "encoding.unsupported"
+  ) {
     response.status(400).json({ error: { code: "INVALID_INPUT", message: "Check request fields" } });
     return;
   }
