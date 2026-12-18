@@ -5,8 +5,9 @@ import { registerCustomer } from "./auth.service.ts";
 import { registerSchema } from "./schemas/register.schema.ts";
 import { resendVerificationSchema, verifyEmailSchema } from "./schemas/verify-email.schema.ts";
 import {
-  sendEmailVerification,
-  type SendVerification,
+  deliverStagedVerification,
+  resendEmailVerification,
+  type VerificationDelivery,
   verifyEmail,
 } from "./services/email-verification.service.ts";
 
@@ -24,7 +25,7 @@ function limitAuthAttempts() {
   });
 }
 
-export function createAuthRouter(prisma?: PrismaClient, sendVerification?: SendVerification): express.Router {
+export function createAuthRouter(prisma?: PrismaClient, delivery?: VerificationDelivery): express.Router {
   const router = express.Router();
   const json = express.json({ limit: "8kb" });
 
@@ -45,10 +46,8 @@ export function createAuthRouter(prisma?: PrismaClient, sendVerification?: SendV
       return;
     }
 
-    const created = await registerCustomer(prisma, registration.data);
-    if (created && sendVerification) {
-      await sendEmailVerification(prisma, sendVerification, registration.data.email);
-    }
+    const staged = await registerCustomer(prisma, registration.data, delivery?.key);
+    if (staged && delivery) deliverStagedVerification(prisma, delivery, registration.data.email, staged);
     response.json(accepted);
   });
 
@@ -59,12 +58,12 @@ export function createAuthRouter(prisma?: PrismaClient, sendVerification?: SendV
       return;
     }
 
-    if (!prisma || !sendVerification) {
+    if (!prisma || !delivery) {
       response.status(503).json(unavailable);
       return;
     }
 
-    await sendEmailVerification(prisma, sendVerification, input.data.email);
+    await resendEmailVerification(prisma, delivery, input.data.email);
     response.json(accepted);
   });
 
