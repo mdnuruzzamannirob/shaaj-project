@@ -789,3 +789,57 @@ test("staff can create and update a draft with validated category memberships", 
     .toEqual([{ categoryId: childId }]);
   expect(await prisma.audit.count({ where: { target: `products/${id}`, action: "product.create" } })).toBe(1);
 });
+
+test("size charts use positive measurements, link to product drafts and update through the editor API", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const guides = "/api/v1/admin/size-guides";
+  const products = "/api/v1/admin/products";
+  const guide = { name: "Test Coat Chart", unit: "cm", rows: [{ size: "M", chest: 96, sleeveLength: 59.5 }] };
+
+  for (const invalid of [
+    { ...guide, rows: [{ size: "M", chest: 0 }] },
+    { ...guide, rows: [{ size: "M", unit: "in", chest: 40 }] },
+    { ...guide, rows: [{ size: "M", chest: 96 }, { size: "m", chest: 99 }] },
+  ]) {
+    const { response } = await editor.request(guides, "POST", invalid, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(guides, "POST", guide, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: retry } = await editor.request(guides, "POST", guide, true, key);
+  expect(await retry.json()).toEqual({ id });
+
+  const draft = { slug: "sample-coat-sized", names: { en: "Coat", bn: "কোট" }, sizeGuideId: id };
+  const { response: product } = await editor.request(products, "POST", draft, true, randomUUID());
+  expect(product.status).toBe(200);
+  const productId = (await product.json()).id;
+  const { sizeGuideId: _sizeGuideId, ...legacyDraft } = draft;
+  const { response: edited } = await editor.request(`${products}/${productId}`, "PATCH", legacyDraft, true, randomUUID());
+  expect(edited.status).toBe(200);
+  await edited.json();
+
+  const { response: linked } = await editor.request(`${products}/${productId}`, "GET");
+  expect(await linked.json()).toMatchObject({ sizeGuideId: id });
+
+  const revised = { ...guide, unit: "in", rows: [{ size: "M", chest: 38, sleeveLength: 23.5 }] };
+  const { response: saved } = await editor.request(`${guides}/${id}`, "PATCH", revised, true, randomUUID());
+  expect(saved.status).toBe(200);
+  await saved.json();
+
+  const anonymous = browser(webOrigin);
+  const { response: publicGuide } = await anonymous.request("/api/v1/size-guides", "GET");
+  expect(publicGuide.status).toBe(200);
+  expect((await publicGuide.json()).items).toContainEqual({ id, ...revised });
+  const { response: privateGuide } = await anonymous.request(`${guides}/${id}`, "GET");
+  expect(privateGuide.status).toBe(403);
+  await privateGuide.json();
+});
