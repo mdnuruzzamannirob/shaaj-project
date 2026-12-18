@@ -1,0 +1,27 @@
+model Product {
+  id           String            @id @default(uuid()) @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  slug         String            @unique
+  names        Json              @db.JsonB
+  descriptions Json            @db.JsonB
+  details      Json              @db.JsonB
+  featured     Boolean           @default(false)
+  status       String            @default("draft")
+  publishedAt  DateTime?         @map("published_at") @db.Timestamptz
+  categories   ProductCategory[]
+
+  @@map("products")
+}
+
+model ProductCategory {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  productId  String   @map("product_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([productId, categoryId])
+  @@index([categoryId])
+  @@map("product_categories")
+}
