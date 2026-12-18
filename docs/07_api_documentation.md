@@ -6120,7 +6120,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use an internal path and valid media.
+- **Validation rules** — Use a single-slash internal path and uploaded media. Public browse returns active banners in position order with their image URL and alt text.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -6227,7 +6227,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use an internal path and valid media.
+- **Validation rules** — Use a single-slash internal path and uploaded media. Public browse returns active banners in position order with their image URL and alt text.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6264,7 +6264,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use an internal path and valid media.
+- **Validation rules** — Use a single-slash internal path and uploaded media. Public browse returns active banners in position order with their image URL and alt text.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
