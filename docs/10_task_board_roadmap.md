@@ -40,7 +40,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-010 | Test privilege changes and session revocation | M-1 | F-01 | 1–2 days | Pending | Review |
 | T-011 | Set up private settings and public allowlist | M-1 | F-18 | 1–2 days | Pending | Review |
 | T-012 | Record staff mutations with actor and target | M-1 | F-18 | 1–2 days | Pending | Review |
-| T-013 | Expose liveness and internal readiness | M-1 | F-18 | 1–2 days | Pending | To Do |
+| T-013 | Expose liveness and internal readiness | M-1 | F-18 | 1–2 days | Pending | Review |
 | T-014 | Wire request logging and error redaction | M-1 | F-18 | 1–2 days | Pending | To Do |
 | T-015 | Persist outbox events with account changes | M-1 | F-16 | 1–2 days | Pending | To Do |
 | T-016 | Render verification and recovery mail in local SMTP | M-1 | F-16 | 1–2 days | Pending | To Do |
