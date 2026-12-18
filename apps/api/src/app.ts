@@ -14,6 +14,8 @@ import { requireStaffPermission } from "./common/middleware/permissions.middlewa
 import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
 import { createLocationsRouter } from "./modules/locations/locations.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
+import { createAdminCollectionsRouter } from "./modules/collections/admin-collections.routes.ts";
+import { createCollectionsRouter } from "./modules/collections/collections.routes.ts";
 import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
 import { createCatalogRouter } from "./modules/products/admin-products.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
@@ -38,6 +40,7 @@ export function createApp(
     app.use("/api/v1/settings", createSettingsRouter(prisma));
     app.use("/api/v1/locations", createLocationsRouter(prisma));
     app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
+    app.use("/api/v1/collections", createCollectionsRouter(prisma));
   }
   if (prisma && sessionConfig) {
     app.options(
@@ -45,6 +48,7 @@ export function createApp(
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
         "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
+        "/api/v1/admin/collections", "/api/v1/admin/collections/:id",
         "/api/v1/admin/attributes", "/api/v1/admin/attributes/:id", "/api/v1/admin/variants", "/api/v1/admin/variants/:id",
         "/api/v1/admin/categories", "/api/v1/admin/categories/:id", "/api/v1/admin/products", "/api/v1/admin/products/:id",
       ],
@@ -70,6 +74,7 @@ export function createApp(
     app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/size-guides", createAdminSizeGuidesRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/collections", createAdminCollectionsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
     app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));

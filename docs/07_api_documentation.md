@@ -3627,7 +3627,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Expose active collection windows with published products in position order. Browse lists featured collections first, then newer start times, with slug as the final sort key.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -3667,7 +3667,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Expose active collection windows with published products in position order. Browse lists featured collections first, then newer start times, with slug as the final sort key.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -3802,7 +3802,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Require existing published products, unique positions and an end time later than the start time. Update memberships atomically.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3848,7 +3848,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Require existing published products, unique positions and an end time later than the start time. Update memberships atomically.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
