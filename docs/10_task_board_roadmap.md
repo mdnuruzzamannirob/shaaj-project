@@ -28,7 +28,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 
 | ID | Task | Milestone | Feature | Estimate | Due | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| T-001 | Bootstrap pnpm, Turbo and app scripts | M-1 | F-01 | 1–2 days | Pending | To Do |
+| T-001 | Bootstrap pnpm, Turbo and app scripts | M-1 | F-01 | 1–2 days | Pending | Review |
 | T-002 | Pin the runtime and create CI checks | M-1 | F-01 | 1–2 days | Pending | To Do |
 | T-003 | Set up isolated DB, Redis and test fixtures | M-1 | F-01 | 1–2 days | Pending | To Do |
 | T-004 | Implement email registration and uniqueness | M-1 | F-01 | 1–2 days | Pending | To Do |

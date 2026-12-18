@@ -4,7 +4,7 @@ A bilingual online apparel store and staff workspace for an inventory-led brand 
 
 [API documentation](docs/07_api_documentation.md) · [Design documents](docs/00_INDEX.md)
 
-The repository is at the scaffold stage. This archive contains the complete planned folder structure and documentation. Source files, package manifests, environment examples and generated API files are placeholders. The root .gitignore excludes private environment files and permits example files. Initialize package scripts before using these commands; verify no private environment file is tracked before storing credentials. A live demo and product screenshots are pending a working build.
+The workspace has development scripts for the Express API, Next.js storefront and Vite admin. Business features and frontend pages are still scaffold placeholders.
 
 ## Features
 
@@ -32,29 +32,23 @@ The repository is at the scaffold stage. This archive contains the complete plan
 
 ### Prerequisites
 
-Private repository access, Node.js, pnpm, Docker Compose, PostgreSQL and Redis. Confirm runtime and database versions with the first working lockfile and container definitions. Use merchant test accounts for payment verification.
+Private repository access, Node.js 24 and pnpm 12.28.0. Corepack can select the pnpm version from the root package manifest.
 
 ### Installation
 
-Proposed development commands for the implemented workspace. The scaffold alone cannot execute these steps. Set SHAAJ_REPO_URL to the private clone URL. Copy or populate examples only on first setup; existing local environment files remain empty until configured.
+From the repository root:
 
 ```bash
-git clone "$SHAAJ_REPO_URL" shaaj
-cd shaaj
-pnpm install --frozen-lockfile
-for dir in . apps/api apps/admin; do
-  test -f "$dir/.env" || cp "$dir/.env.example" "$dir/.env"
-done
-test -f apps/web/.env.local || cp apps/web/.env.example apps/web/.env.local
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev
 ```
 
-Populate local values and verify DATABASE_URL points to a disposable development database before migrating.
+The API defaults to port 4000, the storefront to 3000 and the admin to 5173. The dev servers can start with the scaffold. Rendering storefront routes and producing application builds require the corresponding frontend implementation.
+
+To build and check the API scaffold:
 
 ```bash
-docker compose up -d postgres redis
-pnpm --dir apps/api exec prisma migrate dev
-pnpm --dir apps/api exec prisma db seed
-pnpm dev
+corepack pnpm exec turbo run build lint typecheck --filter=@shaaj/api
 ```
 
 ### Environment Variables
