@@ -9527,7 +9527,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Metadata only; no download, arbitrary command or restore trigger exposed.
+- **Validation rules** — Return run ID, kind, status and completion time. Filter by start time. Date-only filters use Asia/Dhaka day boundaries. Backup execution, artifact access and restore operations remain separate.
 - **Idempotent?** Yes, read only.
 
 **Errors**
