@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,12 +13,17 @@ if (!connectionString || new URL(connectionString).pathname !== "/shaaj_test") {
 
 const prisma = createPrismaClient(connectionString);
 const messages = new Map<string, string[]>();
+const emailWithFailedDelivery = `failed-${randomUUID()}@example.test`;
 let server: Server;
 let authUrl: string;
 
 beforeAll(async () => {
-  const app = createApp(prisma, async (email, token) => {
-    messages.set(email, [...(messages.get(email) ?? []), token]);
+  const app = createApp(prisma, {
+    key: randomBytes(32),
+    send: async (email, token) => {
+      if (email === emailWithFailedDelivery) throw new Error("Synthetic SMTP failure");
+      messages.set(email, [...(messages.get(email) ?? []), token]);
+    },
   });
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -65,6 +70,16 @@ test("resend replaces the previous proof and the new proof can only be used once
   const user = await prisma.user.findUniqueOrThrow({ where: { email } });
   const stored = await prisma.token.findFirstOrThrow({ where: { userId: user.id } });
   expect(stored.digest).toBe(createHash("sha256").update(first).digest("hex"));
+  const eventKey = `account.verification_requested:${stored.id}`;
+  await expect.poll(async () => {
+    const event = await prisma.outbox.findUniqueOrThrow({ where: { eventKey } });
+    return { payload: event.payload, attempts: event.attempts, sent: !!event.sentAt };
+  }).toEqual({
+    payload: { kind: "account.verification_requested", userId: user.id, tokenId: stored.id },
+    attempts: 1,
+    sent: true,
+  });
+
 
   const throttled = await post("resend", { email });
   expect(throttled).toEqual({ status: 200, body: { message: "Request accepted" } });
@@ -94,6 +109,8 @@ test("resend replaces the previous proof and the new proof can only be used once
   const active = await prisma.user.findUniqueOrThrow({ where: { email } });
   expect(active.status).toBe("ACTIVE");
   expect(active.verifiedAt).toBeInstanceOf(Date);
+  expect(await prisma.outbox.count({ where: { eventKey: `account.email_verified:${user.id}` } })).toBe(1);
+
 
   expect(await post("resend", { email })).toEqual(throttled);
   expect(messages.get(email)).toHaveLength(2);
@@ -115,4 +132,24 @@ test("expired proofs leave the account pending", async () => {
     status: "PENDING_VERIFICATION",
     verifiedAt: null,
   });
+});
+
+test("mail failure leaves the pending account and a durable unsent verification event", async () => {
+  const response = await post("register", {
+    email: emailWithFailedDelivery,
+    name: "Outbox Fixture",
+    phone: "+8801700000000",
+    password: "outbox registration passphrase",
+  });
+  expect(response.status).toBe(200);
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: emailWithFailedDelivery } });
+  expect(user.status).toBe("PENDING_VERIFICATION");
+  const token = await prisma.token.findFirstOrThrow({ where: { userId: user.id } });
+
+  await expect.poll(async () => {
+    const event = await prisma.outbox.findUniqueOrThrow({
+      where: { eventKey: `account.verification_requested:${token.id}` },
+    });
+    return { sentAt: event.sentAt, attempts: event.attempts };
+  }).toEqual({ sentAt: null, attempts: 1 });
 });
