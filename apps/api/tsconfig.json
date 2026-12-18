@@ -7,5 +7,5 @@
     "skipLibCheck": true,
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src", "test", "prisma/seeds/admin.seed.ts", "prisma/seeds/settings.seed.ts"]
+  "include": ["src", "test", "prisma/seeds/admin.seed.ts", "prisma/seeds/settings.seed.ts", "prisma/seeds/permissions.seed.ts"]
 }

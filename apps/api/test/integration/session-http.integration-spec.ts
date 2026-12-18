@@ -199,6 +199,10 @@ test("role editor requires delegation permission, handles retry and protects the
   const { response: retry } = await client.request(rolePath, "POST", input, true, key);
   expect(retry.status).toBe(200);
   expect(await retry.json()).toEqual(role);
+  const auditRows = await prisma.audit.findMany({ where: { target: `roles/${role.id}` } });
+  expect(auditRows).toHaveLength(1);
+  expect(auditRows[0]).toMatchObject({ actorId: actor.id, action: "role.create" });
+
   const { response: conflict } = await client.request(rolePath, "POST", { ...input, name: "Changed name" }, true, key);
   expect(conflict.status).toBe(409);
   await conflict.json();
@@ -233,6 +237,10 @@ test("role editor requires delegation permission, handles retry and protects the
   expect(changeAdminRole.status).toBe(409);
   await changeAdminRole.json();
   expect(await prisma.userRole.count({ where: { userId: actor.id, roleId: current.roleId } })).toBe(1);
+  expect(await prisma.audit.count({
+    where: { target: `roles/${current.roleId}`, action: "role.update" },
+  })).toBe(0);
+
 });
 
 test("concurrent deactivations leave one administrator", async () => {
@@ -410,4 +418,43 @@ test("public settings expose only valid allowlisted values; admin writes require
   await hide.json();
   const { response: publicAfter } = await publicClient.request("/api/v1/settings", "GET");
   expect(await publicAfter.json()).toMatchObject({ items: [], total: 0 });
+  expect(await prisma.audit.findMany({
+    where: { target: `settings/${stored.id}` },
+    select: { action: true },
+    orderBy: { createdAt: "asc" },
+  })).toEqual([{ action: "setting.create" }, { action: "setting.update" }]);
+
+});
+
+test("audit reads require permission and expose identifiers without mutation payloads", async () => {
+  const email = bootstrapStaff();
+  const beforeGrant = await signInStaff(email);
+  const path = "/api/v1/admin/audit";
+  const { response: publicRead } = await browser(webOrigin).request(path, "GET");
+  expect(publicRead.status).toBe(403);
+  await publicRead.json();
+  const { response: forbidden } = await beforeGrant.request(path, "GET");
+  expect(forbidden.status).toBe(403);
+  await forbidden.json();
+
+  const output = execFileSync(process.execPath, ["prisma/seeds/permissions.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, AUDIT_READER_ROLE: "Administrator" },
+  });
+  expect(output).toContain("Audit read permission granted");
+  const actor = await signInStaff(email);
+  const { response: created } = await actor.request(
+    "/api/v1/admin/roles", "POST", { name: `Audited role ${randomUUID()}`, permissions: [] }, true, randomUUID(),
+  );
+  expect(created.status).toBe(200);
+  const role = await created.json();
+  const { response: list } = await actor.request(`${path}?q=roles/${role.id}`, "GET");
+  expect(list.status).toBe(200);
+  const page = await list.json();
+  expect(page.total).toBe(1);
+  const item = page.items[0];
+  const { response: inspect } = await actor.request(`${path}/${item.id}`, "GET");
+  expect(inspect.status).toBe(200);
+  expect(await inspect.json()).toEqual(item);
+  expect(Object.keys(item).sort()).toEqual(["action", "actor", "actorId", "createdAt", "id", "reason", "target"]);
 });
