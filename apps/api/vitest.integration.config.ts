@@ -9,6 +9,7 @@ export default defineConfig({
       "test/integration/email-verification.integration-spec.ts",
       "test/integration/session.integration-spec.ts",
       "test/integration/session-http.integration-spec.ts",
+      "test/integration/health.integration-spec.ts",
     ],
   },
 });

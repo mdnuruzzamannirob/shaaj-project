@@ -2134,7 +2134,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Return 503 when PostgreSQL or Redis is unavailable.
+- **Validation rules** — Authenticate the internal monitor with the configured readiness bearer token. Return a generic 503 when PostgreSQL or Redis is unavailable and omit connection details.
 - **Idempotent?** Yes, read only.
 
 **Errors**
