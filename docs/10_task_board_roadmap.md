@@ -55,7 +55,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-025 | Add collections and featured ordering | M-2 | F-03 | 1–2 days | Pending | Review |
 | T-026 | Build publication checks and bulk editing | M-2 | F-03 | 1–2 days | Pending | To Do |
 | T-027 | Display localized detail and related products | M-2 | F-03 | 1–2 days | Pending | To Do |
-| T-028 | Validate images and generate renditions | M-2 | F-14 | 1–2 days | Pending | To Do |
+| T-028 | Validate images and generate renditions | M-2 | F-14 | 1–2 days | Pending | Review |
 | T-029 | Add gallery ordering and banner targets | M-2 | F-14 | 1–2 days | Pending | To Do |
 | T-030 | Link outfits to visible products | M-2 | F-14 | 1–2 days | Pending | To Do |
 | T-031 | Edit SKU prices and sale windows | M-2 | F-13 | 1–2 days | Pending | To Do |
