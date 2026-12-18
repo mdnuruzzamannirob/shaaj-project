@@ -1,0 +1,12 @@
+model Outbox {
+  id        String    @id @default(uuid()) @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  eventKey  String    @unique @map("event_key")
+  kind      String
+  payload   Json      @db.JsonB
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz
+  attempts  Int       @default(0)
+
+  @@index([sentAt, createdAt])
+  @@map("outbox")
+}
