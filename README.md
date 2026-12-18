@@ -32,7 +32,7 @@ The workspace has development scripts for the Express API, Next.js storefront an
 
 ### Prerequisites
 
-Private repository access, Node.js 24 and pnpm 12.28.0. Corepack can select the pnpm version from the root package manifest.
+Private repository access, Node.js 24.24.0 (see `.node-version`) and pnpm 12.28.0. Corepack can select the pnpm version from the root package manifest.
 
 ### Installation
 
@@ -48,7 +48,7 @@ The API defaults to port 4000, the storefront to 3000 and the admin to 5173. The
 To build and check the API scaffold:
 
 ```bash
-corepack pnpm exec turbo run build lint typecheck --filter=@shaaj/api
+corepack pnpm exec turbo run build lint typecheck test --filter=@shaaj/api
 ```
 
 ### Environment Variables
