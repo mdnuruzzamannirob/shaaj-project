@@ -48,7 +48,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-018 | Create restricted backup run metadata and operational access grant | M-1 | F-18 | 1–2 days | Pending | Review |
 | T-019 | Add profile and staff lookup views | M-2 | F-02 | 1–2 days | Pending | Review (API) |
 | T-020 | Seed delivery hierarchy and validate parents | M-2 | F-02 | 1–2 days | Pending | Review |
-| T-021 | Implement address editor and default switching | M-2 | F-02 | 1–2 days | Pending | To Do |
+| T-021 | Implement address editor and default switching | M-2 | F-02 | 1–2 days | Pending | Review (API) |
 | T-022 | Create product drafts and category relationships | M-2 | F-03 | 1–2 days | Pending | To Do |
 | T-023 | Build size chart editor | M-2 | F-03 | 1–2 days | Pending | To Do |
 | T-024 | Validate variant combinations and generate SKU | M-2 | F-03 | 1–2 days | Pending | To Do |
