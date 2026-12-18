@@ -75,6 +75,10 @@ Run `corepack pnpm --filter @shaaj/api seed:audit` with `AUDIT_READER_ROLE` set 
 
 Use `GET /api/v1/health` for process liveness. Configure `DATABASE_URL`, `REDIS_URL` and a private `READINESS_TOKEN` of at least 32 bytes for the internal readiness monitor. Send the token in the Authorization bearer header to `GET /api/v1/health/ready`. The readiness response omits dependency addresses and failure details.
 
+### API logs
+
+The API writes structured Pino logs to stdout. Each response supplies a server-generated `X-Request-Id`. Request events contain method, route template when available, status and duration. They omit URL values, query strings, credentials, headers, bodies and exception details. Set `LOG_LEVEL` in the API environment to control verbosity.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
