@@ -95,7 +95,7 @@ The snapshot contains 8 divisions, 64 districts and 595 upazila/thana codes. Dis
 
 ### Catalog drafts
 
-Grant catalog editor permissions to an existing role with `corepack pnpm --filter @shaaj/api seed:catalog` and `CATALOG_EDITOR_ROLE` set. Staff can create bilingual product drafts and category trees. Drafts accept category memberships with no price, media or size guide required. Publication, media and size-guide linking follow their own roadmap tasks.
+Grant catalog editor permissions to an existing role with `corepack pnpm --filter @shaaj/api seed:catalog` and `CATALOG_EDITOR_ROLE` set. Staff can create bilingual product drafts and category trees. Drafts accept category memberships and an optional size guide. A chart uses one unit and unique size rows with positive measurements. Publication, pricing and media follow their own roadmap tasks.
 
 ### Integration tests
 

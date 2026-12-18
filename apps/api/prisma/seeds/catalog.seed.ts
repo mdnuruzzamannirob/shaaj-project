@@ -9,6 +9,9 @@ await grantOperatorPermissions(
     "categories.read": "Read catalog categories",
     "categories.create": "Create catalog categories",
     "categories.update": "Edit catalog categories",
+    "size-guides.read": "Read size guides",
+    "size-guides.create": "Create size guides",
+    "size-guides.update": "Edit size guides",
   },
   "Catalog editor permissions",
 );
