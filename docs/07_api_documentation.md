@@ -804,7 +804,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Validate active location chain and switch default atomically.
+- **Validation rules** — Require an active upazila or thana with an active district and division. Keep one default per address kind; the first address of a kind becomes the default.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -842,7 +842,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Preserve historical orders and enforce ownership.
+- **Validation rules** — Enforce ownership and validate the location chain. Switch the selected default atomically while preserving historical order snapshots.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -871,7 +871,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Never alter previous order snapshots.
+- **Validation rules** — Archive an owned address without changing previous order snapshots. If it was the default, promote the oldest remaining address of the same kind.
 - **Idempotent?** Yes, same target state.
 
 **Errors**
