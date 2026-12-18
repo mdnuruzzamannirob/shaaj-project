@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest
 import { createApp } from "../../src/app.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { mutateStaffAccess } from "../../src/modules/roles/roles.service.ts";
+import { seedLocations } from "../../src/modules/locations/locations.service.ts";
 import { createSession } from "../../src/modules/auth/services/session.service.ts";
 import { hashPassword } from "../../src/modules/auth/services/password.service.ts";
 
@@ -621,4 +622,100 @@ test("customer profile and effective staff permissions resolve only from the sco
   const { response: forbidden } = await staff.request("/api/v1/me", "GET");
   expect(forbidden.status).toBe(403);
   await forbidden.json();
+});
+
+test("saved address defaults switch atomically and remain scoped by customer and kind", async () => {
+  await seedLocations(prisma, {
+    concept: [
+      { code: "97", display: "Address Test Division" },
+      { code: "9701", display: "Address Test District" },
+      { code: "97010001", display: "Address Test Thana" },
+    ],
+  });
+  const location = await prisma.location.findUniqueOrThrow({ where: { code: "97010001" } });
+  const district = await prisma.location.findUniqueOrThrow({ where: { code: "9701" } });
+  const customer = browser(webOrigin);
+  await customer.getCsrf();
+  const { response: login } = await customer.request("login", "POST", { email: customerEmail, password });
+  expect(login.status).toBe(200);
+  const actor = await login.json();
+  const owner = await prisma.customer.findUniqueOrThrow({ where: { userId: actor.id } });
+  await customer.getCsrf();
+
+  const path = "/api/v1/me/addresses";
+  const address = {
+    locationId: location.id, recipient: "Test Buyer", phone: "01700000000",
+    street: "Fixture Road 1", kind: "shipping", isDefault: false,
+  };
+  const invalid = await customer.request(path, "POST", { ...address, locationId: district.id }, true, randomUUID());
+  expect(invalid.response.status).toBe(400);
+  await invalid.response.json();
+
+  const key = randomUUID();
+  const { response: first } = await customer.request(path, "POST", address, true, key);
+  expect(first.status).toBe(200);
+  const firstAddress = await first.json();
+  const { response: retry } = await customer.request(path, "POST", address, true, key);
+  expect(await retry.json()).toEqual(firstAddress);
+  expect(await prisma.address.findUniqueOrThrow({ where: { id: firstAddress.id } })).toMatchObject({
+    isDefault: true, phone: "+8801700000000",
+  });
+
+  const writes = await Promise.all([
+    customer.request(path, "POST", { ...address, street: "Fixture Road 2", isDefault: true }, true, randomUUID()),
+    customer.request(path, "POST", { ...address, street: "Fixture Road 3", isDefault: true }, true, randomUUID()),
+    customer.request(path, "POST", { ...address, kind: "billing", isDefault: true }, true, randomUUID()),
+  ]);
+  for (const { response } of writes) {
+    expect(response.status).toBe(200);
+    await response.json();
+  }
+
+  const defaults = await prisma.address.findMany({
+    where: { customerId: owner.id, isDefault: true, deletedAt: null },
+    orderBy: { kind: "asc" },
+  });
+  expect(defaults.map(({ kind }) => kind)).toEqual(["billing", "shipping"]);
+  const shipping = defaults[1];
+  const otherEmail = `address-owner-${randomUUID()}@example.test`;
+  await prisma.user.create({
+    data: {
+      email: otherEmail, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(),
+      passwordHash: await hashPassword(password),
+      customer: { create: { name: "Another Buyer", phone: "+8801700000000", locale: "bn", preferences: {} } },
+    },
+  });
+  const other = browser(webOrigin);
+  await other.getCsrf();
+  const { response: otherLogin } = await other.request("login", "POST", { email: otherEmail, password });
+  expect(otherLogin.status).toBe(200);
+  await otherLogin.json();
+  await other.getCsrf();
+  const { response: otherList } = await other.request(path, "GET");
+  expect(await otherList.json()).toMatchObject({ items: [], total: 0 });
+  const { response: forbiddenEdit } = await other.request(`${path}/${shipping.id}`, "PATCH", address, true, randomUUID());
+  expect(forbiddenEdit.status).toBe(404);
+  await forbiddenEdit.json();
+
+  const { response: edited } = await customer.request(
+    `${path}/${firstAddress.id}`, "PATCH",
+    { ...address, street: "Updated Fixture Road", isDefault: true }, true, randomUUID(),
+  );
+  expect(edited.status).toBe(200);
+  await edited.json();
+  expect(await prisma.address.findUniqueOrThrow({ where: { id: firstAddress.id } })).toMatchObject({
+    isDefault: true, street: "Updated Fixture Road",
+  });
+  expect(await prisma.address.findUniqueOrThrow({ where: { id: shipping.id } })).toMatchObject({ isDefault: false });
+
+  for (let index = 0; index < 2; index++) {
+    const { response: deleted } = await customer.request(`${path}/${firstAddress.id}`, "DELETE");
+    expect(deleted.status).toBe(200);
+    await deleted.json();
+  }
+  const archived = await prisma.address.findUniqueOrThrow({ where: { id: firstAddress.id } });
+  expect(archived.deletedAt).toBeInstanceOf(Date);
+  expect(await prisma.address.count({
+    where: { customerId: owner.id, kind: "shipping", deletedAt: null, isDefault: true },
+  })).toBe(1);
 });

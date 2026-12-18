@@ -4,6 +4,7 @@ import { requestId } from "./common/middleware/request-id.middleware.ts";
 import { createRequestLogger } from "./common/middleware/request-logger.middleware.ts";
 import { handleRequestError } from "./common/middleware/error.middleware.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
+import { createAddressesRouter } from "./modules/addresses/addresses.routes.ts";
 import { createAuditRouter } from "./modules/audit/audit.routes.ts";
 import type { VerificationDelivery } from "./modules/auth/services/email-verification.service.ts";
 import { createAuthRouter } from "./modules/auth/auth.routes.ts";
@@ -61,6 +62,7 @@ export function createApp(
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
+    app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));
     app.use("/api/v1/me", createCustomersRouter(prisma, sessionConfig));
     app.get(
       "/api/v1/admin/backup-runs",
