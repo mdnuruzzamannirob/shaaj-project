@@ -93,6 +93,10 @@ After applying migrations, run `corepack pnpm --filter @shaaj/api seed:locations
 
 The snapshot contains 8 divisions, 64 districts and 595 upazila/thana codes. Districts are linked to divisions and upazila/thana codes are linked to districts. City corporation segments stay in the official codes. Address geography and courier delivery coverage use separate records.
 
+### Catalog drafts
+
+Grant catalog editor permissions to an existing role with `corepack pnpm --filter @shaaj/api seed:catalog` and `CATALOG_EDITOR_ROLE` set. Staff can create bilingual product drafts and category trees. Drafts accept category memberships with no price, media or size guide required. Publication, media and size-guide linking follow their own roadmap tasks.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.

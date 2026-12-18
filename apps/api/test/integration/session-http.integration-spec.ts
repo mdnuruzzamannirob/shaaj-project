@@ -719,3 +719,73 @@ test("saved address defaults switch atomically and remain scoped by customer and
     where: { customerId: owner.id, kind: "shipping", deletedAt: null, isDefault: true },
   })).toBe(1);
 });
+
+test("staff can create and update a draft with validated category memberships", async () => {
+  const email = bootstrapStaff();
+  const ungranted = await signInStaff(email);
+  const products = "/api/v1/admin/products";
+  const categories = "/api/v1/admin/categories";
+  const { response: denied } = await ungranted.request(products, "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const output = execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  expect(output).toContain("Catalog editor permissions granted");
+  const editor = await signInStaff(email);
+  const department = { slug: "test-apparel", names: { en: "Apparel", bn: "পোশাক" } };
+  const garment = { slug: "test-shirts", names: { en: "Shirts", bn: "শার্ট" } };
+
+  const { response: root } = await editor.request(categories, "POST", department, true, randomUUID());
+  expect(root.status).toBe(200);
+  const parentId = (await root.json()).id;
+  const { response: child } = await editor.request(categories, "POST", { ...garment, parentId }, true, randomUUID());
+  expect(child.status).toBe(200);
+  const childId = (await child.json()).id;
+  const { response: cycle } = await editor.request(
+    `${categories}/${parentId}`, "PATCH", { ...department, parentId: childId }, true, randomUUID(),
+  );
+  expect(cycle.status).toBe(409);
+  await cycle.json();
+
+  const draft = {
+    slug: "test-navy-shirt",
+    names: { en: "Oxford Shirt", bn: "অক্সফোর্ড শার্ট" },
+    details: { fit: "Regular" },
+    status: "draft",
+    categoryIds: [parentId, childId],
+  };
+  const { response: unknownCategory } = await editor.request(
+    products, "POST", { ...draft, categoryIds: [randomUUID()] }, true, randomUUID(),
+  );
+  expect(unknownCategory.status).toBe(400);
+  await unknownCategory.json();
+  const { response: publish } = await editor.request(
+    products, "POST", { ...draft, status: "published" }, true, randomUUID(),
+  );
+  expect(publish.status).toBe(400);
+  await publish.json();
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(products, "POST", draft, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: retry } = await editor.request(
+    products, "POST", { ...draft, categoryIds: [childId, parentId] }, true, key,
+  );
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual({ id });
+
+  const { response: inspect } = await editor.request(`${products}/${id}`, "GET");
+  expect(await inspect.json()).toMatchObject({ id, status: "draft", categoryIds: [parentId, childId].sort() });
+  const { response: edit } = await editor.request(
+    `${products}/${id}`, "PATCH", { ...draft, categoryIds: [childId] }, true, randomUUID(),
+  );
+  expect(edit.status).toBe(200);
+  await edit.json();
+  expect(await prisma.productCategory.findMany({ where: { productId: id }, select: { categoryId: true } }))
+    .toEqual([{ categoryId: childId }]);
+  expect(await prisma.audit.count({ where: { target: `products/${id}`, action: "product.create" } })).toBe(1);
+});
