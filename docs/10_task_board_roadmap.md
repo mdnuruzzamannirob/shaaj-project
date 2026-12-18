@@ -58,7 +58,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-028 | Validate images and generate renditions | M-2 | F-14 | 1–2 days | Pending | Review |
 | T-029 | Add gallery ordering and banner targets | M-2 | F-14 | 1–2 days | Pending | To Do |
 | T-030 | Link outfits to visible products | M-2 | F-14 | 1–2 days | Pending | To Do |
-| T-031 | Edit SKU prices and sale windows | M-2 | F-13 | 1–2 days | Pending | To Do |
+| T-031 | Edit SKU prices and sale windows | M-2 | F-13 | 1–2 days | Pending | Review |
 | T-032 | Add coupon eligibility and cap checks | M-2 | F-13 | 1–2 days | Pending | To Do |
 | T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | To Do |
 | T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | To Do |

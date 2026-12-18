@@ -5514,6 +5514,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
       "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
       "regular": 100000,
       "sale": 90000,
+      "effective": 90000,
       "startsAt": "2027-01-01T00:00:00Z",
       "endsAt": "2027-02-01T00:00:00Z"
     }
@@ -5551,6 +5552,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "regular": 100000,
   "sale": 90000,
+  "effective": 90000,
   "startsAt": "2027-01-01T00:00:00Z",
   "endsAt": "2027-02-01T00:00:00Z"
 }
@@ -5593,7 +5595,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Optional sale below regular within a valid interval.
+- **Validation rules** — Use nonnegative integer paisa values. A sale requires an amount below regular and both timestamps. The sale starts inclusively and ends exclusively. Set sale and its dates to null to clear the window.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -5630,7 +5632,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Optional sale below regular within a valid interval.
+- **Validation rules** — Use nonnegative integer paisa values. A sale requires an amount below regular and both timestamps. The sale starts inclusively and ends exclusively. Set sale and its dates to null to clear the window.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
