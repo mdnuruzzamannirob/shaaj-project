@@ -5,11 +5,14 @@ model Product {
   names        Json              @db.JsonB
   descriptions Json            @db.JsonB
   details      Json              @db.JsonB
+  sizeGuideId  String?           @map("size_guide_id") @db.Uuid
+  sizeGuide    SizeGuide?        @relation(fields: [sizeGuideId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   featured     Boolean           @default(false)
   status       String            @default("draft")
   publishedAt  DateTime?         @map("published_at") @db.Timestamptz
   categories   ProductCategory[]
 
+  @@index([sizeGuideId])
   @@map("products")
 }
 

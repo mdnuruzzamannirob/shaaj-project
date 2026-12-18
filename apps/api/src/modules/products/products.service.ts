@@ -3,11 +3,13 @@ import type { z } from "zod";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../audit/audit.service.ts";
 import { categoryInput } from "../categories/schemas/create-category.schema.ts";
+import { sizeGuideInput } from "../size-guides/schemas/create-size-guide.schema.ts";
 import { draftInput } from "./schemas/create-product.schema.ts";
 
 export type CatalogInput =
   | { entity: "category"; data: z.infer<typeof categoryInput> }
-  | { entity: "product"; data: z.infer<typeof draftInput> };
+  | { entity: "product"; data: z.infer<typeof draftInput> }
+  | { entity: "size-guide"; data: z.infer<typeof sizeGuideInput> };
 
 export class CatalogWriteError extends Error {
   readonly status: 400 | 403 | 404 | 409;
@@ -37,9 +39,12 @@ async function writeCategory(transaction: Prisma.TransactionClient, data: z.infe
 }
 
 async function writeDraft(transaction: Prisma.TransactionClient, input: z.infer<typeof draftInput>, id?: string) {
-  const { categoryIds, mediaIds: _mediaIds, sizeGuideId: _sizeGuideId, ...data } = input;
+  const { categoryIds, mediaIds: _mediaIds, ...data } = input;
   const categoryCount = await transaction.category.count({ where: { id: { in: categoryIds } } });
   if (categoryCount !== categoryIds.length) throw new CatalogWriteError(400);
+  if (data.sizeGuideId && !await transaction.sizeGuide.findUnique({ where: { id: data.sizeGuideId }, select: { id: true } })) {
+    throw new CatalogWriteError(400);
+  }
 
   if (id) {
     const product = await transaction.product.findUnique({ where: { id }, select: { status: true } });
@@ -66,7 +71,7 @@ export async function writeCatalog(
   input: CatalogInput,
   id?: string,
 ) {
-  const collection = input.entity === "product" ? "products" : "categories";
+  const collection = { product: "products", category: "categories", "size-guide": "size-guides" }[input.entity];
   const operation = id ? "update" : "create";
   const permission = `${collection}.${operation}`;
   const scope = `${actor.userId}:${collection}:${id ?? "create"}`;
@@ -97,9 +102,20 @@ export async function writeCatalog(
       }
       if (prior) await transaction.idempotency.delete({ where });
 
-      const result = input.entity === "category"
-        ? await writeCategory(transaction, input.data, id)
-        : await writeDraft(transaction, input.data, id);
+      let result;
+      switch (input.entity) {
+        case "category":
+          result = await writeCategory(transaction, input.data, id);
+          break;
+        case "product":
+          result = await writeDraft(transaction, input.data, id);
+          break;
+        case "size-guide":
+          result = id
+            ? await transaction.sizeGuide.update({ where: { id }, data: input.data, select: { id: true } })
+            : await transaction.sizeGuide.create({ data: input.data, select: { id: true } });
+          break;
+      }
 
       await recordStaffMutation(transaction, actor.userId, `${input.entity}.${operation}`, `${collection}/${result.id}`);
       await transaction.idempotency.create({
