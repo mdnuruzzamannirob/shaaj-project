@@ -97,6 +97,10 @@ The snapshot contains 8 divisions, 64 districts and 595 upazila/thana codes. Dis
 
 Grant catalog editor permissions to an existing role with `corepack pnpm --filter @shaaj/api seed:catalog` and `CATALOG_EDITOR_ROLE` set. Staff can create bilingual product drafts and category trees. Drafts accept category memberships and an optional size guide. A chart uses one unit and unique size rows with positive measurements. Editors configure size and color choices before creating variants. The API generates a unique SKU when omitted on creation and preserves the current SKU on edit unless a replacement is supplied. Publication, pricing and media follow their own roadmap tasks.
 
+### Catalog media
+
+Configure `S3_BUCKET` and `S3_PUBLIC_BASE_URL` for WebP renditions. The API uses the AWS credential chain or the S3-compatible endpoint and credentials supplied in the environment. Grant the catalog editor role permission to upload. The API accepts JPEG, PNG and WebP data URLs up to 5 MiB and writes metadata after both renditions are stored.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
