@@ -19,7 +19,9 @@
         "NODE_ENV",
         "REDIS_URL",
         "READINESS_TOKEN",
-        "LOG_LEVEL"
+        "LOG_LEVEL",
+        "S3_*",
+        "AWS_*"
       ]
     },
     "build": {

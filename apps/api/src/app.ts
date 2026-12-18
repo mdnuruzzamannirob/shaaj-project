@@ -1,8 +1,13 @@
+import { createSearchRouter } from "./modules/search/search.routes.ts";
+import { createCouponsRouter } from "./modules/coupons/coupons.routes.ts";
+import { createLookbooksRouter } from "./modules/lookbooks/lookbooks.routes.ts";
 import express from "express";
 import { notFound } from "./common/middleware/not-found.middleware.ts";
 import { requestId } from "./common/middleware/request-id.middleware.ts";
 import { createRequestLogger } from "./common/middleware/request-logger.middleware.ts";
 import { handleRequestError } from "./common/middleware/error.middleware.ts";
+import type { ImageStorage } from "./infrastructure/storage/interfaces/storage-provider.interface.ts";
+import { createMediaRouter } from "./modules/media/media.routes.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import { createAddressesRouter } from "./modules/addresses/addresses.routes.ts";
 import { createAuditRouter } from "./modules/audit/audit.routes.ts";
@@ -14,8 +19,13 @@ import { requireStaffPermission } from "./common/middleware/permissions.middlewa
 import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
 import { createLocationsRouter } from "./modules/locations/locations.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
+import { createAdminCollectionsRouter } from "./modules/collections/admin-collections.routes.ts";
+import { createCollectionsRouter } from "./modules/collections/collections.routes.ts";
 import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
+import { createProductsRouter } from "./modules/products/products.routes.ts";
+import { createAdminBannersRouter, createBannersRouter } from "./modules/banners/banners.routes.ts";
 import { createCatalogRouter } from "./modules/products/admin-products.routes.ts";
+import { createPricingRouter } from "./modules/pricing/pricing.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
 import { createRolesRouter } from "./modules/roles/roles.routes.ts";
 import { createAdminSettingsRouter } from "./modules/settings/admin-settings.routes.ts";
@@ -29,6 +39,7 @@ export function createApp(
   verificationDelivery?: VerificationDelivery,
   sessionConfig?: SessionConfig,
   readinessConfig?: ReadinessConfig,
+  imageStorage?: ImageStorage,
 ): express.Express {
   const app = express();
   app.disable("x-powered-by");
@@ -38,6 +49,11 @@ export function createApp(
     app.use("/api/v1/settings", createSettingsRouter(prisma));
     app.use("/api/v1/locations", createLocationsRouter(prisma));
     app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
+    app.use("/api/v1/collections", createCollectionsRouter(prisma));
+    app.use("/api/v1/products", createProductsRouter(prisma, imageStorage));
+    app.use("/api/v1/search", createSearchRouter(prisma));
+    app.use("/api/v1/banners", createBannersRouter(prisma, imageStorage));
+    app.use("/api/v1/lookbooks", createLookbooksRouter(prisma, imageStorage));
   }
   if (prisma && sessionConfig) {
     app.options(
@@ -45,6 +61,12 @@ export function createApp(
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
         "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
+        "/api/v1/admin/coupons", "/api/v1/admin/coupons/:id",
+        "/api/v1/admin/pricing", "/api/v1/admin/pricing/:id",
+        "/api/v1/admin/lookbooks", "/api/v1/admin/lookbooks/:id",
+        "/api/v1/admin/banners", "/api/v1/admin/banners/:id",
+        "/api/v1/admin/media", "/api/v1/admin/media/:id",
+        "/api/v1/admin/collections", "/api/v1/admin/collections/:id",
         "/api/v1/admin/attributes", "/api/v1/admin/attributes/:id", "/api/v1/admin/variants", "/api/v1/admin/variants/:id",
         "/api/v1/admin/categories", "/api/v1/admin/categories/:id", "/api/v1/admin/products", "/api/v1/admin/products/:id",
       ],
@@ -70,6 +92,12 @@ export function createApp(
     app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/size-guides", createAdminSizeGuidesRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/coupons", createCouponsRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/pricing", createPricingRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/lookbooks", createLookbooksRouter(prisma, imageStorage, sessionConfig));
+    app.use("/api/v1/admin/banners", createAdminBannersRouter(prisma, sessionConfig, imageStorage));
+    app.use("/api/v1/admin/media", createMediaRouter(prisma, sessionConfig, imageStorage));
+    app.use("/api/v1/admin/collections", createAdminCollectionsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
     app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));

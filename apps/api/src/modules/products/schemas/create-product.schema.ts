@@ -12,7 +12,7 @@ export const draftInput = z.strictObject({
   descriptions: z.strictObject({ en: z.string().trim().max(8000).optional(), bn: z.string().trim().max(8000).optional() }).default({}),
   details: z.strictObject({ fit: shortText.optional(), fabric: shortText.optional(), care: shortText.optional() }).default({}),
   categoryIds: categoryIds.default([]),
-  mediaIds: z.tuple([]).optional(),
+  mediaIds: z.array(z.uuid()).max(30).refine((ids) => new Set(ids).size === ids.length).optional(),
   sizeGuideId: z.uuid().nullable().optional(),
   featured: z.boolean().default(false),
   status: z.literal("draft").default("draft"),

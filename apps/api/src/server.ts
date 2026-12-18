@@ -1,3 +1,4 @@
+import { loadImageStorage } from "./infrastructure/storage/providers/s3-compatible.provider.ts";
 import { createApp } from "./app.ts";
 import { logger } from "./config/logger.config.ts";
 import { loadSessionConfig } from "./config/jwt.config.ts";
@@ -22,7 +23,7 @@ const app = createApp(prisma, verificationDelivery, loadSessionConfig(process.en
   token: process.env.READINESS_TOKEN,
   databaseUrl,
   redisUrl: process.env.REDIS_URL,
-});
+}, loadImageStorage(process.env));
 const port = Number(process.env.PORT ?? 4000);
 
 app.listen(port, () => {

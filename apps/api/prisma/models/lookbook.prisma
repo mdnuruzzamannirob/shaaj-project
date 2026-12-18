@@ -1,0 +1,27 @@
+model Lookbook {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  slug        String    @unique
+  titles      Json      @db.JsonB
+  publishedAt DateTime? @map("published_at") @db.Timestamptz
+  lookItems   Look[]
+
+  @@map("lookbooks")
+}
+
+model Look {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lookbookId String   @map("lookbook_id") @db.Uuid
+  mediaId    String   @map("media_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  position   Int
+  lookbook   Lookbook @relation(fields: [lookbookId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  media      Media    @relation(fields: [mediaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([lookbookId, position])
+  @@index([mediaId])
+  @@index([productId])
+  @@map("looks")
+}

@@ -52,17 +52,17 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-022 | Create product drafts and category relationships | M-2 | F-03 | 1–2 days | Pending | Review |
 | T-023 | Build size chart editor | M-2 | F-03 | 1–2 days | Pending | Review (API) |
 | T-024 | Validate variant combinations and generate SKU | M-2 | F-03 | 1–2 days | Pending | Review |
-| T-025 | Add collections and featured ordering | M-2 | F-03 | 1–2 days | Pending | To Do |
-| T-026 | Build publication checks and bulk editing | M-2 | F-03 | 1–2 days | Pending | To Do |
-| T-027 | Display localized detail and related products | M-2 | F-03 | 1–2 days | Pending | To Do |
-| T-028 | Validate images and generate renditions | M-2 | F-14 | 1–2 days | Pending | To Do |
-| T-029 | Add gallery ordering and banner targets | M-2 | F-14 | 1–2 days | Pending | To Do |
-| T-030 | Link outfits to visible products | M-2 | F-14 | 1–2 days | Pending | To Do |
-| T-031 | Edit SKU prices and sale windows | M-2 | F-13 | 1–2 days | Pending | To Do |
-| T-032 | Add coupon eligibility and cap checks | M-2 | F-13 | 1–2 days | Pending | To Do |
-| T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | To Do |
-| T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | To Do |
-| T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | To Do |
+| T-025 | Add collections and featured ordering | M-2 | F-03 | 1–2 days | Pending | Review |
+| T-026 | Build publication checks and bulk editing | M-2 | F-03 | 1–2 days | Pending | Review |
+| T-027 | Display localized detail and related products | M-2 | F-03 | 1–2 days | Pending | Review (API) |
+| T-028 | Validate images and generate renditions | M-2 | F-14 | 1–2 days | Pending | Review |
+| T-029 | Add gallery ordering and banner targets | M-2 | F-14 | 1–2 days | Pending | Review |
+| T-030 | Link outfits to visible products | M-2 | F-14 | 1–2 days | Pending | Review |
+| T-031 | Edit SKU prices and sale windows | M-2 | F-13 | 1–2 days | Pending | Review |
+| T-032 | Add coupon eligibility and cap checks | M-2 | F-13 | 1–2 days | Pending | Review (rules) |
+| T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | Review (fixtures) |
+| T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | Review |
+| T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | Review (availability depends on T-045) |
 | T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | To Do |
 | T-037 | Build locale routes and switchable themes | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-038 | Publish policy and support pages | M-2 | F-19 | 1–2 days | Pending | To Do |

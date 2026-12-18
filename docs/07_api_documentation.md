@@ -900,17 +900,19 @@ Examples use synthetic data. All successful operations below return 200. IDs are
     "en": "Shirt",
     "bn": "শার্ট"
   },
+  "name": "Shirt",
   "description": "Summer cotton",
   "options": {
-    "size": "M",
-    "color": "Navy"
+    "size": ["M"],
+    "color": ["Navy"]
   },
   "variants": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "sku": "SH-NV-M",
       "price": 100000,
-      "available": 2
+      "options": { "size": "M", "color": "Navy" },
+      "available": null
     }
   ],
   "images": [
@@ -918,15 +920,15 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   ],
   "guide": {
     "unit": "cm",
-    "chest": 96
+    "rows": [{ "size": "M", "chest": 96 }]
   },
   "related": [],
   "price": 100000,
-  "averageRating": 5
+  "averageRating": null
 }
 ```
 
-- **Validation rules** — Published garments only.
+- **Validation rules** — Return published garments, active priced variants, ordered image URLs and related products from shared categories or active collections. Select localized text with Accept-Language and default to English. The displayed price includes active sales. Availability and average rating are null until inventory and review data are connected.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -963,7 +965,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — All selected options must match the same active SKU.
+- **Validation rules** — All selected options and effective price bounds must match the same active priced SKU. Category uses a slug. Price bounds are integer paisa. Supported sort values are newest, price-asc and price-desc. Requests with an availability filter return 503 until sellable inventory is connected.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -971,6 +973,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 503 | UNAVAILABLE | Stock availability filtering is unavailable | Sellable inventory is disconnected |
 
 ### API-020
 
@@ -2908,7 +2911,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Apply staff scope before pagination. Search Bangla and English product names by token and preserve partial slug lookup.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -2999,7 +3002,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link. Publication and media are tracked separately.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. This endpoint creates a draft. Supply mediaIds in display order to link validated uploads. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3035,7 +3038,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "mediaIds": [],
   "sizeGuideId": null,
   "featured": true,
-  "status": "draft"
+  "status": "published"
 }
 ```
 
@@ -3046,7 +3049,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link. Publication and media are tracked separately.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. Publish only with linked image media and an active SKU with a price. Omit mediaIds to preserve attachments and status to preserve publication state. Use archived to retain history. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3627,7 +3630,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Expose active collection windows with published products in position order. Browse lists featured collections first, then newer start times, with slug as the final sort key.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -3667,7 +3670,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Expose active collection windows with published products in position order. Browse lists featured collections first, then newer start times, with slug as the final sort key.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -3802,7 +3805,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Require existing published products, unique positions and an end time later than the start time. Update memberships atomically.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3848,7 +3851,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require an ordered list of published products.
+- **Validation rules** — Require existing published products, unique positions and an end time later than the start time. Update memberships atomically.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -5514,6 +5517,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
       "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
       "regular": 100000,
       "sale": 90000,
+      "effective": 90000,
       "startsAt": "2027-01-01T00:00:00Z",
       "endsAt": "2027-02-01T00:00:00Z"
     }
@@ -5551,6 +5555,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "regular": 100000,
   "sale": 90000,
+  "effective": 90000,
   "startsAt": "2027-01-01T00:00:00Z",
   "endsAt": "2027-02-01T00:00:00Z"
 }
@@ -5593,7 +5598,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Optional sale below regular within a valid interval.
+- **Validation rules** — Use nonnegative integer paisa values. A sale requires an amount below regular and both timestamps. The sale starts inclusively and ends exclusively. Set sale and its dates to null to clear the window.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -5630,7 +5635,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Optional sale below regular within a valid interval.
+- **Validation rules** — Use nonnegative integer paisa values. A sale requires an amount below regular and both timestamps. The sale starts inclusively and ends exclusively. Set sale and its dates to null to clear the window.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -5746,7 +5751,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Unique code and positive cap.
+- **Validation rules** — Require a unique uppercase code, a positive global cap and an active interval. Percent must be an integer from 1 to 100. An optional minimumSubtotal is expressed in integer paisa. Quote eligibility evaluates the current interval, subtotal and the committed redemption count supplied by checkout.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -5785,7 +5790,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Unique code and positive cap.
+- **Validation rules** — Require a unique uppercase code, a positive global cap and an active interval. Percent must be an integer from 1 to 100. An optional minimumSubtotal is expressed in integer paisa. Quote eligibility evaluates the current interval, subtotal and the committed redemption count supplied by checkout.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6116,7 +6121,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use an internal path and valid media.
+- **Validation rules** — Use a single-slash internal path and uploaded media. Public browse returns active banners in position order with their image URL and alt text.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -6223,7 +6228,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use an internal path and valid media.
+- **Validation rules** — Use a single-slash internal path and uploaded media. Public browse returns active banners in position order with their image URL and alt text.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6260,7 +6265,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use an internal path and valid media.
+- **Validation rules** — Use a single-slash internal path and uploaded media. Public browse returns active banners in position order with their image URL and alt text.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6300,17 +6305,16 @@ Examples use synthetic data. All successful operations below return 200. IDs are
           "position": 1
         }
       ],
-      "status": "pending"
+      "status": "published"
     }
   ],
   "page": 1,
   "limit": 20,
-  "total": 1,
-  "status": "published"
+  "total": 1
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — Return published lookbooks with at least one visible product. Omit links to products that are no longer visible.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -6349,7 +6353,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — Return published lookbooks with at least one visible product. Omit links to products that are no longer visible.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -6482,7 +6486,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — A pending lookbook may reference draft products. Publishing requires validated uploaded media and visible products for all looks. The authorized publish action approves the selected images.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6527,7 +6531,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — A pending lookbook may reference draft products. Publishing requires validated uploaded media and visible products for all looks. The authorized publish action approves the selected images.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6628,7 +6632,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Decode and verify image. Example data is abbreviated.
+- **Validation rules** — Verify JPEG, PNG or WebP bytes up to 5 MiB and reject animated or oversized images. Generate metadata-free WebP display and thumbnail renditions. Example data is abbreviated.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
