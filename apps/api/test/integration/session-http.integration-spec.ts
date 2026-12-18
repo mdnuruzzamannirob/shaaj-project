@@ -1462,3 +1462,51 @@ test("catalog editor search matches English and Bangla names and updates the ind
   });
   expect(JSON.stringify(plan)).toContain("products_localized_names_fts");
 });
+
+test("search combines filters on one priced active SKU and suggests only visible product names", async () => {
+  const id = (await prisma.category.create({
+    data: { slug: "search-category-fixture", names: { en: "Search", bn: "খোঁজ" } },
+  })).id;
+  const media = await prisma.media.create({
+    data: { objectKey: "catalog/search-filter-fixture/display.webp", mime: "image/webp", bytes: 10, altText: "Search", variants: [] },
+  });
+  const before = new Date(Date.now() - 60_000);
+  const after = new Date(Date.now() + 60_000);
+
+  for (const status of ["published", "draft"]) {
+    const sku = status.toUpperCase();
+    await prisma.product.create({ data: {
+      slug: `search-filter-fixture-${status}`,
+      names: { en: "Turquoise SearchFixture", bn: "ফিরোজা অনুসন্ধান" }, descriptions: {}, details: {},
+      status, publishedAt: status === "published" ? before : null,
+      categories: { create: { categoryId: id } },
+      media: { create: { mediaId: media.id, position: 1 } },
+      variants: { create: [
+        { sku: `${sku}-FIXTURE-M-BLACK`, options: { size: "M", color: "Black" }, price: { create: { regular: 100_000n } } },
+        { sku: `${sku}-FIXTURE-L-NAVY`, options: { size: "L", color: "Navy" },
+          price: { create: { regular: 110_000n, sale: 80_000n, startsAt: before, endsAt: after } } },
+      ] },
+    } });
+  }
+
+  const root = new URL("/api/v1/search", authUrl);
+  const mismatch = await fetch(`${root}?q=Turquoise&size=M&color=Navy`);
+  expect(await mismatch.json()).toMatchObject({ items: [], total: 0 });
+
+  const match = await fetch(
+    `${root}?q=${encodeURIComponent("ফিরোজা")}&size=l&color=navy&category=search-category-fixture&maxPrice=85000`,
+    { headers: { "Accept-Language": "bn" } },
+  );
+  expect(match.status).toBe(200);
+  expect(await match.json()).toMatchObject({
+    total: 1, items: [{ slug: "search-filter-fixture-published", name: "ফিরোজা অনুসন্ধান", price: 80_000 }],
+  });
+
+  const suggestions = await fetch(`${root}/suggestions?q=Turq`);
+  expect(await suggestions.json()).toMatchObject({
+    total: 1, items: [{ slug: "search-filter-fixture-published", name: "Turquoise SearchFixture" }],
+  });
+  const stock = await fetch(`${root}?available=true`);
+  expect(stock.status).toBe(503);
+  await stock.json();
+});
