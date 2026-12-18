@@ -843,3 +843,73 @@ test("size charts use positive measurements, link to product drafts and update t
   expect(privateGuide.status).toBe(403);
   await privateGuide.json();
 });
+
+test("variants use configured choices, canonical combinations and globally unique SKUs", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const variantPath = "/api/v1/admin/variants";
+  const attributePath = "/api/v1/admin/attributes";
+
+  const { response: size } = await editor.request(attributePath, "POST", { name: "size", choices: ["M", "L"] }, true, randomUUID());
+  expect(size.status).toBe(200);
+  const { id: sizeId } = await size.json();
+  const { response: color } = await editor.request(attributePath, "POST", { name: "color", choices: ["Navy", "Black"] }, true, randomUUID());
+  expect(color.status).toBe(200);
+  await color.json();
+
+  const { response: draft } = await editor.request(
+    "/api/v1/admin/products", "POST", { slug: "test-variant-shirt", names: { en: "Variant Shirt", bn: "শার্ট" } }, true, randomUUID(),
+  );
+  expect(draft.status).toBe(200);
+  const { id: productId } = await draft.json();
+
+  const payload = { productId, options: { size: "m", color: " navy " } };
+  const { response: unlisted } = await editor.request(
+    variantPath, "POST", { ...payload, options: { size: "XS", color: "Navy" } }, true, randomUUID(),
+  );
+  expect(unlisted.status).toBe(400);
+  await unlisted.json();
+
+  const requests = await Promise.all([
+    editor.request(variantPath, "POST", payload, true, randomUUID()),
+    editor.request(variantPath, "POST", { ...payload, options: { size: "M", color: "NAVY" } }, true, randomUUID()),
+  ]);
+  expect(requests.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  const created = await prisma.variant.findFirstOrThrow({ where: { productId } });
+  expect(created.options).toEqual({ size: "M", color: "Navy" });
+  expect(created.sku).toMatch(/^TEST-VARIANT-SHIRT-NAVY-M-[0-9A-F]{16}$/);
+  await Promise.all(requests.map(({ response }) => response.json()));
+
+  const { response: collision } = await editor.request(
+    variantPath, "POST", { ...payload, sku: created.sku.toLowerCase(), options: { size: "L", color: "Black" } },
+    true, randomUUID(),
+  );
+  expect(collision.status).toBe(409);
+  await collision.json();
+
+  const { response: manual } = await editor.request(
+    variantPath, "POST", { ...payload, sku: " manual-black-l ", options: { size: "L", color: "Black" } },
+    true, randomUUID(),
+  );
+  expect(manual.status).toBe(200);
+  const { id: manualId } = await manual.json();
+
+  const { response: removal } = await editor.request(
+    `${attributePath}/${sizeId}`, "PATCH", { name: "size", choices: ["M"] }, true, randomUUID(),
+  );
+  expect(removal.status).toBe(409);
+  await removal.json();
+
+  const { response: update } = await editor.request(
+    `${variantPath}/${manualId}`, "PATCH", { ...payload, active: false, options: { size: "L", color: "Black" } },
+    true, randomUUID(),
+  );
+  expect(update.status).toBe(200);
+  await update.json();
+  expect(await prisma.variant.findUniqueOrThrow({ where: { id: manualId } }))
+    .toMatchObject({ sku: "MANUAL-BLACK-L", active: false });
+});
