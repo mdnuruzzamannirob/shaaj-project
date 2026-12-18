@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
+import { recordStaffMutation } from "../audit/audit.service.ts";
 import { adminManagementGrants } from "../permissions/constants/permissions.constant.ts";
 
 export type AccessMutation =
@@ -168,6 +169,10 @@ export async function mutateStaffAccess(
         select: { id: true },
       });
       if (!administrator) throw new StaffAccessError(409);
+
+      const target = input.kind === "updateStaff" ? "users" : "roles";
+      const auditAction = { createRole: "role.create", updateRole: "role.update", updateStaff: "staff.update" } as const;
+      await recordStaffMutation(transaction, actor.userId, auditAction[input.kind], `${target}/${result.id}`);
 
       await transaction.idempotency.create({
         data: {
