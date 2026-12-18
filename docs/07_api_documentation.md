@@ -2283,7 +2283,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Prevent privilege escalation and disabling the last admin.
+- **Validation rules** — Require `users.update` and `roles.assign`. The actor must hold the permissions in both the current and proposed roles. Preserve at least one active staff account holding `roles.update`, `roles.assign` and `users.update`. Revoke the edited staff account’s sessions.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -2390,7 +2390,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Grant only delegable permissions.
+- **Validation rules** — Require `roles.create` and `roles.assign`. The actor may assign only permissions they hold.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -2426,7 +2426,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Grant only delegable permissions.
+- **Validation rules** — Require `roles.update` and `roles.assign`. The actor must hold all current and proposed permissions. Preserve an effective active administrator and revoke sessions that use the edited role.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -2454,15 +2454,13 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "code": "DHA",
-      "description": "Summer cotton"
+      "code": "roles.read",
+      "description": "Read staff roles"
     }
   ],
   "page": 1,
   "limit": 20,
-  "total": 1,
-  "code": "products.read",
-  "description": "Read staff catalog"
+  "total": 1
 }
 ```
 
