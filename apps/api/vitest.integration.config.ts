@@ -1,0 +1,10 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    include: [
+      "test/integration/database.integration-spec.ts",
+      "test/integration/redis.integration-spec.ts",
+    ],
+  },
+});
