@@ -12,6 +12,7 @@ model Product {
   publishedAt  DateTime?         @map("published_at") @db.Timestamptz
   categories   ProductCategory[]
   variants     Variant[]
+  collections  CollectionItem[]
 
   @@index([sizeGuideId])
   @@map("products")
