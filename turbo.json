@@ -17,7 +17,8 @@
         "JWT_ACCESS_SECRET",
         "NODE_ENV",
         "REDIS_URL",
-        "READINESS_TOKEN"
+        "READINESS_TOKEN",
+        "LOG_LEVEL"
       ]
     },
     "build": {

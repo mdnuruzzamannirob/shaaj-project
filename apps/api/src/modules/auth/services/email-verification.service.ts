@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { logger } from "../../../config/logger.config.ts";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 
 export type SendVerification = (email: string, token: string) => Promise<void>;
@@ -55,7 +56,7 @@ export async function sendEmailVerification(
 
   if (token) {
     void send(email, token).catch(() => {
-      console.error("Verification email delivery failed");
+      logger.error("Verification email delivery failed");
     });
   }
 }
