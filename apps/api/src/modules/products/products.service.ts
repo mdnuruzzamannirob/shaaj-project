@@ -1,0 +1,117 @@
+import { createHash } from "node:crypto";
+import type { z } from "zod";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
+import { recordStaffMutation } from "../audit/audit.service.ts";
+import { categoryInput } from "../categories/schemas/create-category.schema.ts";
+import { draftInput } from "./schemas/create-product.schema.ts";
+
+export type CatalogInput =
+  | { entity: "category"; data: z.infer<typeof categoryInput> }
+  | { entity: "product"; data: z.infer<typeof draftInput> };
+
+export class CatalogWriteError extends Error {
+  readonly status: 400 | 403 | 404 | 409;
+
+  constructor(status: 400 | 403 | 404 | 409) {
+    super("Catalog update rejected");
+    this.status = status;
+  }
+}
+
+async function writeCategory(transaction: Prisma.TransactionClient, data: z.infer<typeof categoryInput>, id?: string) {
+  if (data.parentId) {
+    const parents = await transaction.$queryRaw<{ id: string }[]>`
+      WITH RECURSIVE parents AS (
+        SELECT id, parent_id FROM categories WHERE id = ${data.parentId}::uuid
+        UNION
+        SELECT categories.id, categories.parent_id FROM categories JOIN parents ON categories.id = parents.parent_id
+      )
+      SELECT id FROM parents
+    `;
+    if (!parents.length) throw new CatalogWriteError(400);
+    if (parents.some((parent) => parent.id === id)) throw new CatalogWriteError(409);
+  }
+  return id
+    ? transaction.category.update({ where: { id }, data, select: { id: true } })
+    : transaction.category.create({ data, select: { id: true } });
+}
+
+async function writeDraft(transaction: Prisma.TransactionClient, input: z.infer<typeof draftInput>, id?: string) {
+  const { categoryIds, mediaIds: _mediaIds, sizeGuideId: _sizeGuideId, ...data } = input;
+  const categoryCount = await transaction.category.count({ where: { id: { in: categoryIds } } });
+  if (categoryCount !== categoryIds.length) throw new CatalogWriteError(400);
+
+  if (id) {
+    const product = await transaction.product.findUnique({ where: { id }, select: { status: true } });
+    if (!product) throw new CatalogWriteError(404);
+    if (product.status !== "draft") throw new CatalogWriteError(409);
+    await transaction.productCategory.deleteMany({ where: { productId: id, categoryId: { notIn: categoryIds } } });
+  }
+
+  const result = id
+    ? await transaction.product.update({ where: { id }, data, select: { id: true } })
+    : await transaction.product.create({ data, select: { id: true } });
+
+  await transaction.productCategory.createMany({
+    data: categoryIds.map((categoryId) => ({ categoryId, productId: result.id })),
+    skipDuplicates: true,
+  });
+  return result;
+}
+
+export async function writeCatalog(
+  prisma: PrismaClient,
+  actor: { userId: string; sessionId: string },
+  key: string,
+  input: CatalogInput,
+  id?: string,
+) {
+  const collection = input.entity === "product" ? "products" : "categories";
+  const operation = id ? "update" : "create";
+  const permission = `${collection}.${operation}`;
+  const scope = `${actor.userId}:${collection}:${id ?? "create"}`;
+  const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      // Serialize tree reparenting with membership changes and catalog writes.
+      await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(102717, 22)`;
+      const session = await transaction.session.findFirst({
+        where: {
+          id: actor.sessionId, userId: actor.userId, revokedAt: null, expiresAt: { gt: new Date() },
+          user: {
+            kind: "STAFF",
+            status: "ACTIVE",
+            roles: { some: { role: { permissions: { some: { permission: { code: permission } } } } } },
+          },
+        },
+        select: { id: true },
+      });
+      if (!session) throw new CatalogWriteError(403);
+
+      const where = { scope_key: { scope, key } };
+      const prior = await transaction.idempotency.findUnique({ where });
+      if (prior && prior.expiresAt > new Date()) {
+        if (prior.requestHash !== requestHash) throw new CatalogWriteError(409);
+        return prior.result;
+      }
+      if (prior) await transaction.idempotency.delete({ where });
+
+      const result = input.entity === "category"
+        ? await writeCategory(transaction, input.data, id)
+        : await writeDraft(transaction, input.data, id);
+
+      await recordStaffMutation(transaction, actor.userId, `${input.entity}.${operation}`, `${collection}/${result.id}`);
+      await transaction.idempotency.create({
+        data: { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
+      });
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") throw new CatalogWriteError(409);
+      if (error.code === "P2025") throw new CatalogWriteError(404);
+    }
+    throw error;
+  }
+}

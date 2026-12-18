@@ -15,6 +15,7 @@ import { createHealthRouter, type ReadinessConfig } from "./modules/health/healt
 import { createLocationsRouter } from "./modules/locations/locations.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
 import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
+import { createCatalogRouter } from "./modules/products/admin-products.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
 import { createRolesRouter } from "./modules/roles/roles.routes.ts";
 import { createAdminSettingsRouter } from "./modules/settings/admin-settings.routes.ts";
@@ -40,6 +41,7 @@ export function createApp(
       [
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
+        "/api/v1/admin/categories", "/api/v1/admin/categories/:id", "/api/v1/admin/products", "/api/v1/admin/products/:id",
       ],
       (request, response) => {
         const origin = request.get("origin");
@@ -57,6 +59,7 @@ export function createApp(
     );
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/roles", createRolesRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin", createCatalogRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/permissions", createPermissionsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
