@@ -19,6 +19,7 @@ import { createPermissionsRouter } from "./modules/permissions/permissions.route
 import { createAdminCollectionsRouter } from "./modules/collections/admin-collections.routes.ts";
 import { createCollectionsRouter } from "./modules/collections/collections.routes.ts";
 import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
+import { createProductsRouter } from "./modules/products/products.routes.ts";
 import { createCatalogRouter } from "./modules/products/admin-products.routes.ts";
 import { createPricingRouter } from "./modules/pricing/pricing.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
@@ -45,6 +46,7 @@ export function createApp(
     app.use("/api/v1/locations", createLocationsRouter(prisma));
     app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
     app.use("/api/v1/collections", createCollectionsRouter(prisma));
+    app.use("/api/v1/products", createProductsRouter(prisma, imageStorage));
   }
   if (prisma && sessionConfig) {
     app.options(
