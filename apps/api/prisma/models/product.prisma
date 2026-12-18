@@ -14,6 +14,7 @@ model Product {
   variants     Variant[]
   collections  CollectionItem[]
   media        ProductMedia[]
+  looks      Look[]
 
   @@index([sizeGuideId])
   @@map("products")
