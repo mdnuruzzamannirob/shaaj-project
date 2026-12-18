@@ -1394,3 +1394,35 @@ test("published lookbooks link to visible products and hide archived looks", asy
   expect(removed.status).toBe(404);
   await removed.json();
 });
+
+test("coupon configuration validates eligibility rules and idempotent code creation", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/coupons";
+  const input = {
+    code: " fixture-10 ", rules: { percent: 10, minimumSubtotal: 2000 }, maxUses: 4,
+    startsAt: "2027-01-01T00:00:00.000Z", endsAt: "2027-02-01T00:00:00.000Z",
+  };
+  for (const invalid of [{ ...input, maxUses: 0 }, { ...input, endsAt: input.startsAt }, { ...input, rules: { percent: 101 } }]) {
+    const { response } = await editor.request(path, "POST", invalid, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const key = randomUUID();
+  const { response: created } = await editor.request(path, "POST", input, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: replay } = await editor.request(path, "POST", { ...input, code: "FIXTURE-10" }, true, key);
+  expect(await replay.json()).toEqual({ id });
+  const { response: conflict } = await editor.request(path, "POST", { ...input, code: "fixture-10" }, true, randomUUID());
+  expect(conflict.status).toBe(409);
+  await conflict.json();
+
+  const { response: read } = await editor.request(`${path}/${id}`, "GET");
+  expect(await read.json()).toMatchObject({ code: "FIXTURE-10", maxUses: 4, rules: input.rules });
+});
