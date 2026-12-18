@@ -1,3 +1,6 @@
+import { updatePriceBatch, writePrice } from "../pricing/pricing.service.ts";
+import { priceBatchInput } from "../pricing/schemas/bulk-update-prices.schema.ts";
+import { priceInput } from "../pricing/schemas/update-price.schema.ts";
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
@@ -18,7 +21,9 @@ export type CatalogInput =
   | { entity: "size-guide"; data: z.infer<typeof sizeGuideInput> }
   | { entity: "attribute"; data: z.infer<typeof attributeInput> }
   | { entity: "variant"; data: z.infer<typeof variantInput> }
-  | { entity: "collection"; data: z.infer<typeof collectionInput> };
+  | { entity: "collection"; data: z.infer<typeof collectionInput> }
+  | { entity: "price"; data: z.infer<typeof priceInput> }
+  | { entity: "price-batch"; data: z.infer<typeof priceBatchInput> };
 
 export { CatalogWriteError };
 
@@ -75,11 +80,12 @@ export async function writeCatalog(
 ) {
   const collection = {
     product: "products", category: "categories", "size-guide": "size-guides",
-    attribute: "attributes", variant: "variants", collection: "collections",
+    attribute: "attributes", variant: "variants", collection: "collections", price: "pricing", "price-batch": "pricing",
   }[input.entity];
-  const operation = id ? "update" : "create";
+  const batch = input.entity === "price-batch";
+  const operation = id || batch ? "update" : "create";
   const permission = `${collection}.${operation}`;
-  const scope = `${actor.userId}:${collection}:${id ?? "create"}`;
+  const scope = `${actor.userId}:${collection}:${batch ? "batch" : id ?? "create"}`;
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
 
   try {
@@ -107,7 +113,7 @@ export async function writeCatalog(
       }
       if (prior) await transaction.idempotency.delete({ where });
 
-      let result;
+      let result: { id: string } | { changed: number };
       switch (input.entity) {
         case "category":
           result = await writeCategory(transaction, input.data, id);
@@ -129,9 +135,22 @@ export async function writeCatalog(
         case "collection":
           result = await writeCollection(transaction, input.data, id);
           break;
+        case "price":
+          result = await writePrice(transaction, input.data, id);
+          break;
+        case "price-batch": {
+          const changed = await updatePriceBatch(transaction, input.data);
+          for (const entry of changed) {
+            await recordStaffMutation(transaction, actor.userId, "price.update", `pricing/${entry.id}`);
+          }
+          result = { changed: changed.length };
+          break;
+        }
       }
 
-      await recordStaffMutation(transaction, actor.userId, `${input.entity}.${operation}`, `${collection}/${result.id}`);
+      if (input.entity !== "price-batch" && "id" in result) {
+        await recordStaffMutation(transaction, actor.userId, `${input.entity}.${operation}`, `${collection}/${result.id}`);
+      }
       await transaction.idempotency.create({
         data: { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
       });

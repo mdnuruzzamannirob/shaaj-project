@@ -6,6 +6,7 @@ model Variant {
   sku       String   @unique
   options   Json     @db.JsonB
   active    Boolean  @default(true)
+  price     Price?
 
   @@unique([productId, options])
   @@map("variants")

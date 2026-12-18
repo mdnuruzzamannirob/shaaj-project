@@ -1,0 +1,12 @@
+model Price {
+  id        String    @id @default(uuid()) @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  variantId String    @unique @map("variant_id") @db.Uuid
+  variant   Variant   @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  regular   BigInt
+  sale      BigInt?
+  startsAt  DateTime? @map("starts_at") @db.Timestamptz
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz
+
+  @@map("prices")
+}
