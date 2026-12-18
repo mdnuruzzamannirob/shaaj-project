@@ -2,12 +2,15 @@ model User {
   id           String    @id @default(uuid()) @db.Uuid
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
   email        String    @unique
+  displayName  String?   @map("display_name")
   passwordHash String    @map("password_hash")
   kind         String
   status       String
   verifiedAt   DateTime? @map("verified_at") @db.Timestamptz
   customer     Customer?
   tokens       Token[]
+  sessions     Session[]
+  roles        UserRole[]
 
   @@map("users")
 }
