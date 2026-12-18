@@ -21,6 +21,8 @@ const auditReasons = {
   "media.create": "Catalog image created",
   "price.create": "SKU price created",
   "price.update": "SKU price changed",
+  "banner.create": "Catalog banner created",
+  "banner.update": "Catalog banner changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

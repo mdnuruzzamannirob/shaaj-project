@@ -1270,3 +1270,65 @@ test("public product detail localizes published data and filters related items a
   expect(hidden.status).toBe(404);
   await hidden.json();
 });
+
+test("gallery updates preserve order and scheduled banners reject unsafe targets", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const [first, second] = await Promise.all(["a", "b"].map((key) => prisma.media.create({
+    data: { objectKey: `catalog/gallery-${key}/display.webp`, mime: "image/webp", bytes: 10, altText: key, variants: [] },
+  })));
+  const names = { en: "Gallery", bn: "গ্যালারি" };
+  const slug = "banner-gallery-fixture";
+  const startsAt = new Date(Date.now() - 60_000);
+  const product = await prisma.product.create({ data: {
+    slug, names, descriptions: {}, details: {}, status: "published", publishedAt: startsAt,
+    media: { create: [{ mediaId: first.id, position: 1 }, { mediaId: second.id, position: 2 }] },
+    variants: { create: { sku: "BANNER-GALLERY-FIXTURE", options: { size: "M", color: "Navy" }, price: { create: { regular: 100_000n } } } },
+  } });
+
+  const { response: reorder } = await editor.request(
+    `/api/v1/admin/products/${product.id}`, "PATCH",
+    { slug, names, mediaIds: [second.id, first.id] }, true, randomUUID(),
+  );
+  expect(reorder.status).toBe(200);
+  await reorder.json();
+  const viewer = browser(webOrigin);
+  const { response: view } = await viewer.request(`/api/v1/products/${slug}`, "GET");
+  expect(await view.json()).toMatchObject({
+    images: [`https://media.example.test/${second.objectKey}`, `https://media.example.test/${first.objectKey}`],
+  });
+
+  const path = "/api/v1/admin/banners";
+  const banner = { mediaId: first.id, position: 2, startsAt: startsAt.toISOString(), target: `/products/${slug}` };
+  for (const target of ["https://example.test", "//example.test", "/%2f%2fexample.test", "/../admin"]) {
+    const { response } = await editor.request(path, "POST", { ...banner, target }, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const { response: created } = await editor.request(path, "POST", banner, true, randomUUID());
+  expect(created.status).toBe(200);
+  await created.json();
+  const { response: later } = await editor.request(
+    path, "POST", { ...banner, position: 1, startsAt: new Date(Date.now() + 600_000).toISOString() }, true, randomUUID(),
+  );
+  expect(later.status).toBe(200);
+  await later.json();
+  const { response: earlier } = await editor.request(
+    path, "POST", { ...banner, mediaId: second.id, position: 1 }, true, randomUUID(),
+  );
+  expect(earlier.status).toBe(200);
+  await earlier.json();
+
+  const { response: displayed } = await viewer.request("/api/v1/banners", "GET");
+  expect(await displayed.json()).toMatchObject({
+    total: 2, items: [
+      { position: 1, target: banner.target, imageUrl: `https://media.example.test/${second.objectKey}` },
+      { position: 2, target: banner.target, imageUrl: `https://media.example.test/${first.objectKey}` },
+    ],
+  });
+});
