@@ -7,6 +7,8 @@ export default defineConfig({
       "test/integration/redis.integration-spec.ts",
       "test/integration/registration.integration-spec.ts",
       "test/integration/email-verification.integration-spec.ts",
+      "test/integration/session.integration-spec.ts",
+      "test/integration/session-http.integration-spec.ts",
     ],
   },
 });
