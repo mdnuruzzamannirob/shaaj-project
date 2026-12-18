@@ -13,6 +13,7 @@ model Product {
   categories   ProductCategory[]
   variants     Variant[]
   collections  CollectionItem[]
+  media        ProductMedia[]
 
   @@index([sizeGuideId])
   @@map("products")
