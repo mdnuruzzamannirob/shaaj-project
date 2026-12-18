@@ -12,6 +12,10 @@ const auditReasons = {
   "product.update": "Product draft changed",
   "size-guide.create": "Size guide created",
   "size-guide.update": "Size guide changed",
+  "attribute.create": "Variant attribute created",
+  "attribute.update": "Variant attribute changed",
+  "variant.create": "Product variant created",
+  "variant.update": "Product variant changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

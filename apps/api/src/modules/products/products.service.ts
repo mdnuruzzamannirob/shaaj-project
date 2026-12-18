@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
+import { attributeInput } from "../attributes/schemas/create-attribute.schema.ts";
+import { variantInput } from "../variants/schemas/create-variant.schema.ts";
+import { writeAttribute, writeVariant } from "../variants/variants.service.ts";
+import { CatalogWriteError } from "./catalog-write-error.ts";
 import { recordStaffMutation } from "../audit/audit.service.ts";
 import { categoryInput } from "../categories/schemas/create-category.schema.ts";
 import { sizeGuideInput } from "../size-guides/schemas/create-size-guide.schema.ts";
@@ -9,16 +13,11 @@ import { draftInput } from "./schemas/create-product.schema.ts";
 export type CatalogInput =
   | { entity: "category"; data: z.infer<typeof categoryInput> }
   | { entity: "product"; data: z.infer<typeof draftInput> }
-  | { entity: "size-guide"; data: z.infer<typeof sizeGuideInput> };
+  | { entity: "size-guide"; data: z.infer<typeof sizeGuideInput> }
+  | { entity: "attribute"; data: z.infer<typeof attributeInput> }
+  | { entity: "variant"; data: z.infer<typeof variantInput> };
 
-export class CatalogWriteError extends Error {
-  readonly status: 400 | 403 | 404 | 409;
-
-  constructor(status: 400 | 403 | 404 | 409) {
-    super("Catalog update rejected");
-    this.status = status;
-  }
-}
+export { CatalogWriteError };
 
 async function writeCategory(transaction: Prisma.TransactionClient, data: z.infer<typeof categoryInput>, id?: string) {
   if (data.parentId) {
@@ -71,7 +70,10 @@ export async function writeCatalog(
   input: CatalogInput,
   id?: string,
 ) {
-  const collection = { product: "products", category: "categories", "size-guide": "size-guides" }[input.entity];
+  const collection = {
+    product: "products", category: "categories", "size-guide": "size-guides",
+    attribute: "attributes", variant: "variants",
+  }[input.entity];
   const operation = id ? "update" : "create";
   const permission = `${collection}.${operation}`;
   const scope = `${actor.userId}:${collection}:${id ?? "create"}`;
@@ -114,6 +116,12 @@ export async function writeCatalog(
           result = id
             ? await transaction.sizeGuide.update({ where: { id }, data: input.data, select: { id: true } })
             : await transaction.sizeGuide.create({ data: input.data, select: { id: true } });
+          break;
+        case "attribute":
+          result = await writeAttribute(transaction, input.data, id);
+          break;
+        case "variant":
+          result = await writeVariant(transaction, input.data, id);
           break;
       }
 
