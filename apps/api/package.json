@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "dev": "node --watch src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
@@ -16,7 +17,11 @@
   "devDependencies": {
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "ioredis": "^6.2.0",
     "oxlint": "^1.0.0",
-    "typescript": "~5.9.3"
+    "pg": "^8.23.1",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
   }
 }
