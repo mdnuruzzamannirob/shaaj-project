@@ -19,3 +19,6 @@ coverage/
 # Local OS files
 .DS_Store
 Thumbs.db
+
+# Generated Prisma client
+/apps/api/src/generated/prisma/
