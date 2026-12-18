@@ -23,6 +23,9 @@ await grantOperatorPermissions(
     "collections.update": "Edit catalog collections",
     "media.read": "Read catalog images",
     "media.create": "Upload catalog images",
+    "pricing.read": "Read SKU prices",
+    "pricing.create": "Create SKU prices",
+    "pricing.update": "Edit SKU prices",
   },
   "Catalog editor permissions",
 );
