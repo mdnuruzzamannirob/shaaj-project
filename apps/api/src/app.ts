@@ -11,6 +11,7 @@ import { createSessionRouter, type SessionConfig } from "./modules/auth/session.
 import { listBackupRuns } from "./modules/health/admin-backup-runs.controller.ts";
 import { requireStaffPermission } from "./common/middleware/permissions.middleware.ts";
 import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
+import { createLocationsRouter } from "./modules/locations/locations.routes.ts";
 import { createPermissionsRouter } from "./modules/permissions/permissions.routes.ts";
 import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
 import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
@@ -29,7 +30,10 @@ export function createApp(
   app.disable("x-powered-by");
   app.use(requestId, createRequestLogger());
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
-  if (prisma) app.use("/api/v1/settings", createSettingsRouter(prisma));
+  if (prisma) {
+    app.use("/api/v1/settings", createSettingsRouter(prisma));
+    app.use("/api/v1/locations", createLocationsRouter(prisma));
+  }
   if (prisma && sessionConfig) {
     app.options(
       [
