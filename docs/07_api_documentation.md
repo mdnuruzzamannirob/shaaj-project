@@ -2999,7 +2999,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link. Publication and media are tracked separately.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. This endpoint creates a draft. Supply mediaIds in display order to link validated uploads. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3035,7 +3035,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "mediaIds": [],
   "sizeGuideId": null,
   "featured": true,
-  "status": "draft"
+  "status": "published"
 }
 ```
 
@@ -3046,7 +3046,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link. Publication and media are tracked separately.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. Publish only with linked image media and an active SKU with a price. Omit mediaIds to preserve attachments and status to preserve publication state. Use archived to retain history. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

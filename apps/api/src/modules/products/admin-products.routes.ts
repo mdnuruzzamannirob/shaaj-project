@@ -6,6 +6,8 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { categoryInput } from "../categories/schemas/create-category.schema.ts";
 import { type CatalogInput, CatalogWriteError, writeCatalog } from "./products.service.ts";
+import { bulkProductInput } from "./schemas/bulk-update-products.schema.ts";
+import { productEditInput } from "./schemas/update-product.schema.ts";
 import { draftInput } from "./schemas/create-product.schema.ts";
 
 const errors = {
@@ -50,7 +52,9 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
       where: { id: id.data },
       select: {
         id: true, slug: true, names: true, descriptions: true, details: true,
-        status: true, featured: true, sizeGuideId: true, categories: { select: { categoryId: true } },
+        status: true, featured: true, sizeGuideId: true, publishedAt: true,
+        categories: { select: { categoryId: true } },
+        media: { select: { mediaId: true }, orderBy: { position: "asc" } },
       },
     });
     if (!product) {
@@ -58,8 +62,8 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
       return;
     }
 
-    const { categories, ...draft } = product;
-    response.json({ ...draft, categoryIds: categories.map(({ categoryId }) => categoryId).sort(), mediaIds: [] });
+    const { categories, media, ...draft } = product;
+    response.json({ ...draft, categoryIds: categories.map(({ categoryId }) => categoryId).sort(), mediaIds: media.map(({ mediaId }) => mediaId) });
   });
 
   router.get("/categories", requireStaffPermission(prisma, config, "categories.read"), async (request, response) => {
@@ -103,7 +107,7 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
       const key = z.string().trim().min(1).max(100).safeParse(request.get("Idempotency-Key"));
       const id = z.uuid().safeParse(request.params.id);
       const input: CatalogInput | null = entity === "product"
-        ? parseProduct(request.body)
+        ? parseProduct(request.body, update)
         : parseCategory(request.body);
 
       if (!key.success || !input || (update && !id.success)) {
@@ -121,14 +125,30 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
   }
 
   router.post("/products", requireStaffPermission(prisma, config, "products.create", true), json, write("product", false));
+  router.patch("/products/batch", requireStaffPermission(prisma, config, "products.update", true), json, async (request, response) => {
+    const key = z.string().trim().min(1).max(100).safeParse(request.get("Idempotency-Key"));
+    const input = bulkProductInput.safeParse(request.body);
+    if (!key.success || !input.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+
+    try {
+      response.json(await writeCatalog(prisma, response.locals.staffActor, key.data, { entity: "product-batch", data: input.data }));
+    } catch (error) {
+      if (!(error instanceof CatalogWriteError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  });
+
   router.patch("/products/:id", requireStaffPermission(prisma, config, "products.update", true), json, write("product", true));
   router.post("/categories", requireStaffPermission(prisma, config, "categories.create", true), json, write("category", false));
   router.patch("/categories/:id", requireStaffPermission(prisma, config, "categories.update", true), json, write("category", true));
   return router;
 }
 
-function parseProduct(input: unknown): CatalogInput | null {
-  const draft = draftInput.safeParse(input);
+function parseProduct(input: unknown, update: boolean): CatalogInput | null {
+  const draft = (update ? productEditInput : draftInput).safeParse(input);
   return draft.success ? { entity: "product", data: draft.data } : null;
 }
 
