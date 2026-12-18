@@ -1,0 +1,13 @@
+model Audit {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  actorId   String   @map("actor_id") @db.Uuid
+  actor     User     @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  action    String
+  target    String
+  reason    String
+
+  @@index([actorId])
+  @@index([createdAt, id])
+  @@map("audit")
+}

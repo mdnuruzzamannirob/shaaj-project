@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
+import { recordStaffMutation } from "../audit/audit.service.ts";
 import { publicSettings, type SettingInput } from "./schemas/update-settings.schema.ts";
 
 export class SettingWriteError extends Error {
@@ -66,6 +67,7 @@ export async function writeSetting(
       const result = id
         ? await transaction.setting.update({ where: { id }, data: input, select: { id: true } })
         : await transaction.setting.create({ data: input, select: { id: true } });
+      await recordStaffMutation(transaction, actor.userId, id ? "setting.update" : "setting.create", `settings/${result.id}`);
       await transaction.idempotency.create({
         data: { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
       });

@@ -1,0 +1,20 @@
+import type { Prisma } from "../../generated/prisma/client.ts";
+
+const auditReasons = {
+  "role.create": "Staff role created",
+  "role.update": "Staff role changed",
+  "staff.update": "Staff access changed",
+  "setting.create": "Store setting created",
+  "setting.update": "Store setting changed",
+} as const;
+
+type AuditAction = keyof typeof auditReasons;
+
+export async function recordStaffMutation(
+  transaction: Prisma.TransactionClient,
+  actorId: string,
+  action: AuditAction,
+  target: string,
+): Promise<void> {
+  await transaction.audit.create({ data: { actorId, action, target, reason: auditReasons[action] } });
+}
