@@ -11,7 +11,14 @@ const { SMTP_URL, MAIL_FROM, WEB_ORIGIN } = process.env;
 const sendVerification = SMTP_URL && MAIL_FROM && WEB_ORIGIN
   ? createVerificationSender(SMTP_URL, MAIL_FROM, WEB_ORIGIN)
   : undefined;
-const app = createApp(prisma, sendVerification, loadSessionConfig(process.env), {
+const verificationSecret = process.env.EMAIL_VERIFICATION_SECRET;
+const verificationKey = verificationSecret ? Buffer.from(verificationSecret) : undefined;
+if (verificationKey && verificationKey.length < 32) {
+  throw new Error("EMAIL_VERIFICATION_SECRET must contain at least 32 bytes");
+}
+const verificationDelivery = verificationKey ? { key: verificationKey, send: sendVerification } : undefined;
+
+const app = createApp(prisma, verificationDelivery, loadSessionConfig(process.env), {
   token: process.env.READINESS_TOKEN,
   databaseUrl,
   redisUrl: process.env.REDIS_URL,
