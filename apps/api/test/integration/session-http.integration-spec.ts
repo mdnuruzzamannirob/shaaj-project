@@ -589,3 +589,36 @@ test("backup runs require an explicit grant and return only filtered status meta
   expect(mutation.status).toBe(404);
   await mutation.json();
 });
+
+test("customer profile and effective staff permissions resolve only from the scoped session", async () => {
+  const loggedOut = browser(webOrigin);
+  const { response: denied } = await loggedOut.request("/api/v1/me", "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const customer = browser(webOrigin);
+  await customer.getCsrf();
+  const { response: login } = await customer.request("login", "POST", { email: customerEmail, password });
+  expect(login.status).toBe(200);
+  const account = await login.json();
+  const profile = await prisma.customer.findUniqueOrThrow({ where: { userId: account.id } });
+  const { response: own } = await customer.request("/api/v1/me", "GET");
+  expect(own.status).toBe(200);
+  expect(own.headers.get("cache-control")).toBe("no-store");
+  expect(await own.json()).toEqual({ id: profile.id, name: profile.name, phone: profile.phone, email: customerEmail });
+
+  const { response: ownSession } = await customer.request("me", "GET");
+  expect(await ownSession.json()).toEqual({ id: account.id, name: profile.name, permissions: [] });
+
+  const email = bootstrapStaff();
+  const staff = await signInStaff(email);
+  const { response: access } = await staff.request("me", "GET");
+  expect(access.status).toBe(200);
+  expect(await access.json()).toMatchObject({
+    name: "Session Staff",
+    permissions: expect.arrayContaining(["roles.read", "roles.assign", "users.update"]),
+  });
+  const { response: forbidden } = await staff.request("/api/v1/me", "GET");
+  expect(forbidden.status).toBe(403);
+  await forbidden.json();
+});
