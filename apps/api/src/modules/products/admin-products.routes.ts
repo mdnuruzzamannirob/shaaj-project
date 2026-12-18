@@ -6,6 +6,7 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { categoryInput } from "../categories/schemas/create-category.schema.ts";
 import { type CatalogInput, CatalogWriteError, writeCatalog } from "./products.service.ts";
+import { bulkProductInput } from "./schemas/bulk-update-products.schema.ts";
 import { draftInput } from "./schemas/create-product.schema.ts";
 
 const errors = {
@@ -121,6 +122,22 @@ export function createCatalogRouter(prisma: PrismaClient, config: SessionConfig)
   }
 
   router.post("/products", requireStaffPermission(prisma, config, "products.create", true), json, write("product", false));
+  router.patch("/products/batch", requireStaffPermission(prisma, config, "products.update", true), json, async (request, response) => {
+    const key = z.string().trim().min(1).max(100).safeParse(request.get("Idempotency-Key"));
+    const input = bulkProductInput.safeParse(request.body);
+    if (!key.success || !input.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+
+    try {
+      response.json(await writeCatalog(prisma, response.locals.staffActor, key.data, { entity: "product-batch", data: input.data }));
+    } catch (error) {
+      if (!(error instanceof CatalogWriteError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  });
+
   router.patch("/products/:id", requireStaffPermission(prisma, config, "products.update", true), json, write("product", true));
   router.post("/categories", requireStaffPermission(prisma, config, "categories.create", true), json, write("category", false));
   router.patch("/categories/:id", requireStaffPermission(prisma, config, "categories.update", true), json, write("category", true));
