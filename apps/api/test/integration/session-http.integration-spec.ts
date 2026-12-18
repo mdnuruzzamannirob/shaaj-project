@@ -1426,3 +1426,39 @@ test("coupon configuration validates eligibility rules and idempotent code creat
   const { response: read } = await editor.request(`${path}/${id}`, "GET");
   expect(await read.json()).toMatchObject({ code: "FIXTURE-10", maxUses: 4, rules: input.rules });
 });
+
+test("catalog editor search matches English and Bangla names and updates the index after edits", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const path = "/api/v1/admin/products";
+  const fixture = { slug: "unique-search-fixture", names: { en: "Indigo Kurta", bn: "নীল পাঞ্জাবি" } };
+  const { response: created } = await editor.request(path, "POST", fixture, true, randomUUID());
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  for (const query of ["Indigo", "পাঞ্জাবি", "search-fixt"]) {
+    const { response } = await editor.request(`${path}?q=${encodeURIComponent(query)}&status=draft`, "GET");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ total: 1, items: [{ id }] });
+  }
+
+  const { response: renamed } = await editor.request(`${path}/${id}`, "PATCH", {
+    ...fixture, names: { en: "Scarlet Waistcoat", bn: "লাল কোট" },
+  }, true, randomUUID());
+  expect(renamed.status).toBe(200);
+  await renamed.json();
+  const { response: prior } = await editor.request(`${path}?q=Indigo&status=draft`, "GET");
+  expect(await prior.json()).toMatchObject({ total: 0 });
+  const { response: updated } = await editor.request(`${path}?q=${encodeURIComponent("কোট")}`, "GET");
+  expect(await updated.json()).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ id })]) });
+
+  const plan = await prisma.$transaction(async (transaction) => {
+    await transaction.$executeRaw`SET LOCAL enable_seqscan = off`;
+    return transaction.$queryRaw`EXPLAIN SELECT id FROM products
+      WHERE catalog_product_name_vector(names) @@ plainto_tsquery('simple'::regconfig, 'Scarlet')`;
+  });
+  expect(JSON.stringify(plan)).toContain("products_localized_names_fts");
+});
