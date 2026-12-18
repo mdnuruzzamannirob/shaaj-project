@@ -5,7 +5,7 @@ import { createRequestLogger } from "./common/middleware/request-logger.middlewa
 import { handleRequestError } from "./common/middleware/error.middleware.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import { createAuditRouter } from "./modules/audit/audit.routes.ts";
-import type { SendVerification } from "./modules/auth/services/email-verification.service.ts";
+import type { VerificationDelivery } from "./modules/auth/services/email-verification.service.ts";
 import { createAuthRouter } from "./modules/auth/auth.routes.ts";
 import { createSessionRouter, type SessionConfig } from "./modules/auth/session.routes.ts";
 import { createHealthRouter, type ReadinessConfig } from "./modules/health/health.routes.ts";
@@ -17,7 +17,7 @@ import { createStaffRouter } from "./modules/users/admin-users.routes.ts";
 
 export function createApp(
   prisma?: PrismaClient,
-  sendVerification?: SendVerification,
+  verificationDelivery?: VerificationDelivery,
   sessionConfig?: SessionConfig,
   readinessConfig?: ReadinessConfig,
 ): express.Express {
@@ -53,7 +53,7 @@ export function createApp(
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
   }
-  app.use("/api/v1/auth", createAuthRouter(prisma, sendVerification));
+  app.use("/api/v1/auth", createAuthRouter(prisma, verificationDelivery));
   app.use(notFound);
   app.use(handleRequestError);
   return app;
