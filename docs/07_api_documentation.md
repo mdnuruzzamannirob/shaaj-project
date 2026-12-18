@@ -2999,7 +2999,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Publication, media and size-guide linking are tracked separately.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link. Publication and media are tracked separately.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3046,7 +3046,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Publication, media and size-guide linking are tracked separately.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link. Publication and media are tracked separately.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3892,7 +3892,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use positive measurements and one unit per chart.
+- **Validation rules** — Require one chart unit (cm or in), case-insensitively unique size rows and at least one positive numeric measurement per row.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4008,7 +4008,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use positive measurements and one unit per chart.
+- **Validation rules** — Require one chart unit (cm or in), case-insensitively unique size rows and at least one positive numeric measurement per row.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4048,7 +4048,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use positive measurements and one unit per chart.
+- **Validation rules** — Require one chart unit (cm or in), case-insensitively unique size rows and at least one positive numeric measurement per row.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

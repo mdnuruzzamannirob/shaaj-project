@@ -20,6 +20,7 @@ import { createPrivacyRouter } from "./modules/privacy/privacy.routes.ts";
 import { createRolesRouter } from "./modules/roles/roles.routes.ts";
 import { createAdminSettingsRouter } from "./modules/settings/admin-settings.routes.ts";
 import { createSettingsRouter } from "./modules/settings/settings.routes.ts";
+import { createAdminSizeGuidesRouter, createSizeGuidesRouter } from "./modules/size-guides/size-guides.routes.ts";
 import { createStaffRouter } from "./modules/users/admin-users.routes.ts";
 
 export function createApp(
@@ -35,12 +36,14 @@ export function createApp(
   if (prisma) {
     app.use("/api/v1/settings", createSettingsRouter(prisma));
     app.use("/api/v1/locations", createLocationsRouter(prisma));
+    app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
   }
   if (prisma && sessionConfig) {
     app.options(
       [
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
+        "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
         "/api/v1/admin/categories", "/api/v1/admin/categories/:id", "/api/v1/admin/products", "/api/v1/admin/products/:id",
       ],
       (request, response) => {
@@ -63,6 +66,7 @@ export function createApp(
     app.use("/api/v1/admin/permissions", createPermissionsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/size-guides", createAdminSizeGuidesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
     app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));
