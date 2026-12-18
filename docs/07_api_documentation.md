@@ -6304,17 +6304,16 @@ Examples use synthetic data. All successful operations below return 200. IDs are
           "position": 1
         }
       ],
-      "status": "pending"
+      "status": "published"
     }
   ],
   "page": 1,
   "limit": 20,
-  "total": 1,
-  "status": "published"
+  "total": 1
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — Return published lookbooks with at least one visible product. Omit links to products that are no longer visible.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -6353,7 +6352,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — Return published lookbooks with at least one visible product. Omit links to products that are no longer visible.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -6486,7 +6485,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — A pending lookbook may reference draft products. Publishing requires validated uploaded media and visible products for all looks. The authorized publish action approves the selected images.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -6531,7 +6530,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only approved images and visible links.
+- **Validation rules** — A pending lookbook may reference draft products. Publishing requires validated uploaded media and visible products for all looks. The authorized publish action approves the selected images.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

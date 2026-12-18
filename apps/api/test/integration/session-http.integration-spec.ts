@@ -1332,3 +1332,65 @@ test("gallery updates preserve order and scheduled banners reject unsafe targets
     ],
   });
 });
+
+test("published lookbooks link to visible products and hide archived looks", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/catalog.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, CATALOG_EDITOR_ROLE: "Administrator" },
+  });
+  const editor = await signInStaff(email);
+  const shopper = browser(webOrigin);
+  const image = await prisma.media.create({
+    data: { objectKey: "catalog/lookbook-fixture/display.webp", mime: "image/webp", bytes: 10, altText: "Outfit", variants: [] },
+  });
+  const product = await prisma.product.create({
+    data: {
+      slug: "lookbook-fixture-garment", names: { en: "Outfit", bn: "পোশাক" }, descriptions: {}, details: {},
+      media: { create: { mediaId: image.id, position: 1 } },
+      variants: { create: {
+        sku: "LOOKBOOK-FIXTURE-GARMENT", options: { size: "M", color: "Navy" }, price: { create: { regular: 100_000n } },
+      } },
+    },
+  });
+  const api = "/api/v1/admin/lookbooks";
+  const publicUrl = "/api/v1/lookbooks/fixture-outfit";
+  const input = {
+    slug: "fixture-outfit", names: { en: "Outfit selection", bn: "পোশাক নির্বাচন" },
+    lookItems: [{ mediaId: image.id, productId: product.id, position: 1 }],
+  };
+
+  const { response: invalid } = await editor.request(api, "POST", { ...input, status: "published" }, true, randomUUID());
+  expect(invalid.status).toBe(400);
+  await invalid.json();
+  const { response: pending } = await editor.request(api, "POST", { ...input, status: "pending" }, true, randomUUID());
+  expect(pending.status).toBe(200);
+  const { id } = await pending.json();
+  const { response: hidden } = await shopper.request(publicUrl, "GET");
+  expect(hidden.status).toBe(404);
+  await hidden.json();
+
+  const { response: publishProduct } = await editor.request(
+    `/api/v1/admin/products/${product.id}`, "PATCH",
+    { slug: product.slug, names: product.names, status: "published" }, true, randomUUID(),
+  );
+  expect(publishProduct.status).toBe(200);
+  await publishProduct.json();
+  const { response: published } = await editor.request(`${api}/${id}`, "PATCH", { ...input, status: "published" }, true, randomUUID());
+  expect(published.status).toBe(200);
+  await published.json();
+
+  const { response: visible } = await shopper.request(publicUrl, "GET");
+  expect(await visible.json()).toMatchObject({
+    status: "published", lookItems: [{ productId: product.id, productSlug: product.slug, imageUrl: `https://media.example.test/${image.objectKey}` }],
+  });
+  const { response: archived } = await editor.request(
+    `/api/v1/admin/products/${product.id}`, "PATCH",
+    { slug: product.slug, names: product.names, status: "archived" }, true, randomUUID(),
+  );
+  expect(archived.status).toBe(200);
+  await archived.json();
+  const { response: removed } = await shopper.request(publicUrl, "GET");
+  expect(removed.status).toBe(404);
+  await removed.json();
+});
