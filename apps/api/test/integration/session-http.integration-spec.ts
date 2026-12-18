@@ -7,6 +7,8 @@ import { parseSetCookie } from "cookie";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createApp } from "../../src/app.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
+import { mutateStaffAccess } from "../../src/modules/roles/roles.service.ts";
+import { createSession } from "../../src/modules/auth/services/session.service.ts";
 import { hashPassword } from "../../src/modules/auth/services/password.service.ts";
 
 const connectionString = process.env.TEST_DATABASE_URL;
@@ -23,6 +25,23 @@ let authUrl: string;
 let customerEmail: string;
 let staffEmail: string;
 
+function bootstrapStaff(): string {
+  const email = `staff-${randomUUID()}@example.test`;
+  const output = execFileSync(process.execPath, ["prisma/seeds/admin.seed.ts"], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      DATABASE_URL: connectionString,
+      BOOTSTRAP_STAFF_EMAIL: email,
+      BOOTSTRAP_STAFF_NAME: "Session Staff",
+      BOOTSTRAP_STAFF_PASSWORD: password,
+    },
+  });
+  expect(output).toContain("Staff account and login grant created");
+
+  return email;
+}
+
 beforeAll(async () => {
   const email = `customer-${randomUUID()}@example.test`;
   await prisma.user.create({
@@ -36,18 +55,7 @@ beforeAll(async () => {
     },
   });
   customerEmail = email;
-  staffEmail = `staff-${randomUUID()}@example.test`;
-  const output = execFileSync(process.execPath, ["prisma/seeds/admin.seed.ts"], {
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      DATABASE_URL: connectionString,
-      BOOTSTRAP_STAFF_EMAIL: staffEmail,
-      BOOTSTRAP_STAFF_NAME: "Session Staff",
-      BOOTSTRAP_STAFF_PASSWORD: password,
-    },
-  });
-  expect(output).toContain("Staff account and login grant created");
+  staffEmail = bootstrapStaff();
 
   const app = createApp(prisma, undefined, {
     origins: new Map([[webOrigin, "CUSTOMER"], [adminOrigin, "STAFF"]]),
@@ -74,12 +82,14 @@ afterAll(async () => {
 function browser(origin: string) {
   const jar = new Map<string, string>();
   let csrfToken: string | undefined;
-  async function request(path: string, method: string, body?: object, csrf = true) {
+  async function request(path: string, method: string, body?: object, csrf = true, idempotencyKey?: string) {
     const headers = new Headers({ Origin: origin });
     headers.set("Cookie", [...jar].map(([name, value]) => `${name}=${value}`).join("; "));
     if (csrf && csrfToken) headers.set("X-CSRF-Token", csrfToken);
+    if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);
     if (body) headers.set("Content-Type", "application/json");
-    const response = await fetch(`${authUrl}/${path}`, {
+    const url = path.startsWith("/") ? new URL(path, authUrl) : `${authUrl}/${path}`;
+    const response = await fetch(url, {
       method,
       headers,
       body: body && JSON.stringify(body),
@@ -162,4 +172,91 @@ test("staff login uses separate cookies and removal of the grant prevents refres
   const { response: noGrant } = await client.request("staff/login", "POST", { email: staffEmail, password });
   expect(noGrant.status).toBe(401);
   await noGrant.json();
+});
+
+test("role editor requires delegation permission, handles retry and protects the last administrator", async () => {
+  const email = bootstrapStaff();
+  const client = browser(adminOrigin);
+  await client.getCsrf();
+  const { response: login } = await client.request("staff/login", "POST", { email, password });
+  expect(login.status).toBe(200);
+  const actor: { id: string } = await login.json();
+  await client.getCsrf();
+
+  const rolePath = "/api/v1/admin/roles";
+  const { response: permissions } = await client.request("/api/v1/admin/permissions", "GET");
+  expect(permissions.status).toBe(200);
+  expect(await permissions.json()).toHaveProperty("items");
+
+  const key = randomUUID();
+  const name = `Staff reader ${randomUUID()}`;
+  const input = { name, permissions: ["roles.read"] };
+  const { response: created } = await client.request(rolePath, "POST", input, true, key);
+  expect(created.status).toBe(200);
+  const role = await created.json();
+  const { response: retry } = await client.request(rolePath, "POST", input, true, key);
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toEqual(role);
+  const { response: conflict } = await client.request(rolePath, "POST", { ...input, name: "Changed name" }, true, key);
+  expect(conflict.status).toBe(409);
+  await conflict.json();
+
+  const deniedPermission = await prisma.permission.create({
+    data: { code: `test.${randomUUID()}`, description: "A grant the actor does not hold" },
+  });
+  const { response: denied } = await client.request(
+    rolePath, "POST", { name: "Escalated role", permissions: [deniedPermission.code] }, true, randomUUID(),
+  );
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const { response: remove } = await client.request(
+    `/api/v1/admin/users/${actor.id}`,
+    "PATCH",
+    { name: "Demoted", email, active: true, roleIds: [role.id] },
+    true,
+    randomUUID(),
+  );
+  expect(remove.status).toBe(409);
+  await remove.json();
+
+  const current = await prisma.userRole.findFirstOrThrow({ where: { userId: actor.id }, include: { role: true } });
+  const { response: changeAdminRole } = await client.request(
+    `${rolePath}/${current.roleId}`,
+    "PATCH",
+    { name: current.role.name, permissions: ["roles.read"] },
+    true,
+    randomUUID(),
+  );
+  expect(changeAdminRole.status).toBe(409);
+  await changeAdminRole.json();
+  expect(await prisma.userRole.count({ where: { userId: actor.id, roleId: current.roleId } })).toBe(1);
+});
+
+test("concurrent deactivations leave one administrator", async () => {
+  const activeAdmin = await prisma.user.findFirstOrThrow({
+    where: { kind: "STAFF", status: "ACTIVE", roles: { some: { role: { name: "Administrator" } } } },
+  });
+  const secondEmail = bootstrapStaff();
+  const secondAdmin = await prisma.user.findUniqueOrThrow({ where: { email: secondEmail } });
+
+  const attempts = await Promise.allSettled([
+    [activeAdmin, secondAdmin],
+    [secondAdmin, activeAdmin],
+  ].map(async ([actor, target]) => {
+    const { session } = await createSession(prisma, actor.id);
+    return mutateStaffAccess(prisma, { userId: actor.id, sessionId: session.id }, randomUUID(), {
+      kind: "updateStaff",
+      id: target.id,
+      name: target.displayName!,
+      email: target.email,
+      active: false,
+      roleIds: [],
+    });
+  }));
+
+  expect(attempts.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+  expect(await prisma.user.count({
+    where: { id: { in: [activeAdmin.id, secondAdmin.id] }, status: "ACTIVE" },
+  })).toBe(1);
 });
