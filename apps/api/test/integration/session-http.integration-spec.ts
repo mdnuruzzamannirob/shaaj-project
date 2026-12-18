@@ -458,3 +458,80 @@ test("audit reads require permission and expose identifiers without mutation pay
   expect(await inspect.json()).toEqual(item);
   expect(Object.keys(item).sort()).toEqual(["action", "actor", "actorId", "createdAt", "id", "reason", "target"]);
 });
+
+test("consent follows the published version and appends changes without duplicating retries", async () => {
+  const email = bootstrapStaff();
+  execFileSync(process.execPath, ["prisma/seeds/settings.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, SETTINGS_OPERATOR_ROLE: "Administrator" },
+  });
+  const operator = await signInStaff(email);
+  const customer = browser(webOrigin);
+  await customer.getCsrf();
+  const { response: login } = await customer.request("login", "POST", { email: customerEmail, password });
+  expect(login.status).toBe(200);
+  const { id } = await login.json();
+  const owner = await prisma.customer.findUniqueOrThrow({ where: { userId: id } });
+  await customer.getCsrf();
+
+  const privacy = "/api/v1/me/privacy";
+  const consent = `${privacy}/consents/cart_recovery`;
+  const url = "/api/v1/admin/settings";
+  const { response: unpublished } = await customer.request(privacy, "GET");
+  expect(unpublished.status).toBe(503);
+  await unpublished.json();
+
+  const policy = { key: "privacy-policy", public: true, value: { en: "Example consent policy", bn: "সম্মতির উদাহরণ", version: "fixture-v1" } };
+  const { response: published } = await operator.request(url, "POST", policy, true, randomUUID());
+  expect(published.status).toBe(200);
+  const policyId = (await published.json()).id;
+
+  const { response: defaults } = await customer.request(privacy, "GET");
+  expect(await defaults.json()).toEqual({ policyVersion: "fixture-v1", purposes: [{ purpose: "cart_recovery", granted: false }] });
+
+  const repeated = await Promise.all([
+    customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" }),
+    customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" }),
+  ]);
+  for (const { response } of repeated) {
+    expect(response.status).toBe(200);
+    await response.json();
+  }
+
+  const { response: withdrawal } = await customer.request(consent, "PUT", { granted: false, policyVersion: "fixture-v1" });
+  expect(withdrawal.status).toBe(200);
+  expect(await withdrawal.json()).toEqual({ purpose: "cart_recovery", granted: false });
+
+  const recorded = await prisma.consentEvent.findMany({
+    where: { customerId: owner.id }, orderBy: { sequence: "asc" }, select: { granted: true, policyVersion: true },
+  });
+  expect(recorded).toEqual([
+    { granted: true, policyVersion: "fixture-v1" },
+    { granted: false, policyVersion: "fixture-v1" },
+  ]);
+
+  const { response: regrant } = await customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" });
+  expect(regrant.status).toBe(200);
+  await regrant.json();
+
+  const { response: changedWithSameVersion } = await operator.request(
+    `${url}/${policyId}`, "PATCH", { ...policy, value: { ...policy.value, en: "Changed content" } }, true, randomUUID(),
+  );
+  expect(changedWithSameVersion.status).toBe(409);
+  await changedWithSameVersion.json();
+
+  const { response: revision } = await operator.request(
+    `${url}/${policyId}`, "PATCH", { ...policy, value: { ...policy.value, version: "fixture-v2" } }, true, randomUUID(),
+  );
+  expect(revision.status).toBe(200);
+  await revision.json();
+  const { response: updated } = await customer.request(privacy, "GET");
+  expect(await updated.json()).toEqual({ policyVersion: "fixture-v2", purposes: [{ purpose: "cart_recovery", granted: false }] });
+  const { response: stale } = await customer.request(consent, "PUT", { granted: true, policyVersion: "fixture-v1" });
+  expect(stale.status).toBe(409);
+  await stale.json();
+
+  const { response: staffRead } = await operator.request(privacy, "GET");
+  expect(staffRead.status).toBe(403);
+  await staffRead.json();
+});
