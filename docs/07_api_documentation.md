@@ -2985,10 +2985,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "categoryIds": [
     "11db933b-f87d-4a12-b0b6-16febb171810"
   ],
-  "mediaIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
-  "sizeGuideId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "mediaIds": [],
+  "sizeGuideId": null,
   "featured": true,
   "status": "draft"
 }
@@ -3001,7 +2999,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only with an image and priced active SKU.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Publication, media and size-guide linking are tracked separately.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -3034,12 +3032,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "categoryIds": [
     "11db933b-f87d-4a12-b0b6-16febb171810"
   ],
-  "mediaIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
-  "sizeGuideId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "mediaIds": [],
+  "sizeGuideId": null,
   "featured": true,
-  "status": "published"
+  "status": "draft"
 }
 ```
 
@@ -3050,7 +3046,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Publish only with an image and priced active SKU.
+- **Validation rules** — Validate existing category IDs and update memberships atomically. These endpoints currently accept drafts. Publication, media and size-guide linking are tracked separately.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

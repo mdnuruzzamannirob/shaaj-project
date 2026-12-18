@@ -6,6 +6,10 @@ const auditReasons = {
   "staff.update": "Staff access changed",
   "setting.create": "Store setting created",
   "setting.update": "Store setting changed",
+  "category.create": "Catalog category created",
+  "category.update": "Catalog category changed",
+  "product.create": "Product draft created",
+  "product.update": "Product draft changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;
