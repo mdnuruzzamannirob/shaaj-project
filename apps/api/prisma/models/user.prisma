@@ -7,6 +7,7 @@ model User {
   status       String
   verifiedAt   DateTime? @map("verified_at") @db.Timestamptz
   customer     Customer?
+  tokens       Token[]
 
   @@map("users")
 }
