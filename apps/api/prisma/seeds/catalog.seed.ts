@@ -12,6 +12,12 @@ await grantOperatorPermissions(
     "size-guides.read": "Read size guides",
     "size-guides.create": "Create size guides",
     "size-guides.update": "Edit size guides",
+    "attributes.read": "Read variant attributes",
+    "attributes.create": "Create variant attributes",
+    "attributes.update": "Edit variant attributes",
+    "variants.read": "Read product variants",
+    "variants.create": "Create product variants",
+    "variants.update": "Edit product variants",
   },
   "Catalog editor permissions",
 );
