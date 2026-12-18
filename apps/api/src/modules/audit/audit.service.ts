@@ -23,6 +23,8 @@ const auditReasons = {
   "price.update": "SKU price changed",
   "banner.create": "Catalog banner created",
   "banner.update": "Catalog banner changed",
+  "lookbook.create": "Lookbook created",
+  "lookbook.update": "Lookbook changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

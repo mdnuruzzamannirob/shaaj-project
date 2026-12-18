@@ -1,3 +1,4 @@
+import { createLookbooksRouter } from "./modules/lookbooks/lookbooks.routes.ts";
 import express from "express";
 import { notFound } from "./common/middleware/not-found.middleware.ts";
 import { requestId } from "./common/middleware/request-id.middleware.ts";
@@ -49,6 +50,7 @@ export function createApp(
     app.use("/api/v1/collections", createCollectionsRouter(prisma));
     app.use("/api/v1/products", createProductsRouter(prisma, imageStorage));
     app.use("/api/v1/banners", createBannersRouter(prisma, imageStorage));
+    app.use("/api/v1/lookbooks", createLookbooksRouter(prisma, imageStorage));
   }
   if (prisma && sessionConfig) {
     app.options(
@@ -57,6 +59,7 @@ export function createApp(
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
         "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
         "/api/v1/admin/pricing", "/api/v1/admin/pricing/:id",
+        "/api/v1/admin/lookbooks", "/api/v1/admin/lookbooks/:id",
         "/api/v1/admin/banners", "/api/v1/admin/banners/:id",
         "/api/v1/admin/media", "/api/v1/admin/media/:id",
         "/api/v1/admin/collections", "/api/v1/admin/collections/:id",
@@ -86,6 +89,7 @@ export function createApp(
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/size-guides", createAdminSizeGuidesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/pricing", createPricingRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/lookbooks", createLookbooksRouter(prisma, imageStorage, sessionConfig));
     app.use("/api/v1/admin/banners", createAdminBannersRouter(prisma, sessionConfig, imageStorage));
     app.use("/api/v1/admin/media", createMediaRouter(prisma, sessionConfig, imageStorage));
     app.use("/api/v1/admin/collections", createAdminCollectionsRouter(prisma, sessionConfig));
