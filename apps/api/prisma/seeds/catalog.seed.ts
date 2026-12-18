@@ -32,6 +32,9 @@ await grantOperatorPermissions(
     "lookbooks.read": "Read storefront lookbooks",
     "lookbooks.create": "Create storefront lookbooks",
     "lookbooks.update": "Edit storefront lookbooks",
+    "coupons.read": "Read coupons",
+    "coupons.create": "Create coupons",
+    "coupons.update": "Edit coupons",
   },
   "Catalog editor permissions",
 );

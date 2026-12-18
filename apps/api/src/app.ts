@@ -1,3 +1,4 @@
+import { createCouponsRouter } from "./modules/coupons/coupons.routes.ts";
 import { createLookbooksRouter } from "./modules/lookbooks/lookbooks.routes.ts";
 import express from "express";
 import { notFound } from "./common/middleware/not-found.middleware.ts";
@@ -58,6 +59,7 @@ export function createApp(
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
         "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
+        "/api/v1/admin/coupons", "/api/v1/admin/coupons/:id",
         "/api/v1/admin/pricing", "/api/v1/admin/pricing/:id",
         "/api/v1/admin/lookbooks", "/api/v1/admin/lookbooks/:id",
         "/api/v1/admin/banners", "/api/v1/admin/banners/:id",
@@ -88,6 +90,7 @@ export function createApp(
     app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/size-guides", createAdminSizeGuidesRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/coupons", createCouponsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/pricing", createPricingRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/lookbooks", createLookbooksRouter(prisma, imageStorage, sessionConfig));
     app.use("/api/v1/admin/banners", createAdminBannersRouter(prisma, sessionConfig, imageStorage));

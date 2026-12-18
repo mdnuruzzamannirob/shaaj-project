@@ -5750,7 +5750,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Unique code and positive cap.
+- **Validation rules** — Require a unique uppercase code, a positive global cap and an active interval. Percent must be an integer from 1 to 100. An optional minimumSubtotal is expressed in integer paisa. Quote eligibility evaluates the current interval, subtotal and the committed redemption count supplied by checkout.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -5789,7 +5789,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Unique code and positive cap.
+- **Validation rules** — Require a unique uppercase code, a positive global cap and an active interval. Percent must be an integer from 1 to 100. An optional minimumSubtotal is expressed in integer paisa. Quote eligibility evaluates the current interval, subtotal and the committed redemption count supplied by checkout.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
