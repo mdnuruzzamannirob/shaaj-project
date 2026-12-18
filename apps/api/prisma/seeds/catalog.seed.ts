@@ -29,6 +29,9 @@ await grantOperatorPermissions(
     "banners.read": "Read storefront banners",
     "banners.create": "Create storefront banners",
     "banners.update": "Edit storefront banners",
+    "lookbooks.read": "Read storefront lookbooks",
+    "lookbooks.create": "Create storefront lookbooks",
+    "lookbooks.update": "Edit storefront lookbooks",
   },
   "Catalog editor permissions",
 );

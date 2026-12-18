@@ -8,6 +8,7 @@ model Media {
   variants  Json     @db.JsonB
   products  ProductMedia[]
   banners   Banner[]
+  looks      Look[]
 
   @@map("media")
 }
