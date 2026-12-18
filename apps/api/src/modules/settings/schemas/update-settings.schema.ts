@@ -5,6 +5,10 @@ const localizedText = z.strictObject({
   bn: z.string().trim().min(1).max(16_000),
 });
 
+export const privacyPolicySchema = localizedText.extend({
+  version: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/).optional(),
+});
+
 export const publicSettings = {
   "store-name": z.strictObject({
     en: z.string().trim().min(1).max(120),
@@ -16,7 +20,7 @@ export const publicSettings = {
   }),
   "shipping-policy": localizedText,
   "return-policy": localizedText,
-  "privacy-policy": localizedText,
+  "privacy-policy": privacyPolicySchema,
   "terms-and-conditions": localizedText,
 };
 
@@ -32,7 +36,12 @@ export const settingSchema = z.strictObject({
   public: z.boolean(),
 }).transform((input, context) => {
   const parsed = settings[input.key].safeParse(input.value);
-  if (!parsed.success || (input.public && !publicKeys.includes(input.key))) {
+  const needsVersion = input.public && input.key === "privacy-policy";
+  if (
+    !parsed.success ||
+    (input.public && !publicKeys.includes(input.key)) ||
+    (needsVersion && !privacyPolicySchema.safeParse(input.value).data?.version)
+  ) {
     context.addIssue({ code: "custom", message: "Invalid setting value or visibility", path: ["value"] });
     return z.NEVER;
   }

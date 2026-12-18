@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../audit/audit.service.ts";
-import { publicSettings, type SettingInput } from "./schemas/update-settings.schema.ts";
+import { privacyPolicySchema, publicSettings, type SettingInput } from "./schemas/update-settings.schema.ts";
 
 export class SettingWriteError extends Error {
   readonly status: 403 | 404 | 409;
@@ -63,6 +63,25 @@ export async function writeSetting(
         return prior.result;
       }
       if (prior) await transaction.idempotency.delete({ where });
+
+      await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(102717, 17)`;
+      if (input.key === "privacy-policy" && input.public) {
+        const { en, bn, version } = privacyPolicySchema.parse(input.value);
+        if (!version) throw new SettingWriteError(409);
+
+        const contentHash = createHash("sha256").update(JSON.stringify({ en, bn })).digest("hex");
+        const seen = await transaction.privacyPolicyVersion.findUnique({ where: { version } });
+        const current = await transaction.setting.findUnique({ where: { key: "privacy-policy" } });
+        const previous = privacyPolicySchema.safeParse(current?.value);
+
+        if (seen) {
+          if (previous.data?.version !== version || seen.contentHash !== contentHash) {
+            throw new SettingWriteError(409);
+          }
+        } else {
+          await transaction.privacyPolicyVersion.create({ data: { version, contentHash } });
+        }
+      }
 
       const result = id
         ? await transaction.setting.update({ where: { id }, data: input, select: { id: true } })
