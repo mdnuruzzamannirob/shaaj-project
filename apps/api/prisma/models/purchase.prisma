@@ -1,0 +1,11 @@
+model Purchase {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  supplierId String   @map("supplier_id") @db.Uuid
+  reference  String   @unique
+  status     String
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([supplierId, createdAt, id])
+  @@map("purchases")
+}
