@@ -113,6 +113,10 @@ Grant an existing finance role invoice permissions with `corepack pnpm --filter 
 
 After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory` with `DATABASE_URL` and `INVENTORY_OPERATOR_ROLE` set for an existing staff role. The inventory API reports sellable on-hand, reserved and available units. Staff can edit thresholds. Stock quantities change through their inventory workflows.
 
+### Quality-control inspections
+
+Grant an existing inspection role with `corepack pnpm --filter @shaaj/api seed:quality-control` and set `DATABASE_URL` and `QUALITY_CONTROL_ROLE`. Staff can claim and cancel quarantined units, complete a partial inspection and release accepted stock. Rejected units keep their original receipt cost in the damaged lot balance.
+
 ### Stock hold worker
 
 Build the API, then run `corepack pnpm --filter @shaaj/api start:worker` with the API database connection. The separate process polls PostgreSQL every five seconds, releases due holds for pending orders and records expiration once. More than one worker can run against the database. Stock remains on hand until fulfillment.

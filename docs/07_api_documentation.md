@@ -8218,7 +8218,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Scope to authorized warehouses; subtract active inspection and approved supplier-return claims from quarantine.
+- **Validation rules** — Filter by permitted warehouse, inspection status and UTC dates. The response includes the lot quarantine balance and availableToInspect after pending inspection claims. Supplier return approval in T-057 must also account for pending inspection claims.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8286,7 +8286,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Quantity must be uninspected quarantine and locked against concurrent inspection claims; subtract active inspection and approved supplier-return claims from quarantine.
+- **Validation rules** — Claim uninspected quarantine under the stock and lot locks. Concurrent claims cannot spend the same quantity. The T-057 supplier-return flow must share these locks and subtract pending inspection and approved supplier-return claims.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -8324,7 +8324,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Accepted and rejected counts must total the claimed quantity. Update lot and sellable balance atomically. Record damage source without posting a second loss.
+- **Validation rules** — Accepted and rejected counts must total the claimed quantity. In one transaction release accepted units to sellable stock, move rejected units to the damaged lot balance and record the rejection source. A rejection leaves receipt liability and carrying cost in place.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

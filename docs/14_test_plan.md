@@ -54,7 +54,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-016 | F-06 | One available unit | Two shoppers reserve concurrently | Exactly one reservation succeeds | High | Pass (reservation service) | Parallel PostgreSQL order transactions; checkout HTTP coverage follows T-068 |
 | TC-017 | F-06 | A released hold | Expiry runs again | Stock stays unchanged | High | Not run | — |
 | TC-018 | F-06 | Two free units | I transfer three | Neither warehouse balance changes | High | Not run | — |
-| TC-019 | F-06 | Ten quarantined units | Inspection accepts eight and rejects two | Eight become sellable and two remain damaged | High | Not run | — |
+| TC-019 | F-06 | Ten quarantined units | Inspection accepts eight and rejects two | Eight become sellable and two remain damaged | High | Pass (API integration) | Partial inspections across two results in isolated PostgreSQL |
 | TC-020 | F-06 | Two damaged units | Staff confirm their disposal twice | The loss and stock decrement occur once | High | Not run | — |
 | TC-021 | F-07 | Matching guest and account lines | I sign in | Quantities combine once | High | Not run | — |
 | TC-022 | F-07 | A discontinued item | I open my cart | The item is flagged and checkout requires removal | High | Not run | — |
