@@ -3,6 +3,7 @@ model SupplierEntry {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   supplierId String   @map("supplier_id") @db.Uuid
   receiptId  String?  @map("receipt_id") @db.Uuid
+  purchaseReturnId String? @map("purchase_return_id") @db.Uuid
   actorId    String?  @map("actor_id") @db.Uuid
   kind       String
   amount     BigInt
@@ -12,11 +13,13 @@ model SupplierEntry {
   occurredAt DateTime @map("occurred_at") @db.Timestamptz
   supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   receipt    Receipt? @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  purchaseReturn PurchaseReturn? @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   paymentAllocations SupplierPaymentAllocation[] @relation("PaymentAllocations")
   receiptAllocations SupplierPaymentAllocation[] @relation("ReceiptAllocations")
   actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([supplierId, kind, reference])
+  @@unique([purchaseReturnId, receiptId])
   @@index([receiptId])
   @@index([actorId])
   @@map("supplier_entries")
