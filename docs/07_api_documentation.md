@@ -4888,7 +4888,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Expose only eligible methods for the selected location.
+- **Validation rules** — `locationId` is required. Resolve the nearest mapped location in the active location path. Return active methods only when that zone is active; an inactive nearer zone blocks fallback. Prices are nonnegative integer paisa. Unmapped or inactive locations have no eligible methods.
 - **Idempotent?** Yes, read only.
 
 **Errors**
