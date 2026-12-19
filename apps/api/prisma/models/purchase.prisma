@@ -6,6 +6,7 @@ model Purchase {
   status     String
   supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lineItems  PurchaseLine[]
+  receipts   Receipt[]
 
   @@index([supplierId, createdAt, id])
   @@map("purchases")
@@ -20,8 +21,45 @@ model PurchaseLine {
   cost       BigInt
   purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   variant    Variant  @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receiptLines ReceiptLine[]
 
   @@unique([purchaseId, variantId])
   @@index([variantId])
   @@map("purchase_lines")
+}
+
+model Receipt {
+  id          String          @id @default(uuid()) @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  purchaseId  String          @map("purchase_id") @db.Uuid
+  warehouseId String          @map("warehouse_id") @db.Uuid
+  staffId     String          @map("staff_id") @db.Uuid
+  reference   String          @unique
+  receivedAt  DateTime        @map("received_at") @db.Timestamptz
+  purchase    Purchase        @relation(fields: [purchaseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouse   Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staff       User            @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lines       ReceiptLine[]
+  entries     SupplierEntry[]
+
+  @@index([purchaseId])
+  @@index([warehouseId])
+  @@index([staffId])
+  @@map("receipts")
+}
+
+model ReceiptLine {
+  id         String       @id @default(uuid()) @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  receiptId  String       @map("receipt_id") @db.Uuid
+  lineId     String       @map("line_id") @db.Uuid
+  quantity   Int
+  unitCost   BigInt       @map("unit_cost")
+  receipt    Receipt      @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  line       PurchaseLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stockLots  StockLot[]
+
+  @@unique([receiptId, lineId])
+  @@index([lineId])
+  @@map("receipt_lines")
 }

@@ -8,8 +8,27 @@ model Stock {
   threshold   Int       @default(0)
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   variant     Variant   @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lots        StockLot[]
 
   @@unique([warehouseId, variantId])
   @@index([variantId])
   @@map("stock")
+}
+
+model StockLot {
+  id            String      @id @default(uuid()) @db.Uuid
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  receiptLineId String      @map("receipt_line_id") @db.Uuid
+  stockId       String      @map("stock_id") @db.Uuid
+  unitCost      BigInt      @map("unit_cost")
+  sellableQty   Int         @default(0) @map("sellable_qty")
+  quarantineQty Int         @default(0) @map("quarantine_qty")
+  damagedQty    Int         @default(0) @map("damaged_qty")
+  receivedAt    DateTime    @map("received_at") @db.Timestamptz
+  receiptLine   ReceiptLine @relation(fields: [receiptLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stock         Stock       @relation(fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([receiptLineId, stockId])
+  @@index([stockId])
+  @@map("stock_lots")
 }

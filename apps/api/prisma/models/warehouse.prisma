@@ -5,6 +5,7 @@ model Warehouse {
   name      String
   active    Boolean
   stock     Stock[]
+  receipts  Receipt[]
 
   @@map("warehouses")
 }

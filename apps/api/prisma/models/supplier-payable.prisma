@@ -1,0 +1,20 @@
+model SupplierEntry {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  supplierId String   @map("supplier_id") @db.Uuid
+  receiptId  String?  @map("receipt_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  kind       String
+  amount     BigInt
+  reference  String
+  eventKey   String   @unique @map("event_key")
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receipt    Receipt? @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([supplierId, kind, reference])
+  @@index([receiptId])
+  @@index([actorId])
+  @@map("supplier_entries")
+}
