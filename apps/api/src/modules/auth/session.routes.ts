@@ -5,6 +5,7 @@ import { hasValidCsrfProof, issueCsrfProof } from "../../common/middleware/csrf.
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { loginSchema } from "./schemas/login.schema.ts";
 import { authenticateAccount } from "./services/login.service.ts";
+import { CartMergeError, guestCookieName, mergeGuestOnLogin } from "../cart/cart-merge.service.ts";
 import { createSession, revokeSession, rotateSession } from "./services/session.service.ts";
 import {
   accessLifetimeMs,
@@ -143,6 +144,20 @@ export function createSessionRouter(prisma: PrismaClient, config: SessionConfig)
     if (!user) {
       response.status(401).json(sessionError);
       return;
+    }
+
+    const guestProof = kind === "CUSTOMER" ? parseCookie(request.get("cookie") ?? "")[guestCookieName] : undefined;
+    if (guestProof) {
+      try {
+        await mergeGuestOnLogin(prisma, user.id, guestProof);
+      } catch (error) {
+        if (!(error instanceof CartMergeError)) throw error;
+        if (error.status === 409) {
+          response.status(409).json({ error: { code: "CONFLICT", message: "Refresh before retrying" } });
+          return;
+        }
+      }
+      response.clearCookie(guestCookieName, { httpOnly: true, secure: config.secureCookies, sameSite: "lax", path: "/api/v1" });
     }
 
     const { session, refresh } = await createSession(prisma, user.id);
