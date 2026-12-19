@@ -32,6 +32,7 @@ model StockLot {
   movements     Movement[]
   inspections   Inspection[]
   damageEvents  DamageEvent[]
+  returnLines   PurchaseReturnLine[]
 
   @@unique([receiptLineId, stockId])
   @@index([stockId])

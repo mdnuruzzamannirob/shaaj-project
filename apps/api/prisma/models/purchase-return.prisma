@@ -1,0 +1,35 @@
+model PurchaseReturn {
+  id             String               @id @default(uuid()) @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  supplierId     String               @map("supplier_id") @db.Uuid
+  reference      String               @unique
+  status         String
+  reason         String
+  decisionReason String?              @map("decision_reason")
+  approvedBy     String?              @map("approved_by") @db.Uuid
+  completedAt    DateTime?            @map("completed_at") @db.Timestamptz
+  supplier       Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approver       User?                @relation(fields: [approvedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lines          PurchaseReturnLine[]
+
+  @@index([supplierId])
+  @@index([approvedBy])
+  @@index([status, createdAt, id])
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnLine {
+  id               String         @id @default(uuid()) @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  purchaseReturnId String         @map("purchase_return_id") @db.Uuid
+  lotId            String         @map("lot_id") @db.Uuid
+  condition        String
+  quantity         Int
+  credit           BigInt
+  purchaseReturn   PurchaseReturn @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lot              StockLot       @relation(fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([purchaseReturnId, lotId, condition])
+  @@index([lotId])
+  @@map("purchase_return_lines")
+}
