@@ -8142,7 +8142,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Lot originates from this supplier. Quantity is uncommitted and credit derives from original receipt cost.
+- **Validation rules** — Require an original receipt lot for the selected supplier and a free quantity in the named condition. Credit derives from the original receipt cost. Requesting a return does not reserve stock; approval rechecks and claims eligible units.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -8177,7 +8177,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Use approve, reject, complete or cancel only in valid state. On complete verify actual handover, remove eligible lot units, post credit once. Preserve reserved sellable stock; approval locks and claims free lot units; cancellation releases the claim; completion verifies claim and decrements quantities.
+- **Validation rules** — Approve or reject a requested return, or cancel a requested or approved return. Approval claims free quantities in each condition and adds approved sellable units to stock reservations. Cancellation releases the claim. Handover completion and credit posting follow in T-058.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -8218,7 +8218,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Filter by permitted warehouse, inspection status and UTC dates. The response includes the lot quarantine balance and availableToInspect after pending inspection claims. Supplier return approval in T-057 must also account for pending inspection claims.
+- **Validation rules** — Filter by permitted warehouse, inspection status and UTC dates. The response includes the lot quarantine balance and availableToInspect after pending inspections and approved supplier returns.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8286,7 +8286,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Claim uninspected quarantine under the stock and lot locks. Concurrent claims cannot spend the same quantity. The T-057 supplier-return flow must share these locks and subtract pending inspection and approved supplier-return claims.
+- **Validation rules** — Claim uninspected quarantine under the stock and lot locks. Concurrent claims cannot spend the same quantity. Subtract existing inspection and approved supplier-return claims before admitting another claim.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
