@@ -77,7 +77,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | Review (order-line foundation and worker; checkout calls reservations in T-068) |
 | T-049 | Prove last-unit exclusion with concurrent requests | M-3 | F-06 | 1–2 days | Pending | Review (concurrent order transactions; checkout endpoint follows in T-068) |
-| T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | Review (staff read API) |
 | T-051 | Write receipt liability and match supplier invoices | M-3 | F-05 | 1–2 days | Pending | To Do (receipt liability posts with T-046; invoice matching remains) |
 | T-052 | Record verified supplier payment and allocation | M-3 | F-05 | 1–2 days | Pending | To Do |
 | T-053 | Create per-receipt stock lots and quarantine balance | M-3 | F-06 | 1–2 days | Pending | Review (quarantine lots originate in T-046) |

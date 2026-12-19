@@ -1627,12 +1627,35 @@ test("staff manage warehouses and inspect protected sellable SKU balances", asyn
   const { response: read } = await operator.request(`${inventory}/${stockId}`, "GET");
   expect(await read.json()).toMatchObject({ id: stockId, threshold: 3, onHand: 5, reserved: 2, available: 3 });
 
+  const alerts = `${inventory}/alerts?warehouseId=${id}&q=counted-001`;
+  const { response: deniedAlert } = await browser(adminOrigin).request(alerts, "GET");
+  expect(deniedAlert.status).toBe(403);
+  await deniedAlert.json();
+  const { response: low } = await operator.request(alerts, "GET");
+  expect(await low.json()).toMatchObject({
+    total: 1, items: [{ id: stockId, sku: "STOCK-COUNTED-001", available: 3, threshold: 3, severity: "low_stock" }],
+  });
+  const { response: changedThreshold } = await operator.request(
+    `${inventory}/${stockId}`, "PATCH", { threshold: 2 }, true, randomUUID(),
+  );
+  expect(changedThreshold.status).toBe(200);
+  await changedThreshold.json();
+  const { response: healthy } = await operator.request(alerts, "GET");
+  expect(await healthy.json()).toMatchObject({ total: 0, items: [] });
+  await prisma.stock.update({ where: { id: stockId }, data: { reserved: 5 } });
+  const { response: depleted } = await operator.request(alerts, "GET");
+  expect(await depleted.json()).toMatchObject({
+    total: 1, items: [{ id: stockId, available: 0, severity: "out_of_stock" }],
+  });
+
   await prisma.stock.update({ where: { id: stockId }, data: { onHand: 0, reserved: 0 } });
   const { response: closed } = await operator.request(`${warehouses}/${id}`, "PATCH", { active: false }, true, randomUUID());
   expect(closed.status).toBe(200);
   await closed.json();
   const { response: readClosed } = await operator.request(`${warehouses}/${id}`, "GET");
   expect(await readClosed.json()).toMatchObject({ active: false });
+  const { response: inactiveWarehouse } = await operator.request(alerts, "GET");
+  expect(await inactiveWarehouse.json()).toMatchObject({ total: 0, items: [] });
 });
 
 test("search combines filters on one priced active SKU and suggests only visible product names", async () => {
