@@ -3,6 +3,7 @@ import { productNameMatches } from "../products/repositories/product-name.reposi
 
 type SearchFilters = {
   q: string;
+  listing?: "sale" | "new-arrivals";
   size?: string;
   color?: string;
   category?: string;
@@ -27,7 +28,7 @@ const order = {
 };
 
 export async function searchProducts(prisma: PrismaClient, filters: SearchFilters) {
-  const { q, size, color, category, minPrice, maxPrice, sort, page, limit } = filters;
+  const { q, listing, size, color, category, minPrice, maxPrice, sort, page, limit } = filters;
   const name = q ? Prisma.sql`AND ${productNameMatches(q)}` : Prisma.empty;
   const sizeMatch = size ? Prisma.sql`AND lower(normalize(v.options->>'size')) = lower(${size.normalize("NFC")})` : Prisma.empty;
   const colorMatch = color ? Prisma.sql`AND lower(normalize(v.options->>'color')) = lower(${color.normalize("NFC")})` : Prisma.empty;
@@ -40,16 +41,21 @@ export async function searchProducts(prisma: PrismaClient, filters: SearchFilter
     )
   ` : Prisma.empty;
 
+  const saleMatch = listing === "sale" ? Prisma.sql`AND sale_window.on_sale` : Prisma.empty;
+
   const candidates = Prisma.sql`
     SELECT p.id, p.slug, p.names, p.published_at, min(amount.price) AS price
     FROM products AS p
     JOIN variants AS v ON v.product_id = p.id AND v.active
     JOIN prices AS pr ON pr.variant_id = v.id
     CROSS JOIN LATERAL (
-      SELECT CASE WHEN pr.starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < pr.ends_at
-        THEN pr.sale ELSE pr.regular END AS price
+      SELECT pr.sale IS NOT NULL
+        AND pr.starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < pr.ends_at AS on_sale
+    ) AS sale_window
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN sale_window.on_sale THEN pr.sale ELSE pr.regular END AS price
     ) AS amount
-    WHERE ${visible} ${name} ${categoryMatch} ${sizeMatch} ${colorMatch} ${minimum} ${maximum}
+    WHERE ${visible} ${name} ${categoryMatch} ${sizeMatch} ${colorMatch} ${minimum} ${maximum} ${saleMatch}
     GROUP BY p.id
   `;
 

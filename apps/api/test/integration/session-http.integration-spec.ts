@@ -1575,3 +1575,67 @@ test("procurement staff keep idempotent supplier records and scoped purchase his
     where: { target: `suppliers/${id}` }, select: { action: true }, orderBy: { createdAt: "asc" },
   })).toEqual([{ action: "supplier.create" }, { action: "supplier.update" }]);
 });
+
+test("catalog listings browse current sales and paginate the most recently published garments", async () => {
+  const media = await prisma.media.create({
+    data: { objectKey: "catalog/listings/display.webp", mime: "image/webp", bytes: 10, altText: "Catalog", variants: [] },
+  });
+  const now = Date.now();
+  const yesterday = new Date(now - 86_400_000);
+  const twoDaysAgo = new Date(now - 172_800_000);
+  const tomorrow = new Date(now + 86_400_000);
+  const regular = { regular: 50_000n };
+  const currentSale = { regular: 110_000n, sale: 80_000n, startsAt: yesterday, endsAt: tomorrow };
+  const upcomingSale = { ...currentSale, startsAt: tomorrow, endsAt: new Date(now + 172_800_000) };
+  const expiredSale = { ...currentSale, startsAt: twoDaysAgo, endsAt: yesterday };
+  const fixtures = [
+    { slug: "sale", publishedAt: twoDaysAgo, price: currentSale },
+    { slug: "expired", publishedAt: yesterday, price: expiredSale },
+    { slug: "upcoming", publishedAt: yesterday, price: upcomingSale },
+    { slug: "inactive", publishedAt: yesterday, price: currentSale, active: false },
+    { slug: "future", publishedAt: tomorrow, price: currentSale },
+    { slug: "draft", publishedAt: null, price: currentSale },
+  ];
+
+  for (const { slug, publishedAt, price, active = true } of fixtures) {
+    await prisma.product.create({ data: {
+      slug: `listing-case-${slug}`,
+      names: { en: "ListingChecklist", bn: "বিশেষ পোশাক" }, descriptions: {}, details: {},
+      status: publishedAt ? "published" : "draft", publishedAt,
+      media: { create: { mediaId: media.id, position: 1 } },
+      variants: { create: [
+        { sku: `LISTING-${slug.toUpperCase()}-REGULAR`, options: { size: "M", color: "Black" }, price: { create: regular } },
+        { sku: `LISTING-${slug.toUpperCase()}-PROMO`, options: { size: "L", color: "Navy" }, active, price: { create: price } },
+      ] },
+    } });
+  }
+
+  const root = new URL("/api/v1/search", authUrl);
+  root.searchParams.set("q", "ListingChecklist");
+  root.searchParams.set("listing", "sale");
+  const sale = await fetch(root, { headers: { "Accept-Language": "bn" } });
+  expect(sale.status).toBe(200);
+  expect(await sale.json()).toMatchObject({
+    total: 1, items: [{ slug: "listing-case-sale", name: "বিশেষ পোশাক", price: 80_000 }],
+  });
+
+  root.searchParams.set("size", "M");
+  const wrongVariant = await fetch(root);
+  expect(await wrongVariant.json()).toMatchObject({ total: 0, items: [] });
+
+  root.searchParams.delete("size");
+  root.searchParams.set("listing", "new-arrivals");
+  root.searchParams.set("page", "2");
+  root.searchParams.set("limit", "2");
+  const arrivals = await fetch(root);
+  expect(arrivals.status).toBe(200);
+  expect(await arrivals.json()).toMatchObject({
+    total: 4, page: 2, limit: 2,
+    items: [{ slug: "listing-case-upcoming" }, { slug: "listing-case-sale", price: 50_000 }],
+  });
+
+  root.searchParams.set("sort", "price-asc");
+  const wrongSort = await fetch(root);
+  expect(wrongSort.status).toBe(400);
+  await wrongSort.json();
+});

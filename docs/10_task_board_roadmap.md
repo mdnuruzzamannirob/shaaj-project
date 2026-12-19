@@ -63,7 +63,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | Review (fixtures) |
 | T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | Review |
 | T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | Review (availability depends on T-045) |
-| T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | To Do |
+| T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | Review (sale and arrivals API); best sellers depends on order-line data from T-068 |
 | T-037 | Build locale routes and switchable themes | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-038 | Publish policy and support pages | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-039 | Generate public metadata and sitemap | M-2 | F-19 | 1–2 days | Pending | To Do |

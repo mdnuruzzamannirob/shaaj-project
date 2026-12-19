@@ -8,6 +8,7 @@ import { searchProducts, suggestProducts } from "./search.repository.ts";
 const names = z.object({ en: z.string().optional(), bn: z.string().optional() });
 const number = z.string().regex(/^\d+$/).transform(Number).pipe(z.int().nonnegative());
 const searchQuery = searchablePagination.extend({
+  listing: z.enum(["sale", "new-arrivals"]).optional(),
   size: z.string().trim().min(1).max(64).optional(),
   color: z.string().trim().min(1).max(64).optional(),
   category: catalogSlug.optional(),
@@ -15,7 +16,9 @@ const searchQuery = searchablePagination.extend({
   maxPrice: number.optional(),
   available: z.enum(["true", "false"]).optional(),
   sort: z.enum(["newest", "price-asc", "price-desc"]).default("newest"),
-}).refine(({ minPrice, maxPrice }) => minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice);
+})
+  .refine(({ minPrice, maxPrice }) => minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice)
+  .refine(({ listing, sort }) => listing !== "new-arrivals" || sort === "newest");
 
 function nameFor(value: unknown, locale: "en" | "bn"): string {
   const row = names.safeParse(value).data;
