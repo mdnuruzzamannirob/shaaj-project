@@ -31,7 +31,8 @@ test("valuation rejects amounts that cannot be represented exactly in JSON", asy
 
 test("valuation rejects requests without a staff session", async () => {
   const app = express();
-  app.use(createFinanceRouter({} as PrismaClient, { origins: new Map() } as SessionConfig));
+  const config: SessionConfig = { origins: new Map(), key: new Uint8Array(32), secureCookies: false };
+  app.use(createFinanceRouter({} as PrismaClient, config));
   const server = app.listen(0, "127.0.0.1");
   try {
     await new Promise<void>((resolve) => server.once("listening", resolve));
