@@ -935,10 +935,11 @@ Keep consumed digests until the session family expires so that a replay can revo
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | customer_id | uuid | Yes | NULL | FK | Index | References customers.id |
 | guest_hash | text | Yes | NULL | — | — | Digest of guest ownership proof |
+| guest_expires_at | timestamptz | Yes | NULL | — | — | Guest proof expiry; renewed on item updates |
 | status | text | No | Required | — | — | Open or converted basket state |
 | last_activity_at | timestamptz | No | Required | — | — | Last activity at |
 
-**Indexes** — Primary key, customer_id.
+**Indexes** — Primary key, customer_id, unique guest_hash and at most one open cart per customer. Exactly one customer or guest owner is required.
 
 **On delete / update** — Restrict referenced keys.
 

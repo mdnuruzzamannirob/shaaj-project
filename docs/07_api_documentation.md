@@ -1151,7 +1151,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Start an empty guest basket on first add.
+- **Validation rules** — Before the first add, return `id: null`, an empty `lines` array and zero subtotal. An opaque guest cookie identifies a server-side hash and expires after 30 days of inactivity; invalid or expired guest proof returns 403 and clears the cookie. Customer sessions use their own open cart; guest-to-customer merge is a separate operation. Prices are calculated at read time. A discontinued line has `unitPrice: null` and `available: false`; a line with insufficient current stock also has `available: false`. Such lines require attention before checkout.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -1189,7 +1189,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — ID identifies a sellable variant and quantity is positive.
+- **Validation rules** — ID identifies an active priced variant of a published product. Quantity is an integer from 1 to 999, with at most 100 distinct variants per cart. Return current prices and availability without reserving stock. Guest writes require customer-origin CSRF proof; the first successful add creates an HttpOnly guest ownership cookie.
 - **Idempotent?** Yes, same target state.
 
 **Errors**

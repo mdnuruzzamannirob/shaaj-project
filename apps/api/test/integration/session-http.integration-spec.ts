@@ -2563,3 +2563,61 @@ test("delivery zones enforce coverage uniqueness and expose eligible location ra
   expect(badFee.response.status).toBe(400);
   expect(await prisma.audit.count({ where: { target: `zones/${zone.id}`, action: "zone.create" } })).toBe(1);
 });
+
+test("guest cart proof isolates baskets and item edits reprice without reservations", async () => {
+  const token = randomUUID();
+  const media = await prisma.media.create({ data: { objectKey: `cart/${token}`, mime: "image/webp", bytes: 10, altText: "Cart fixture", variants: [] } });
+  const product = await prisma.product.create({
+    data: {
+      slug: `cart-${token}`, status: "published", publishedAt: new Date(Date.now() - 60_000), names: { en: "Cart fixture" }, descriptions: {}, details: {},
+      media: { create: { mediaId: media.id, position: 1 } },
+      variants: { create: { sku: `CART-${token.toUpperCase()}`, options: { size: "M", color: "Blue" }, price: { create: { regular: 1000n } } } },
+    }, select: { id: true, variants: { select: { id: true } } },
+  });
+  const variantId = product.variants[0].id;
+  const warehouse = await prisma.warehouse.create({ data: { code: `CART-${token}`, name: "Cart warehouse", active: true } });
+  await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId, onHand: 4 } });
+  const first = browser(webOrigin);
+  const second = browser(webOrigin);
+  const path = `/api/v1/cart/items/${variantId}`;
+  expect((await first.request(path, "PUT", { quantity: 1 })).response.status).toBe(403);
+  await first.getCsrf();
+  const added = await first.request(path, "PUT", { quantity: 2 });
+  expect(added.response.status).toBe(200);
+  expect(added.cookies.find((cookie) => cookie?.name === "shaaj_guest_cart")).toMatchObject({ httpOnly: true, sameSite: "lax", secure: true });
+  const body = await added.response.json();
+  expect(body).toMatchObject({ lines: [{ variantId, quantity: 2, unitPrice: 1000, available: true }], subtotal: 2000 });
+  expect(await prisma.cart.findUniqueOrThrow({ where: { id: body.id } })).not.toMatchObject({ guestHash: first.jar.get("shaaj_guest_cart") });
+  const empty = await second.request("/api/v1/cart", "GET");
+  expect(await empty.response.json()).toMatchObject({ id: null, lines: [], subtotal: 0 });
+  await second.getCsrf();
+  expect((await second.request(path, "DELETE")).response.status).toBe(403);
+  await prisma.price.update({ where: { variantId }, data: { regular: 1500n } });
+  const repriced = await first.request("/api/v1/cart", "GET");
+  expect(await repriced.response.json()).toMatchObject({ subtotal: 3000, lines: [{ unitPrice: 1500, available: true }] });
+  const increased = await first.request(path, "PUT", { quantity: 5 });
+  expect(await increased.response.json()).toMatchObject({ lines: [{ quantity: 5, available: false }] });
+  expect(await prisma.reservation.count({ where: { line: { variantId } } })).toBe(0);
+  const simultaneous = await Promise.all([2, 3].map((quantity) => first.request(path, "PUT", { quantity })));
+  expect(simultaneous.map(({ response }) => response.status)).toEqual([200, 200]);
+  expect(await prisma.cartLine.count({ where: { cartId: body.id, variantId } })).toBe(1);
+  const account = browser(webOrigin);
+  await account.getCsrf();
+  const login = await account.request("login", "POST", { email: customerEmail, password });
+  expect(login.response.status).toBe(200);
+  await account.getCsrf();
+  const ownCart = await account.request(path, "PUT", { quantity: 1 });
+  const ownBody = await ownCart.response.json();
+  expect(ownBody).toMatchObject({ lines: [{ variantId, quantity: 1 }] });
+  expect(ownBody.id).not.toBe(body.id);
+  await prisma.product.update({ where: { id: product.id }, data: { status: "draft" } });
+  const discontinued = await first.request("/api/v1/cart", "GET");
+  expect(await discontinued.response.json()).toMatchObject({ subtotal: 0, lines: [{ unitPrice: null, available: false }] });
+  const deleted = await first.request(path, "DELETE");
+  expect(deleted.response.status).toBe(200);
+  const read = await first.request("/api/v1/cart", "GET");
+  expect(await read.response.json()).toMatchObject({ lines: [], subtotal: 0 });
+  await prisma.cart.update({ where: { id: body.id }, data: { guestExpiresAt: new Date(0) } });
+  expect((await first.request("/api/v1/cart", "GET")).response.status).toBe(403);
+  expect(first.jar.has("shaaj_guest_cart")).toBe(false);
+});

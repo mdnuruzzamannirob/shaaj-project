@@ -1,6 +1,7 @@
 import { createPurchaseReturnsRouter } from "./modules/purchase-returns/purchase-returns.routes.ts";
 import { createFinanceRouter } from "./modules/finance/finance.routes.ts";
 import { createShippingAdminRouter, createShippingMethodsRouter } from "./modules/shipping/shipping.routes.ts";
+import { createCartRouter } from "./modules/cart/cart.routes.ts";
 import { createQualityControlRouter } from "./modules/quality-control/quality-control.routes.ts";
 import { createSupplierPayablesRouter } from "./modules/supplier-payables/supplier-payables.routes.ts";
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "./modules/inventory/admin-inventory.routes.ts";
@@ -65,6 +66,7 @@ export function createApp(
     app.use("/api/v1/lookbooks", createLookbooksRouter(prisma, imageStorage));
   }
   if (prisma && sessionConfig) {
+    app.use("/api/v1/cart", createCartRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
     app.options(
       [
