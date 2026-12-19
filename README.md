@@ -105,6 +105,10 @@ Configure `S3_BUCKET` and `S3_PUBLIC_BASE_URL` for WebP renditions. The API uses
 
 After applying migrations, grant supplier and purchase history permissions to an existing procurement role with `corepack pnpm --filter @shaaj/api seed:procurement`. Set `DATABASE_URL` and `PROCUREMENT_OPERATOR_ROLE`. Staff can maintain contacts and view the supplier's purchase history after deactivation. They can create and revise purchase drafts with SKU quantities and unit costs in paisa.
 
+### Warehouse inventory
+
+After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory` with `DATABASE_URL` and `INVENTORY_OPERATOR_ROLE` set for an existing staff role. The inventory API reports sellable on-hand, reserved and available units. Staff can edit thresholds. Stock quantities change through their inventory workflows.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
