@@ -944,7 +944,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Auth / Role** — No · Public
 - **Path parameters** — None
-- **Query parameters** — q, size, color, category, minPrice, maxPrice, available, sort, page, limit
+- **Query parameters** — q, listing, size, color, category, minPrice, maxPrice, available, sort, page, limit
 
 **Request body** — None.
 
@@ -966,6 +966,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 - **Validation rules** — All selected options and effective price bounds must match the same active priced SKU. Category uses a slug. Price bounds are integer paisa. Supported sort values are newest, price-asc and price-desc. Requests with an availability filter return 503 until sellable inventory is connected.
+- **Listings** — Use `listing=sale` for products with an active matching SKU whose discounted price is in effect. Sale windows include the start and exclude the end. The response price is the lowest matching sale price. Use `listing=new-arrivals` to page through visible products in descending publication order, with slug as the tie-breaker. New arrivals uses `sort=newest` and has no age cutoff.
 - **Idempotent?** Yes, read only.
 
 **Errors**
