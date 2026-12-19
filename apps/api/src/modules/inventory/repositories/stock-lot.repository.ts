@@ -66,3 +66,25 @@ export async function approvedReturnClaims(transaction: Prisma.TransactionClient
   }
   return claims;
 }
+
+export async function selectFifoSellableLots(
+  transaction: Prisma.TransactionClient, stockId: string, quantity: number,
+) {
+  // Callers hold the stock balance lock before selecting or changing its lots.
+  const lots = await transaction.stockLot.findMany({
+    where: { stockId, sellableQty: { gt: 0 } },
+    orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+  });
+  const claims = await approvedReturnClaims(transaction, lots.map(({ id }) => id));
+  const allocations: { lot: typeof lots[number]; quantity: number }[] = [];
+  let remaining = quantity;
+  for (const lot of lots) {
+    if (remaining === 0) break;
+    const units = Math.min(remaining, lot.sellableQty - (claims.get(lot.id)?.sellable ?? 0));
+    if (units <= 0) continue;
+    allocations.push({ lot, quantity: units });
+    remaining -= units;
+  }
+  if (remaining > 0) throw new ProcurementWriteError(409);
+  return allocations;
+}
