@@ -2039,11 +2039,11 @@ test("counted receipts post owned quantities to quarantine once and reject over-
 
   const balance = await prisma.stock.findUniqueOrThrow({
     where: { warehouseId_variantId: { warehouseId: warehouse.id, variantId: variant.id } },
-    select: { onHand: true, reserved: true, lots: {
+    select: { id: true, onHand: true, reserved: true, lots: {
       select: { unitCost: true, sellableQty: true, quarantineQty: true }, orderBy: { quarantineQty: "desc" },
     } },
   });
-  expect(balance).toEqual({
+  expect(balance).toMatchObject({
     onHand: 0, reserved: 0,
     lots: [
       { unitCost: 60_001n, sellableQty: 0, quarantineQty: 6 },
@@ -2056,6 +2056,16 @@ test("counted receipts post owned quantities to quarantine once and reject over-
   expect(await prisma.purchase.findUnique({ where: { id: purchase.id }, select: { status: true } }))
     .toEqual({ status: "received" });
   expect(await prisma.audit.count({ where: { target: `receipts/${recorded.id}`, action: "receipt.create" } })).toBe(1);
+
+  const { response: inventory } = await operator.request(
+    `/api/v1/admin/inventory?warehouseId=${warehouse.id}&variantId=${variant.id}`, "GET",
+  );
+  expect(await inventory.json()).toMatchObject({
+    total: 1, onHand: 0, available: 0,
+    items: [{ id: balance.id, onHand: 0, reserved: 0, available: 0, quarantine: 10, damaged: 0 }],
+  });
+  const { response: stock } = await operator.request(`/api/v1/admin/inventory/${balance.id}`, "GET");
+  expect(await stock.json()).toMatchObject({ id: balance.id, available: 0, quarantine: 10, damaged: 0 });
 
   const { response: closeWarehouse } = await operator.request(
     `/api/v1/admin/warehouses/${warehouse.id}`, "PATCH", { active: false }, true, randomUUID(),
