@@ -58,6 +58,7 @@ model ReceiptLine {
   receipt    Receipt      @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   line       PurchaseLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   stockLots  StockLot[]
+  movements  Movement[]
 
   @@unique([receiptId, lineId])
   @@index([lineId])
