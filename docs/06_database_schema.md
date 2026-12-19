@@ -1961,7 +1961,7 @@ Available = on_hand − reserved. In Extended, on_hand contains sellable units o
 | Unique provider transaction and callback | DB compound keys, app verifies source |
 | One accepted payment per order | DB partial unique for paid, app isolates surplus receipts |
 | Refunds and returned units cannot exceed captured value or delivered count | App locks payment and order lines including pending claims |
-| One pending receipt liability per owned receipt | App posts receipt cost once with a unique event key |
+| One pending receipt liability per owned receipt | The same transaction posts the receipt, its quarantine lot and the supplier entry with a unique event key |
 | Inspection accepted plus rejected equals inspected quantity | DB checks and app locks remaining quarantine |
 | Stock lot count agrees with sellable stock | App transaction across lot and balance rows |
 | COD settlement gross = net + fees, matched payment unique | DB amount check and partial unique payment ID for matched lines |
