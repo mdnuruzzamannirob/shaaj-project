@@ -12,10 +12,10 @@ export class ProcurementWriteError extends Error {
 }
 
 type ProcurementWrite = {
-  collection: "suppliers" | "purchases" | "warehouses" | "inventory";
+  collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables";
   action: Parameters<typeof recordStaffMutation>[2];
-  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer";
-  targetCollection?: "receipts" | "movements";
+  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice";
+  targetCollection?: "receipts" | "movements" | "supplier-invoices";
   id?: string;
   data: object;
 };

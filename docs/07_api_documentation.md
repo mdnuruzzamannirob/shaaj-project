@@ -7975,7 +7975,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Match invoice supplier, unique reference and receipt obligations. Invoice association never posts a second liability.
+- **Validation rules** — Require one to 100 distinct receipts with recorded liabilities for the supplier. The invoice total in paisa must equal their exact sum. Each receipt can match one invoice, and references are unique per supplier. Accept an integer number or a decimal digit string for totals beyond the JSON safe integer range. Accept the invoice date as YYYY-MM-DD. Matching only adds the invoice and its receipt links.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -10062,7 +10062,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Show receipt associations without posting duplicate liabilities.
+- **Validation rules** — List matched invoices with their receipt IDs and associated amounts. Filter inclusively by invoice date. Amounts beyond the JSON safe integer range are returned as decimal strings.
 - **Idempotent?** Yes, read only.
 
 **Errors**

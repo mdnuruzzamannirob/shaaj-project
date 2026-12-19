@@ -18,3 +18,32 @@ model SupplierEntry {
   @@index([actorId])
   @@map("supplier_entries")
 }
+
+model SupplierInvoice {
+  id         String                   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  supplierId String                   @map("supplier_id") @db.Uuid
+  reference  String
+  total      BigInt
+  status     String
+  invoicedAt DateTime                 @map("invoiced_at") @db.Timestamptz
+  supplier   Supplier                 @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receipts   SupplierInvoiceReceipt[]
+
+  @@unique([supplierId, reference])
+  @@index([invoicedAt, id])
+  @@map("supplier_invoices")
+}
+
+model SupplierInvoiceReceipt {
+  id          String          @id @default(uuid()) @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  invoiceId   String          @map("invoice_id") @db.Uuid
+  receiptId   String          @unique @map("receipt_id") @db.Uuid
+  amount      BigInt
+  invoice     SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receipt     Receipt         @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([invoiceId])
+  @@map("supplier_invoice_receipts")
+}
