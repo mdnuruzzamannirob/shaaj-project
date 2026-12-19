@@ -10,6 +10,7 @@ model Customer {
   consents    ConsentEvent[]
   addresses   Address[]
   carts       Cart[]
+  cartMerges  CartMerge[]
 
   @@map("customers")
 }

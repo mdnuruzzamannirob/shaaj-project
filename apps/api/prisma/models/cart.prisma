@@ -8,9 +8,22 @@ model Cart {
   lastActivityAt DateTime   @map("last_activity_at") @db.Timestamptz
   customer       Customer?  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lines          CartLine[]
+  merge          CartMerge?
 
   @@index([customerId])
   @@map("carts")
+}
+
+model CartMerge {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  guestCartId String  @unique @map("guest_cart_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  guestCart  Cart     @relation(fields: [guestCartId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([customerId])
+  @@map("cart_merges")
 }
 
 model CartLine {
