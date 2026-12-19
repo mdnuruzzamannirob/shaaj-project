@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
-import { lockActiveLot } from "../../inventory/repositories/stock-lot.repository.ts";
+import { approvedReturnClaims, lockActiveLot } from "../../inventory/repositories/stock-lot.repository.ts";
 import type { createInspectionInput } from "../schemas/create-inspection.schema.ts";
 import type { cancelInspectionInput, completeInspectionInput } from "../schemas/record-inspection-result.schema.ts";
 
@@ -18,10 +18,14 @@ export async function claimInspection(
     action: "inspection.claim", id: data.lotId, data,
   }, async (transaction) => {
     const lot = await lockActiveLot(transaction, data.lotId);
-    const pending = await transaction.inspection.aggregate({
-      where: { lotId: data.lotId, status: "pending" }, _sum: { quantity: true },
-    });
-    if (data.quantity > lot.quarantine - (pending._sum.quantity ?? 0)) throw new ProcurementWriteError(409);
+    const [pending, returns] = await Promise.all([
+      transaction.inspection.aggregate({
+        where: { lotId: data.lotId, status: "pending" }, _sum: { quantity: true },
+      }),
+      approvedReturnClaims(transaction, [data.lotId]),
+    ]);
+    const claimed = (pending._sum.quantity ?? 0) + (returns.get(data.lotId)?.quarantine ?? 0);
+    if (data.quantity > lot.quarantine - claimed) throw new ProcurementWriteError(409);
     return transaction.inspection.create({
       data: { ...data, inspectorId: actor.userId, status: "pending" },
       select: { id: true, status: true },

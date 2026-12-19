@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
-import { lockActiveLot } from "../repositories/stock-lot.repository.ts";
+import { approvedReturnClaims, lockActiveLot } from "../repositories/stock-lot.repository.ts";
 import type { damagedStockActionInput } from "../schemas/dispose-damaged-stock.schema.ts";
 
 export async function recordDamagedStockAction(
@@ -16,7 +16,8 @@ export async function recordDamagedStockAction(
   }, async (transaction) => {
     const lot = await lockActiveLot(transaction, lotId);
     const remainingDamaged = lot.damaged + (action === "damage" ? quantity : -quantity);
-    if (remainingDamaged < 0 || remainingDamaged > 2_147_483_647
+    const claims = action === "dispose" ? await approvedReturnClaims(transaction, [lotId]) : undefined;
+    if (remainingDamaged < (claims?.get(lotId)?.damaged ?? 0) || remainingDamaged > 2_147_483_647
       || (action === "damage" && (quantity > lot.sellable || quantity > lot.onHand - lot.reserved))) {
       throw new ProcurementWriteError(409);
     }

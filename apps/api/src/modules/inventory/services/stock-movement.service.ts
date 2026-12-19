@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
+import { approvedReturnClaims } from "../repositories/stock-lot.repository.ts";
 import type { adjustStockInput } from "../schemas/adjust-stock.schema.ts";
 import type { transferStockInput } from "../schemas/transfer-stock.schema.ts";
 
@@ -49,12 +50,14 @@ export async function transferStock(
       where: { stockId, sellableQty: { gt: 0 } },
       orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
     });
+    const claims = await approvedReturnClaims(transaction, lots.map(({ id }) => id));
     const reference = randomUUID();
     const movements: Prisma.MovementCreateManyInput[] = [];
     let remaining = quantity;
     for (const lot of lots) {
       if (remaining === 0) break;
-      const units = Math.min(remaining, lot.sellableQty);
+      const units = Math.min(remaining, lot.sellableQty - (claims.get(lot.id)?.sellable ?? 0));
+      if (units <= 0) continue;
       await transaction.stockLot.update({ where: { id: lot.id }, data: { sellableQty: { decrement: units } } });
       const destination = { receiptLineId: lot.receiptLineId, stockId: targetId };
       const targetLot = await transaction.stockLot.upsert({
@@ -93,7 +96,9 @@ export async function adjustStock(
 
     const onHand = stock.onHand + delta;
     const sellableQty = lot.sellableQty + delta;
-    if (onHand < stock.reserved || onHand > MAX_QUANTITY || sellableQty < 0 || sellableQty > MAX_QUANTITY) {
+    const claims = await approvedReturnClaims(transaction, [lotId]);
+    if (onHand < stock.reserved || onHand > MAX_QUANTITY
+      || sellableQty < (claims.get(lotId)?.sellable ?? 0) || sellableQty > MAX_QUANTITY) {
       throw new ProcurementWriteError(409);
     }
     if (verifiedCount && (verifiedCount.quantity !== sellableQty

@@ -4,6 +4,7 @@ import { accessDenied, requireStaffPermission } from "../../common/middleware/pe
 import { searchablePagination } from "../../common/schemas/pagination.schema.ts";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
+import { approvedReturnClaims } from "../inventory/repositories/stock-lot.repository.ts";
 import { ProcurementWriteError } from "../procurement/procurement-write.ts";
 import { createInspectionInput, inspectionId } from "./schemas/create-inspection.schema.ts";
 import { cancelInspectionInput, completeInspectionInput } from "./schemas/record-inspection-result.schema.ts";
@@ -37,14 +38,16 @@ async function withQuarantineBalance(
   transaction: Prisma.TransactionClient,
   rows: Prisma.InspectionGetPayload<{ select: typeof selection }>[],
 ) {
+  const lotIds = rows.map(({ lotId }) => lotId);
+  const returns = await approvedReturnClaims(transaction, lotIds);
   const pending = await transaction.inspection.groupBy({
-    by: ["lotId"], where: { lotId: { in: rows.map(({ lotId }) => lotId) }, status: "pending" },
+    by: ["lotId"], where: { lotId: { in: lotIds }, status: "pending" },
     _sum: { quantity: true },
   });
   const claimed = new Map(pending.map((row) => [row.lotId, row._sum.quantity ?? 0]));
   return rows.map(({ lot, ...row }) => ({
     ...row, ...lot.stock, quarantine: lot.quarantineQty,
-    availableToInspect: lot.quarantineQty - (claimed.get(row.lotId) ?? 0),
+    availableToInspect: lot.quarantineQty - (claimed.get(row.lotId) ?? 0) - (returns.get(row.lotId)?.quarantine ?? 0),
   }));
 }
 

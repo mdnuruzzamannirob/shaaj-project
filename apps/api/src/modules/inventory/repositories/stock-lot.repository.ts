@@ -1,23 +1,68 @@
 import type { Prisma } from "../../../generated/prisma/client.ts";
 import { ProcurementWriteError } from "../../procurement/procurement-write.ts";
 
-export async function lockActiveLot(transaction: Prisma.TransactionClient, lotId: string) {
-  const source = await transaction.stockLot.findUnique({
-    where: { id: lotId }, select: { stockId: true, stock: { select: { warehouseId: true } } },
+type Conditions = { sellable: number; quarantine: number; damaged: number };
+type LockedLot = Conditions & {
+  id: string;
+  stockId: string;
+  unitCost: bigint;
+  receiptLineId: string;
+  receiptId: string;
+  supplierId: string;
+};
+
+export async function lockActiveLots(transaction: Prisma.TransactionClient, ids: string[]) {
+  const lotIds = [...new Set(ids)];
+  const sources = await transaction.stockLot.findMany({
+    where: { id: { in: lotIds } },
+    select: { stockId: true, stock: { select: { warehouseId: true } } },
   });
-  if (!source) throw new ProcurementWriteError(404);
-  const [warehouse] = await transaction.$queryRaw<{ id: string }[]>`
-    SELECT id FROM warehouses WHERE id = ${source.stock.warehouseId}::uuid AND active FOR SHARE
+  if (sources.length !== lotIds.length) throw new ProcurementWriteError(404);
+  const warehouseIds = [...new Set(sources.map(({ stock }) => stock.warehouseId))];
+  const stockIds = [...new Set(sources.map(({ stockId }) => stockId))];
+  const warehouses = await transaction.$queryRaw<{ id: string }[]>`
+    SELECT id FROM warehouses WHERE id = ANY(${warehouseIds}::uuid[]) AND active ORDER BY id FOR SHARE
   `;
-  if (!warehouse) throw new ProcurementWriteError(409);
-  const [stock] = await transaction.$queryRaw<{ onHand: number; reserved: number }[]>`
-    SELECT on_hand AS "onHand", reserved FROM stock WHERE id = ${source.stockId}::uuid FOR UPDATE
+  if (warehouses.length !== warehouseIds.length) throw new ProcurementWriteError(409);
+  const stocks = await transaction.$queryRaw<{ id: string; onHand: number; reserved: number }[]>`
+    SELECT id, on_hand AS "onHand", reserved FROM stock
+    WHERE id = ANY(${stockIds}::uuid[]) ORDER BY id FOR UPDATE
   `;
-  const [lot] = await transaction.$queryRaw<{ quarantine: number; damaged: number; sellable: number; unitCost: bigint; receiptLineId: string }[]>`
-    SELECT quarantine_qty AS quarantine, damaged_qty AS damaged, sellable_qty AS sellable,
-           unit_cost AS "unitCost", receipt_line_id AS "receiptLineId"
-    FROM stock_lots WHERE id = ${lotId}::uuid FOR UPDATE
+  const lots = await transaction.$queryRaw<LockedLot[]>`
+    SELECT l.id, l.stock_id AS "stockId", l.quarantine_qty AS quarantine, l.damaged_qty AS damaged,
+           l.sellable_qty AS sellable, l.unit_cost AS "unitCost", l.receipt_line_id AS "receiptLineId",
+           r.id AS "receiptId", p.supplier_id AS "supplierId"
+    FROM stock_lots AS l
+    JOIN receipt_lines AS rl ON rl.id = l.receipt_line_id
+    JOIN receipts AS r ON r.id = rl.receipt_id
+    JOIN purchases AS p ON p.id = r.purchase_id
+    WHERE l.id = ANY(${lotIds}::uuid[]) ORDER BY l.id FOR UPDATE OF l
   `;
-  if (!stock || !lot) throw new ProcurementWriteError(404);
-  return { ...lot, ...stock, stockId: source.stockId };
+  if (stocks.length !== stockIds.length || lots.length !== lotIds.length) throw new ProcurementWriteError(404);
+  return { lots: new Map(lots.map((lot) => [lot.id, lot])), stocks: new Map(stocks.map((stock) => [stock.id, stock])) };
+}
+
+export async function lockActiveLot(transaction: Prisma.TransactionClient, lotId: string) {
+  const { lots, stocks } = await lockActiveLots(transaction, [lotId]);
+  const lot = lots.get(lotId);
+  const stock = lot && stocks.get(lot.stockId);
+  if (!lot || !stock) throw new ProcurementWriteError(404);
+  return { ...lot, onHand: stock.onHand, reserved: stock.reserved };
+}
+
+export async function approvedReturnClaims(transaction: Prisma.TransactionClient, lotIds: string[]) {
+  const rows = await transaction.purchaseReturnLine.groupBy({
+    by: ["lotId", "condition"],
+    where: { lotId: { in: lotIds }, purchaseReturn: { status: "approved" } },
+    _sum: { quantity: true },
+  });
+  const claims = new Map<string, Conditions>();
+  for (const row of rows) {
+    const current = claims.get(row.lotId) ?? { sellable: 0, quarantine: 0, damaged: 0 };
+    if (row.condition === "sellable" || row.condition === "quarantine" || row.condition === "damaged") {
+      current[row.condition] = row._sum.quantity ?? 0;
+    }
+    claims.set(row.lotId, current);
+  }
+  return claims;
 }
