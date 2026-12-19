@@ -4400,7 +4400,9 @@ Examples use synthetic data. All successful operations below return 200. IDs are
       "onHand": 5,
       "reserved": 1,
       "threshold": 2,
-      "available": 4
+      "available": 4,
+      "quarantine": 2,
+      "damaged": 1
     }
   ],
   "page": 1,
@@ -4412,7 +4414,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Filter authorized balances by warehouse, variant or SKU before pagination. Availability is sellable on-hand minus reserved. Totals cover all matching balances. Quarantine and damage quantities are tracked by the later receiving and inspection workflows.
+- **Validation rules** — Filter authorized balances by warehouse, variant or SKU before pagination. Availability is sellable on-hand minus reserved. Totals cover all matching balances. Each balance includes quarantined and damaged counts summed from its receipt lots. These counts do not increase sellable availability.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4441,7 +4443,9 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "threshold": 2,
   "onHand": 5,
   "reserved": 1,
-  "available": 4
+  "available": 4,
+  "quarantine": 2,
+  "damaged": 1
 }
 ```
 

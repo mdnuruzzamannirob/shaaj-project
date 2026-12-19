@@ -42,6 +42,22 @@ function textContains(value: string) {
   return { contains: value.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
 }
 
+async function lotBalances(transaction: Prisma.TransactionClient, stockIds: string[]) {
+  const rows = await transaction.stockLot.groupBy({
+    by: ["stockId"], where: { stockId: { in: stockIds } }, _sum: { quarantineQty: true, damagedQty: true },
+  });
+  return new Map(rows.map(({ stockId, _sum }) => [
+    stockId, { quarantine: _sum.quarantineQty ?? 0, damaged: _sum.damagedQty ?? 0 },
+  ]));
+}
+
+function stockResponse(
+  row: Prisma.StockGetPayload<{ select: typeof stockSelection }>,
+  lots: ReadonlyMap<string, { quarantine: number; damaged: number }>,
+) {
+  return { ...row, ...(lots.get(row.id) ?? { quarantine: 0, damaged: 0 }), available: row.onHand - row.reserved };
+}
+
 export function createWarehousesRouter(prisma: PrismaClient, config: SessionConfig): express.Router {
   const router = express.Router();
   const read = requireStaffPermission(prisma, config, "warehouses.read");
@@ -116,17 +132,21 @@ export function createInventoryRouter(prisma: PrismaClient, config: SessionConfi
       warehouseId, variantId,
       ...(q ? { variant: { sku: textContains(q) } } : {}),
     };
-    const [aggregate, rows] = await prisma.$transaction([
-      prisma.stock.aggregate({ where, _sum: { onHand: true, reserved: true }, _count: true }),
-      prisma.stock.findMany({
-        where, select: stockSelection, orderBy: [{ warehouseId: "asc" }, { variantId: "asc" }],
-        skip: (page - 1) * limit, take: limit,
-      }),
-    ], { isolationLevel: "RepeatableRead" });
+    const { aggregate, items } = await prisma.$transaction(async (transaction) => {
+      const [aggregate, rows] = await Promise.all([
+        transaction.stock.aggregate({ where, _sum: { onHand: true, reserved: true }, _count: true }),
+        transaction.stock.findMany({
+          where, select: stockSelection, orderBy: [{ warehouseId: "asc" }, { variantId: "asc" }],
+          skip: (page - 1) * limit, take: limit,
+        }),
+      ]);
+      const lots = await lotBalances(transaction, rows.map(({ id }) => id));
+      return { aggregate, items: rows.map((row) => stockResponse(row, lots)) };
+    }, { isolationLevel: "RepeatableRead" });
     const onHand = aggregate._sum.onHand ?? 0;
     const reserved = aggregate._sum.reserved ?? 0;
     response.json({
-      items: rows.map((row) => ({ ...row, available: row.onHand - row.reserved })),
+      items,
       page, limit, total: aggregate._count, onHand, reserved, available: onHand - reserved,
     });
   });
@@ -166,12 +186,15 @@ export function createInventoryRouter(prisma: PrismaClient, config: SessionConfi
       response.status(400).json(errors[400]);
       return;
     }
-    const stock = await prisma.stock.findUnique({ where: { id: id.data }, select: stockSelection });
+    const stock = await prisma.$transaction(async (transaction) => {
+      const row = await transaction.stock.findUnique({ where: { id: id.data }, select: stockSelection });
+      return row ? stockResponse(row, await lotBalances(transaction, [row.id])) : null;
+    }, { isolationLevel: "RepeatableRead" });
     if (!stock) {
       response.status(404).json(errors[404]);
       return;
     }
-    response.json({ ...stock, available: stock.onHand - stock.reserved });
+    response.json(stock);
   });
 
   router.patch("/:id", requireStaffPermission(prisma, config, "inventory.update", true), express.json({ limit: "8kb" }), async (request, response) => {
