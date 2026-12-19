@@ -1024,8 +1024,9 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 {
   "stockId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "delta": 1,
-  "reason": "Wrong size",
-  "lotId": "11db933b-f87d-4a12-b0b6-16febb171810"
+  "reason": "Verified cycle count",
+  "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "verifiedCount": { "reference": "COUNT-104", "quantity": 5 }
 }
 ```
 
@@ -1037,7 +1038,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require a nonzero signed delta and preserve reserved units; identify receipt provenance and document cost basis for corrections; upward correction requires historical receipt lot and verified reason.
+- **Validation rules** — Require a nonzero signed delta, a reason and an existing lot of the selected stock. Preserve reserved units and the lot’s original receipt cost. For a positive correction, authorized staff attest to a verified count with its external reference and the absolute sellable count for that lot. The locked lot count plus delta must equal the attested count. A reference cannot be used twice for the same lot. Quarantined or damaged lots with no sellable units cannot be made sellable by a correction.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -1073,7 +1074,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Distinct stock rows for the same SKU with enough free units; preserve receipt-lot cost and condition.
+- **Validation rules** — Require distinct stock rows for the same SKU at active warehouses and enough free sellable units. Move lots oldest first, preserve original receipt identity and cost, and write paired movements under the returned transfer reference.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4633,7 +4634,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Auth / Role** — Staff session · movements.read
 - **Path parameters** — None
-- **Query parameters** — q, page, limit
+- **Query parameters** — q, stockId, reference, page, limit
 
 **Request body** — None.
 
@@ -4654,7 +4655,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Filter authorized movements by stock, transfer reference or reason. Responses include kind, lot identity, receipt line and verified count when recorded.
 - **Idempotent?** Yes, read only.
 
 **Errors**

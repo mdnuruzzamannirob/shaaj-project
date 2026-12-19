@@ -33,6 +33,8 @@ const auditReasons = {
   "warehouse.create": "Warehouse created",
   "warehouse.update": "Warehouse changed",
   "inventory.update": "Stock threshold changed",
+  "stock.adjust": "Stock balance corrected",
+  "stock.transfer": "Sellable stock transferred",
   "purchase.update": "Purchase draft changed",
   "purchase.confirm": "Purchase confirmed",
   "receipt.create": "Purchase receipt posted",

@@ -9,6 +9,7 @@ model Stock {
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   variant     Variant   @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lots        StockLot[]
+  movements   Movement[]
 
   @@unique([warehouseId, variantId])
   @@index([variantId])
@@ -27,8 +28,36 @@ model StockLot {
   receivedAt    DateTime    @map("received_at") @db.Timestamptz
   receiptLine   ReceiptLine @relation(fields: [receiptLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   stock         Stock       @relation(fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movements     Movement[]
 
   @@unique([receiptLineId, stockId])
   @@index([stockId])
   @@map("stock_lots")
+}
+
+model Movement {
+  id               String      @id @default(uuid()) @db.Uuid
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  stockId          String      @map("stock_id") @db.Uuid
+  lotId            String      @map("lot_id") @db.Uuid
+  receiptLineId    String      @map("receipt_line_id") @db.Uuid
+  staffId          String      @map("staff_id") @db.Uuid
+  operationKey     String      @unique @map("operation_key")
+  reference        String      @db.Uuid
+  kind             String
+  delta            Int
+  reason           String
+  verifiedCountRef String?     @map("verified_count_ref")
+  verifiedCount    Int?        @map("verified_count")
+  stock            Stock       @relation(fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lot              StockLot    @relation(fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receiptLine      ReceiptLine @relation(fields: [receiptLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staff            User        @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([lotId, verifiedCountRef])
+  @@index([stockId])
+  @@index([receiptLineId])
+  @@index([staffId])
+  @@index([reference])
+  @@map("movements")
 }

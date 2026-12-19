@@ -854,14 +854,17 @@ Keep consumed digests until the session family expires so that a replay can revo
 | delta | integer | No | Required | — | — | Signed change in physical units |
 | reason | text | No | Required | — | — | Recorded justification |
 | operation_key | text | No | Required | — | Unique | Operation key |
-| staff_id | uuid | Yes | NULL | FK | Index | References users.id |
-| receipt_line_id | uuid | Yes | NULL | FK | Index | References receipt_lines.id |
-| order_line_id | uuid | Yes | NULL | FK | Index | References order_lines.id |
-| lot_id | uuid | Yes | NULL | FK | Index | References stock_lots.id |
+| staff_id | uuid | No | Required | FK | Index | References users.id |
+| receipt_line_id | uuid | No | Required | FK | Index | References receipt_lines.id |
+| lot_id | uuid | No | Required | FK | Index | References stock_lots.id |
+| reference | uuid | No | Required | — | Index | Groups movements for one operation |
+| kind | text | No | Required | — | — | Transfer side or adjustment |
+| verified_count_ref | text | Yes | NULL | — | Unique per lot | Reference attested by the staff member for a positive correction |
+| verified_count | integer | Yes | NULL | — | ≥ 0 | Counted sellable units for the lot |
 
-**Indexes** — Primary key, stock_id, unique operation_key, staff_id, receipt_line_id, order_line_id, lot_id.
+**Indexes** — Primary key, stock_id, unique operation_key, staff_id, receipt_line_id, reference, unique (lot_id, verified_count_ref).
 
-**On delete / update** — Restrict referenced keys.
+**On delete / update** — Restrict referenced keys. The planned order handover workflow adds `order_line_id` provenance and extends the movement actor and source rules for system operations.
 
 ### Table: prices
 
