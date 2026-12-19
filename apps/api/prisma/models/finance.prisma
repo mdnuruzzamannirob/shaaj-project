@@ -1,0 +1,14 @@
+model FinancialEvent {
+  id           String       @id @default(uuid()) @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  damageId     String?      @unique @map("damage_id") @db.Uuid
+  kind         String
+  amount       BigInt
+  direction    String
+  eventKey     String       @unique @map("event_key")
+  recognizedAt DateTime     @map("recognized_at") @db.Timestamptz
+  damage       DamageEvent? @relation(fields: [damageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([kind, recognizedAt])
+  @@map("financial_events")
+}

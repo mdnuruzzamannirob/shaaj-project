@@ -32,6 +32,7 @@ model DamageEvent {
   lot          StockLot   @relation(fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   orderLine    OrderLine? @relation(fields: [orderLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actor        User       @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  financialEvent FinancialEvent?
 
   @@index([lotId])
   @@index([orderLineId])

@@ -1899,6 +1899,47 @@ test("quarantine claims serialize and completed inspections release only accepte
   expect(await prisma.supplierEntry.count({ where: { supplierId: supplier.id } })).toBe(1);
   const { response: list } = await operator.request(`${path}?warehouseId=${warehouse.id}&status=completed`, "GET");
   expect(await list.json()).toMatchObject({ total: 2, items: [{ availableToInspect: 0 }, { availableToInspect: 0 }] });
+
+  const damaged = "/api/v1/admin/inventory/damaged-stock";
+  const disposal = { lotId: lot.id, action: "dispose", quantity: 2, reason: "Defects could not be repaired" };
+  const { response: unauthorizedDisposal } = await operator.request(`${damaged}/actions`, "POST", disposal, true, randomUUID());
+  expect(unauthorizedDisposal.status).toBe(403);
+  await unauthorizedDisposal.json();
+
+  execFileSync(process.execPath, ["prisma/seeds/inventory-supervisor.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, INVENTORY_SUPERVISOR_ROLE: role.name },
+  });
+  const supervisor = await signInStaff(email);
+  const { response: damagedList } = await supervisor.request(`${damaged}?warehouseId=${warehouse.id}`, "GET");
+  expect(await damagedList.json()).toMatchObject({
+    total: 1, items: [{ lotId: lot.id, quantity: 2, unitCost: 34_000, receiptLineId: lot.receiptLineId }],
+  });
+  const disposalKey = randomUUID();
+  const { response: disposed } = await supervisor.request(`${damaged}/actions`, "POST", disposal, true, disposalKey);
+  expect(disposed.status).toBe(200);
+  const disposalResult = await disposed.json();
+  expect(disposalResult).toMatchObject({ remainingDamaged: 0, loss: 68_000 });
+  const { response: disposalReplay } = await supervisor.request(`${damaged}/actions`, "POST", disposal, true, disposalKey);
+  expect(await disposalReplay.json()).toEqual(disposalResult);
+  const { response: repeatedDisposal } = await supervisor.request(`${damaged}/actions`, "POST", disposal, true, randomUUID());
+  expect(repeatedDisposal.status).toBe(409);
+  await repeatedDisposal.json();
+
+  await prisma.stock.update({ where: { id: lot.stockId }, data: { reserved: 8 } });
+  const additional = { lotId: lot.id, action: "damage", quantity: 1, reason: "Later seam defect" };
+  const { response: reservedDamage } = await supervisor.request(`${damaged}/actions`, "POST", additional, true, randomUUID());
+  expect(reservedDamage.status).toBe(409);
+  await reservedDamage.json();
+  await prisma.stock.update({ where: { id: lot.stockId }, data: { reserved: 7 } });
+  const { response: recordedDamage } = await supervisor.request(`${damaged}/actions`, "POST", additional, true, randomUUID());
+  expect(await recordedDamage.json()).toMatchObject({ remainingDamaged: 1, loss: 0 });
+  expect(await prisma.financialEvent.findMany({
+    where: { damage: { lotId: lot.id } }, select: { amount: true, kind: true, direction: true },
+  })).toEqual([{ amount: 68_000n, kind: "stock_loss", direction: "debit" }]);
+  expect(await prisma.stock.findUniqueOrThrow({
+    where: { id: lot.stockId }, select: { onHand: true, reserved: true },
+  })).toEqual({ onHand: 7, reserved: 7 });
 });
 
 test("verified supplier payments allocate once against remaining receipt liabilities", async () => {

@@ -1,6 +1,7 @@
 import type { z } from "zod";
-import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
+import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
+import { lockActiveLot } from "../../inventory/repositories/stock-lot.repository.ts";
 import type { createInspectionInput } from "../schemas/create-inspection.schema.ts";
 import type { cancelInspectionInput, completeInspectionInput } from "../schemas/record-inspection-result.schema.ts";
 
@@ -9,26 +10,6 @@ type InspectionResult =
   | { operation: "complete"; data: z.infer<typeof completeInspectionInput> }
   | { operation: "cancel"; data: z.infer<typeof cancelInspectionInput> };
 
-async function lockInspectionLot(transaction: Prisma.TransactionClient, lotId: string) {
-  const source = await transaction.stockLot.findUnique({
-    where: { id: lotId }, select: { stockId: true, stock: { select: { warehouseId: true } } },
-  });
-  if (!source) throw new ProcurementWriteError(404);
-  const [warehouse] = await transaction.$queryRaw<{ id: string }[]>`
-    SELECT id FROM warehouses WHERE id = ${source.stock.warehouseId}::uuid AND active FOR SHARE
-  `;
-  if (!warehouse) throw new ProcurementWriteError(409);
-  const [stock] = await transaction.$queryRaw<{ onHand: number }[]>`
-    SELECT on_hand AS "onHand" FROM stock WHERE id = ${source.stockId}::uuid FOR UPDATE
-  `;
-  const [lot] = await transaction.$queryRaw<{ quarantine: number; damaged: number; receiptLineId: string }[]>`
-    SELECT quarantine_qty AS quarantine, damaged_qty AS damaged, receipt_line_id AS "receiptLineId"
-    FROM stock_lots WHERE id = ${lotId}::uuid FOR UPDATE
-  `;
-  if (!stock || !lot) throw new ProcurementWriteError(404);
-  return { ...lot, ...stock, stockId: source.stockId };
-}
-
 export async function claimInspection(
   prisma: PrismaClient, actor: Actor, key: string, data: z.infer<typeof createInspectionInput>,
 ) {
@@ -36,7 +17,7 @@ export async function claimInspection(
     collection: "quality-control", operation: "inspect", targetCollection: "inspections",
     action: "inspection.claim", id: data.lotId, data,
   }, async (transaction) => {
-    const lot = await lockInspectionLot(transaction, data.lotId);
+    const lot = await lockActiveLot(transaction, data.lotId);
     const pending = await transaction.inspection.aggregate({
       where: { lotId: data.lotId, status: "pending" }, _sum: { quantity: true },
     });
@@ -59,7 +40,7 @@ export async function recordInspectionResult(
   }, async (transaction) => {
     const source = await transaction.inspection.findUnique({ where: { id }, select: { lotId: true } });
     if (!source) throw new ProcurementWriteError(404);
-    const lot = await lockInspectionLot(transaction, source.lotId);
+    const lot = await lockActiveLot(transaction, source.lotId);
     const inspection = await transaction.inspection.findUniqueOrThrow({
       where: { id }, select: { status: true, quantity: true },
     });

@@ -6,6 +6,8 @@ import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
 import { adjustStockInput } from "./schemas/adjust-stock.schema.ts";
+import { damagedStockActionInput } from "./schemas/dispose-damaged-stock.schema.ts";
+import { recordDamagedStockAction } from "./services/damaged-stock.service.ts";
 import { transferStockInput } from "./schemas/transfer-stock.schema.ts";
 import { adjustStock, transferStock } from "./services/stock-movement.service.ts";
 import { createWarehouseInput, updateWarehouseInput } from "./schemas/create-warehouse.schema.ts";
@@ -29,6 +31,7 @@ const movementSelection = {
   reason: true, reference: true, createdAt: true, verifiedCountRef: true, verifiedCount: true,
 } as const;
 const stockQuery = searchablePagination.extend({ warehouseId: idInput.optional(), variantId: idInput.optional() });
+const damageQuery = stockQuery.omit({ q: true });
 const warehouseSelection = { id: true, name: true, code: true, active: true } as const;
 const stockSelection = {
   id: true, warehouseId: true, variantId: true, onHand: true, reserved: true, threshold: true,
@@ -180,6 +183,38 @@ export function createInventoryRouter(prisma: PrismaClient, config: SessionConfi
     response.json({ items, page, limit, total: counts[0].total });
   });
 
+  router.get("/damaged-stock", read, async (request, response) => {
+    const parsed = damageQuery.safeParse(request.query);
+    if (!parsed.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const { warehouseId, variantId, page, limit } = parsed.data;
+    const damaged = { damagedQty: { gt: 0 } };
+    const stock = { warehouseId, variantId };
+    const where = { ...damaged, stock };
+    const [total, rows, sums] = await prisma.$transaction([
+      prisma.stockLot.count({ where }),
+      prisma.stockLot.findMany({
+        where, orderBy: [{ receivedAt: "asc" }, { id: "asc" }], skip: (page - 1) * limit, take: limit,
+        select: {
+          id: true, damagedQty: true, unitCost: true, receiptLineId: true,
+          stock: { select: { warehouseId: true, variant: { select: { sku: true } } } },
+        },
+      }),
+      prisma.stock.aggregate({
+        where: { ...stock, lots: { some: damaged } }, _sum: { onHand: true, reserved: true },
+      }),
+    ], { isolationLevel: "RepeatableRead" });
+    response.json({
+      items: rows.map((row) => ({
+        lotId: row.id, sku: row.stock.variant.sku, warehouseId: row.stock.warehouseId,
+        quantity: row.damagedQty, unitCost: Number(row.unitCost), receiptLineId: row.receiptLineId,
+      })),
+      page, limit, total, onHand: sums._sum.onHand ?? 0, reserved: sums._sum.reserved ?? 0,
+    });
+  });
+
   router.get("/:id", read, async (request, response) => {
     const id = idInput.safeParse(request.params.id);
     if (!id.success) {
@@ -239,6 +274,20 @@ export function createInventoryRouter(prisma: PrismaClient, config: SessionConfi
   const json = express.json({ limit: "8kb" });
   router.post("/adjustments", requireStaffPermission(prisma, config, "inventory.adjust", true), json, movement("adjust"));
   router.post("/transfers", requireStaffPermission(prisma, config, "inventory.transfer", true), json, movement("transfer"));
+  router.post("/damaged-stock/actions", requireStaffPermission(prisma, config, "inventory.damage", true), json, async (request, response) => {
+    const key = keyInput.safeParse(request.get("Idempotency-Key"));
+    const input = damagedStockActionInput.safeParse(request.body);
+    if (!key.success || !input.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    try {
+      response.json(await recordDamagedStockAction(prisma, response.locals.staffActor, key.data, input.data));
+    } catch (error) {
+      if (!(error instanceof ProcurementWriteError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  });
   return router;
 }
 
