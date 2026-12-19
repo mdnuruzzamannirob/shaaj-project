@@ -9,6 +9,7 @@ import type { SessionConfig } from "../auth/session.routes.ts";
 import { readAccessSession } from "../auth/services/token.service.ts";
 import { effectivePrice } from "../pricing/price-calculator.service.ts";
 import { publicProduct } from "../products/services/publication.service.ts";
+import { CartMergeError, guestProofHash, mergeGuestCartTx } from "./cart-merge.service.ts";
 
 const proofName = "shaaj_guest_cart";
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -77,7 +78,7 @@ async function cartResponse(tx: Prisma.TransactionClient, cartId: string | null)
     const unitPrice = price === null ? null : Number(price);
     if (unitPrice !== null && !Number.isSafeInteger(unitPrice)) throw new RangeError("Cart price exceeds safe integer range");
     if (price !== null) subtotal += price * BigInt(line.quantity);
-    return { ...line, unitPrice, available: price !== null && available >= line.quantity };
+    return { ...line, unitPrice, available: price !== null && line.quantity <= 999 && available >= line.quantity };
   });
   const total = Number(subtotal);
   if (!Number.isSafeInteger(total)) throw new RangeError("Cart subtotal exceeds safe integer range");
@@ -99,9 +100,9 @@ export function createCartRouter(prisma: PrismaClient, config: SessionConfig): e
     }
     next();
   });
-  router.options(["/", "/items/:id"], (_request, response) => {
-    response.set("Access-Control-Allow-Methods", "GET, PUT, DELETE");
-    response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token");
+  router.options(["/", "/items/:id", "/merge"], (_request, response) => {
+    response.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
+    response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token, Idempotency-Key");
     response.sendStatus(204);
   });
   router.get("/", async (request, response) => {
@@ -116,6 +117,38 @@ export function createCartRouter(prisma: PrismaClient, config: SessionConfig): e
       if (!(error instanceof CartError)) throw error;
       if (error.status === 403) clearInvalidGuest(request, response, config);
       response.status(error.status).json(denied);
+    }
+  });
+  router.post("/merge", async (request, response) => {
+    const key = z.string().trim().min(1).max(100).safeParse(request.get("Idempotency-Key"));
+    if (!key.success) { response.status(400).json(invalid); return; }
+    try {
+      const owner = await ownerFor(request, prisma, config);
+      if (!owner?.customerId) throw new CartError(403);
+      const proof = parseCookie(request.get("cookie") ?? "")[proofName];
+      const requestHash = proof ? guestProofHash(proof) : "none";
+      const scope = `${owner.customerId}:cart:merge`;
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify([scope, key.data])}, 0))`;
+        const where = { scope_key: { scope, key: key.data } };
+        const previous = await tx.idempotency.findUnique({ where });
+        if (previous && previous.expiresAt > new Date()) {
+          if (proof && previous.requestHash !== requestHash) throw new CartError(409);
+          return previous.result;
+        }
+        if (previous) await tx.idempotency.delete({ where });
+        const cartId = proof
+          ? await mergeGuestCartTx(tx, owner.customerId, proof)
+          : (await tx.cart.findFirst({ where: { customerId: owner.customerId, status: "open" }, select: { id: true } }))?.id ?? null;
+        const result = await cartResponse(tx, cartId);
+        await tx.idempotency.create({ data: { scope, key: key.data, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
+        return result;
+      });
+      if (proof) response.clearCookie(proofName, { httpOnly: true, secure: config.secureCookies, sameSite: "lax", path: "/api/v1" });
+      response.json(result);
+    } catch (error) {
+      if (!(error instanceof CartError) && !(error instanceof CartMergeError)) throw error;
+      response.status(error.status).json(error.status === 409 ? conflict : denied);
     }
   });
   router.put("/items/:id", express.json({ limit: "1kb" }), async (request, response) => {

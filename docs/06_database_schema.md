@@ -941,6 +941,8 @@ Keep consumed digests until the session family expires so that a replay can revo
 
 **Indexes** — Primary key, customer_id, unique guest_hash and at most one open cart per customer. Exactly one customer or guest owner is required.
 
+Guest-to-customer merges are recorded in `cart_merges`, with a unique guest cart reference and a customer reference. The guest cart is marked merged in the same transaction as account line updates. Replays cannot apply the guest quantities again or transfer the proof to a different customer.
+
 **On delete / update** — Restrict referenced keys.
 
 ### Table: cart_lines
