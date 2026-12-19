@@ -7897,7 +7897,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Compute balances from posted receipt liabilities, payments and credits; negative balances are store credits.
+- **Validation rules** — Compute balances from posted receipt liabilities, payments and credits. Negative balances are supplier credits. Optional date filters are inclusive UTC dates and limit the ledger activity included.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -7936,7 +7936,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Only permitted finance staff.
+- **Validation rules** — Only permitted finance staff. Filter by supplier, entry kind or inclusive UTC dates. Payment entries include the recorded evidence reference and allocations.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -7999,6 +7999,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 {
   "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "reference": "BANK-104",
+  "evidenceReference": "FINANCE-104",
   "amount": 60000,
   "occurredAt": "2027-01-02T12:00:00Z",
   "allocations": [
@@ -8018,7 +8019,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Verify external payment evidence, unique supplier reference and allocated amounts. Do not execute a bank transfer from this API.
+- **Validation rules** — Authorized finance staff record an already verified external payment and its evidence reference. The supplier payment reference must be unique. Distinct receipt allocations must add up to the full payment and cannot exceed remaining liabilities after prior payments and credits. Amounts are integer paisa. For values beyond the JSON safe integer range use decimal digit strings. The API records the payment and does not initiate a bank transfer.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
