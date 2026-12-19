@@ -47,3 +47,25 @@ export async function saveDraftPurchase(
     return { id: purchaseId };
   });
 }
+
+export async function confirmPurchase(
+  prisma: PrismaClient,
+  actor: { userId: string; sessionId: string },
+  key: string,
+  id: string,
+) {
+  return writeProcurement(prisma, actor, key, {
+    collection: "purchases", action: "purchase.confirm", operation: "confirm", id, data: {},
+  }, async (transaction) => {
+    const [purchase] = await transaction.purchase.updateManyAndReturn({
+      where: { id, status: "draft", lineItems: { some: {} } },
+      data: { status: "confirmed" },
+      select: { id: true, status: true },
+    });
+    if (!purchase) {
+      const exists = await transaction.purchase.findUnique({ where: { id }, select: { id: true } });
+      throw new ProcurementWriteError(exists ? 409 : 404);
+    }
+    return purchase;
+  });
+}

@@ -60,7 +60,7 @@ export function createApp(
   if (prisma && sessionConfig) {
     app.options(
       [
-        "/api/v1/admin/purchases", "/api/v1/admin/purchases/:id",
+        "/api/v1/admin/purchases", "/api/v1/admin/purchases/:id", "/api/v1/admin/purchases/:id/confirm",
         "/api/v1/admin/suppliers", "/api/v1/admin/suppliers/:id",
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
