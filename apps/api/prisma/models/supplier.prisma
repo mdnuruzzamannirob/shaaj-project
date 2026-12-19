@@ -7,6 +7,7 @@ model Supplier {
   active    Boolean
   purchases Purchase[]
   entries   SupplierEntry[]
+  invoices  SupplierInvoice[]
 
   @@map("suppliers")
 }

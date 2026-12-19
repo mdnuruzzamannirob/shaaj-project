@@ -41,6 +41,7 @@ model Receipt {
   staff       User            @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lines       ReceiptLine[]
   entries     SupplierEntry[]
+  invoiceMatch SupplierInvoiceReceipt?
 
   @@index([purchaseId])
   @@index([warehouseId])
