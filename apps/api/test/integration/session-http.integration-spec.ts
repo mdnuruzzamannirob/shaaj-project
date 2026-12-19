@@ -1818,6 +1818,85 @@ test("procurement creates and replaces draft cost lines atomically and rejects c
   })).toEqual([{ action: "purchase.create" }, { action: "purchase.update" }, { action: "purchase.confirm" }]);
 });
 
+test("verified supplier payments allocate once against remaining receipt liabilities", async () => {
+  const email = bootstrapStaff();
+  const staff = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  const role = await prisma.role.create({ data: { name: `Payment verifier ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/supplier-payables.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, SUPPLIER_PAYABLES_ROLE: role.name },
+  });
+  const operator = await signInStaff(email);
+  const base = "/api/v1/admin/supplier-payables";
+  const path = `${base}/payments`;
+  const supplier = await prisma.supplier.create({
+    data: { name: "Payment Supplier", phone: "+8801711001020", email: "payment-supplier@example.test", active: true },
+  });
+  const warehouse = await prisma.warehouse.create({
+    data: { name: "Payment Warehouse", code: "PAYMENT-WH", active: true },
+  });
+  const purchase = await prisma.purchase.create({
+    data: { supplierId: supplier.id, status: "received", reference: "PAYMENT-PO" },
+  });
+  const occurredAt = "2026-11-19T12:00:00.000Z";
+  const receipt = await prisma.receipt.create({
+    data: {
+      purchaseId: purchase.id, warehouseId: warehouse.id, staffId: staff.id, reference: "PAYMENT-RECEIPT",
+      receivedAt: new Date(occurredAt),
+      entries: { create: [
+        { supplierId: supplier.id, kind: "receipt", amount: 100_000n, reference: "PAYMENT-RECEIPT",
+          eventKey: "payment-fixture-receipt", occurredAt: new Date(occurredAt) },
+        { supplierId: supplier.id, kind: "credit", amount: 10_000n, reference: "PAYMENT-CREDIT",
+          eventKey: "payment-fixture-credit", occurredAt: new Date(occurredAt) },
+      ] },
+    },
+    select: { entries: { where: { kind: "receipt" }, select: { id: true } } },
+  });
+  const receiptEntryId = receipt.entries[0].id;
+  const input = {
+    supplierId: supplier.id, reference: "BANK-TEST-001", evidenceReference: "FINANCE-TEST-001",
+    amount: 60_000, occurredAt, allocations: [{ receiptEntryId, amount: 60_000 }],
+  };
+  const invalid = [
+    { ...input, evidenceReference: "" },
+    { ...input, amount: 59_999 },
+  ];
+  for (const body of invalid) {
+    const { response } = await operator.request(path, "POST", body, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const keys = [randomUUID(), randomUUID()];
+  const references = [input.reference, "BANK-TEST-002"];
+  const attempts = await Promise.all(references.map((reference, index) =>
+    operator.request(path, "POST", { ...input, reference }, true, keys[index])));
+  expect(attempts.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  const winner = attempts.findIndex(({ response }) => response.ok);
+  const bodies = await Promise.all(attempts.map(({ response }) => response.json()));
+  expect(bodies[winner]).toMatchObject({ outstanding: 30_000 });
+
+  const { response: replay } = await operator.request(path, "POST", { ...input, reference: references[winner] }, true, keys[winner]);
+  expect(await replay.json()).toEqual(bodies[winner]);
+  const { response: balance } = await operator.request(`${base}?supplierId=${supplier.id}`, "GET");
+  expect(await balance.json()).toMatchObject({
+    total: 1, items: [{ supplierId: supplier.id, liability: 100_000, paid: 60_000, credits: 10_000, outstanding: 30_000 }],
+  });
+  const { response: entries } = await operator.request(
+    `${base}/entries?supplierId=${supplier.id}&kind=payment&from=2026-11-19&to=2026-11-19`, "GET",
+  );
+  expect(await entries.json()).toMatchObject({
+    total: 1, items: [{
+      id: bodies[winner].id, amount: 60_000, evidenceReference: input.evidenceReference,
+      allocations: [{ receiptEntryId, amount: 60_000 }],
+    }],
+  });
+  expect(await prisma.supplierPaymentAllocation.count({ where: { receiptEntryId } })).toBe(1);
+  expect(await prisma.audit.count({ where: { target: `supplier-entries/${bodies[winner].id}`, action: "supplier-payment.record" } }))
+    .toBe(1);
+});
+
 test("supplier invoice matching uses exact receipt liabilities without posting them twice", async () => {
   const email = bootstrapStaff();
   const staff = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
