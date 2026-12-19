@@ -1151,7 +1151,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Before the first add, return `id: null`, an empty `lines` array and zero subtotal. An opaque guest cookie identifies a server-side hash and expires after 30 days of inactivity; invalid or expired guest proof returns 403 and clears the cookie. Customer sessions use their own open cart; guest-to-customer merge is a separate operation. Prices are calculated at read time. A discontinued line has `unitPrice: null` and `available: false`; a line with insufficient current stock also has `available: false`. Such lines require attention before checkout.
+- **Validation rules** — Before the first add, return `id: null`, an empty `lines` array and zero subtotal. An opaque guest cookie identifies a server-side hash and expires after 30 days of inactivity; invalid or expired guest proof returns 403 and clears the cookie. Customer sessions use their own open cart. Sign-in merges valid guest lines once. Prices are calculated at read time. A discontinued line has `unitPrice: null` and `available: false`; a line with insufficient current stock or quantity over 999 also has `available: false`. Such lines require attention before checkout.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -1253,7 +1253,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Consume guest proof once and flag excess quantity.
+- **Validation rules** — Sign-in automatically combines valid guest lines with the customer cart once. This endpoint also accepts a guest proof cookie and an `Idempotency-Key`, returning the recorded response for a retry within 24 hours. Reuse of a key with a different guest proof returns 409. An already-merged proof cannot be claimed by another customer. Merged quantities above 999 are preserved and flagged unavailable until reduced; no stock is reserved. The guest cookie is cleared after merge.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

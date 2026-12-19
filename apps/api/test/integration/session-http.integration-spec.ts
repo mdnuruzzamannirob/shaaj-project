@@ -2621,3 +2621,67 @@ test("guest cart proof isolates baskets and item edits reprice without reservati
   expect((await first.request("/api/v1/cart", "GET")).response.status).toBe(403);
   expect(first.jar.has("shaaj_guest_cart")).toBe(false);
 });
+
+test("sign-in merges a guest cart once and merge retries preserve ownership", async () => {
+  const token = randomUUID();
+  const email = `merge-${token}@example.test`;
+  await prisma.user.create({ data: { email, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(), passwordHash: await hashPassword(password), customer: { create: { name: "Merge customer", phone: "+8801700000000", locale: "en", preferences: {} } } } });
+  const media = await prisma.media.create({ data: { objectKey: `merge/${token}`, mime: "image/webp", bytes: 10, altText: "Merge fixture", variants: [] } });
+  const product = await prisma.product.create({
+    data: { slug: `merge-${token}`, status: "published", publishedAt: new Date(Date.now() - 60_000), names: { en: "Merge fixture" }, descriptions: {}, details: {}, media: { create: { mediaId: media.id, position: 1 } }, variants: { create: { sku: `MERGE-${token.toUpperCase()}`, options: { size: "M", color: "Blue" }, price: { create: { regular: 1000n } } } } },
+    select: { variants: { select: { id: true } } },
+  });
+  const variantId = product.variants[0].id;
+  const warehouse = await prisma.warehouse.create({ data: { code: `MERGE-${token}`, name: "Merge warehouse", active: true } });
+  await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId, onHand: 2000 } });
+  const path = `/api/v1/cart/items/${variantId}`;
+  const account = browser(webOrigin);
+  await account.getCsrf();
+  expect((await account.request("login", "POST", { email, password })).response.status).toBe(200);
+  await account.getCsrf();
+  expect((await account.request(path, "PUT", { quantity: 600 })).response.status).toBe(200);
+  const guest = browser(webOrigin);
+  await guest.getCsrf();
+  expect((await guest.request(path, "PUT", { quantity: 401 })).response.status).toBe(200);
+  const proof = guest.jar.get("shaaj_guest_cart");
+  expect(proof).toBeDefined();
+  const competing = browser(webOrigin);
+  await competing.getCsrf();
+  competing.jar.set("shaaj_guest_cart", proof!);
+  const logins = await Promise.all([guest, competing].map((client) => client.request("login", "POST", { email, password })));
+  expect(logins.map(({ response }) => response.status)).toEqual([200, 200]);
+  await guest.getCsrf();
+  const read = await guest.request("/api/v1/cart", "GET");
+  const result = await read.response.json();
+  expect(result.lines.find((line: { variantId: string }) => line.variantId === variantId)).toMatchObject({ quantity: 1001, available: false });
+  expect(await prisma.cartMerge.count({ where: { customer: { user: { email } } } })).toBe(1);
+  const key = randomUUID();
+  guest.jar.set("shaaj_guest_cart", proof!);
+  const first = await guest.request("/api/v1/cart/merge", "POST", undefined, true, key);
+  expect(first.response.status).toBe(200);
+  const merged = await first.response.json();
+  const retry = await guest.request("/api/v1/cart/merge", "POST", undefined, true, key);
+  expect(await retry.response.json()).toEqual(merged);
+  const newGuest = browser(webOrigin);
+  await newGuest.getCsrf();
+  expect((await newGuest.request(path, "PUT", { quantity: 2 })).response.status).toBe(200);
+  const newProof = newGuest.jar.get("shaaj_guest_cart")!;
+  account.jar.set("shaaj_guest_cart", newProof);
+  const explicitKey = randomUUID();
+  const explicit = await account.request("/api/v1/cart/merge", "POST", undefined, true, explicitKey);
+  expect(explicit.response.status).toBe(200);
+  const explicitResult = await explicit.response.json();
+  expect(explicitResult.lines.find((line: { variantId: string }) => line.variantId === variantId)).toMatchObject({ quantity: 1003, available: false });
+  const explicitRetry = await account.request("/api/v1/cart/merge", "POST", undefined, true, explicitKey);
+  expect(await explicitRetry.response.json()).toEqual(explicitResult);
+  account.jar.set("shaaj_guest_cart", proof!);
+  expect((await account.request("/api/v1/cart/merge", "POST", undefined, true, explicitKey)).response.status).toBe(409);
+  const otherEmail = `other-merge-${token}@example.test`;
+  await prisma.user.create({ data: { email: otherEmail, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(), passwordHash: await hashPassword(password), customer: { create: { name: "Other customer", phone: "+8801700000001", locale: "en", preferences: {} } } } });
+  const other = browser(webOrigin);
+  await other.getCsrf();
+  expect((await other.request("login", "POST", { email: otherEmail, password })).response.status).toBe(200);
+  await other.getCsrf();
+  other.jar.set("shaaj_guest_cart", proof!);
+  expect((await other.request("/api/v1/cart/merge", "POST", undefined, true, randomUUID())).response.status).toBe(403);
+});
