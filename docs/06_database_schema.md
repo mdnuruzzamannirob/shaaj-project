@@ -777,9 +777,9 @@ Keep consumed digests until the session family expires so that a replay can revo
 | purchase_id | uuid | No | Required | FK | Index | References purchases.id |
 | variant_id | uuid | No | Required | FK | Index | References variants.id |
 | quantity | integer | No | Required | — | > 0 | Quantity |
-| cost | bigint | No | Required | — | ≥ 0 | Cost in paisa |
+| cost | bigint | No | Required | — | 0–9,007,199,254,740,991 | Unit cost in paisa |
 
-**Indexes** — Primary key, purchase_id, variant_id, unique (purchase_id, variant_id).
+**Indexes** — Primary key, variant_id, unique (purchase_id, variant_id).
 
 **On delete / update** — Restrict referenced keys.
 
