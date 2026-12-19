@@ -102,3 +102,37 @@ test("the worker process expires an unpaid hold and leaves a confirmed order alo
     await exit;
   }
 }, 10_000);
+
+test("two order transactions competing for one unit commit exactly one order and hold", async () => {
+  const { variantId, balances, warehouseIds } = await stockFixture([1]);
+  const numbers = [randomUUID(), randomUUID()];
+  const startRace = Promise.withResolvers<void>();
+  let ready = 0;
+
+  const attempts = await Promise.allSettled(numbers.map((number) => prisma.$transaction(async (transaction) => {
+    const order = await transaction.order.create({
+      data: { number, status: "pending", lines: { create: { variantId, quantity: 1 } } },
+      select: { id: true },
+    });
+    ready += 1;
+    if (ready === numbers.length) startRace.resolve();
+    await startRace.promise;
+    await reserveOrderStock(transaction, order.id, warehouseIds, duration);
+    return order.id;
+  }, { timeout: 8_000 })));
+
+  const winners = attempts.flatMap((attempt) => attempt.status === "fulfilled" ? [attempt.value] : []);
+  const failures = attempts.flatMap((attempt) => attempt.status === "rejected" ? [attempt.reason] : []);
+  expect(winners).toHaveLength(1);
+  expect(failures).toEqual([expect.objectContaining({ message: "Insufficient available stock" })]);
+
+  expect(await prisma.order.findMany({
+    where: { number: { in: numbers } }, select: { id: true },
+  })).toEqual([{ id: winners[0] }]);
+  expect(await prisma.reservation.findMany({
+    where: { stockId: balances[0].id }, select: { quantity: true, status: true, line: { select: { orderId: true } } },
+  })).toEqual([{ quantity: 1, status: "active", line: { orderId: winners[0] } }]);
+  expect(await prisma.stock.findUnique({
+    where: { id: balances[0].id }, select: { onHand: true, reserved: true },
+  })).toEqual({ onHand: 1, reserved: 1 });
+}, 10_000);

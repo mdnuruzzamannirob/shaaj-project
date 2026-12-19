@@ -51,7 +51,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-013 | F-05 | Four outstanding | I attempt to receive five | The receipt is rejected | High | Not run | — |
 | TC-014 | F-05 | A supplier invoice for BDT 1000 and a payment of BDT 600 | Finance records the payment | Outstanding is BDT 400 | High | Not run | — |
 | TC-015 | F-05 | Two defective units at BDT 100 each | An approved purchase return completes | Stock falls by two units in the relevant bucket and supplier liability decreases BDT 200 | High | Not run | — |
-| TC-016 | F-06 | One available unit | Two shoppers reserve concurrently | Exactly one reservation succeeds | High | Not run | — |
+| TC-016 | F-06 | One available unit | Two shoppers reserve concurrently | Exactly one reservation succeeds | High | Pass (reservation service) | Parallel PostgreSQL order transactions; checkout HTTP coverage follows T-068 |
 | TC-017 | F-06 | A released hold | Expiry runs again | Stock stays unchanged | High | Not run | — |
 | TC-018 | F-06 | Two free units | I transfer three | Neither warehouse balance changes | High | Not run | — |
 | TC-019 | F-06 | Ten quarantined units | Inspection accepts eight and rejects two | Eight become sellable and two remain damaged | High | Not run | — |
