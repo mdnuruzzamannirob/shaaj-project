@@ -38,6 +38,8 @@ const auditReasons = {
   "inspection.claim": "Quarantine inspection claimed",
   "inspection.cancel": "Quarantine inspection cancelled",
   "inspection.complete": "Quarantine inspection completed",
+  "inventory.damage": "Sellable stock marked damaged",
+  "inventory.dispose": "Damaged stock disposed",
   "purchase.update": "Purchase draft changed",
   "purchase.confirm": "Purchase confirmed",
   "receipt.create": "Purchase receipt posted",
