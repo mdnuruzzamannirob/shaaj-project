@@ -31,6 +31,7 @@ const auditReasons = {
   "supplier.update": "Supplier changed",
   "purchase.create": "Purchase draft created",
   "purchase.update": "Purchase draft changed",
+  "purchase.confirm": "Purchase confirmed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

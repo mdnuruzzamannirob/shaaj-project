@@ -148,6 +148,7 @@ The contract below is shared across all four HTTP frameworks. The generated file
 | purchases | GET | `/admin/purchases/{id}` | Staff session | purchases.read | [Inspect purchases](#api-107) | F-05 |
 | purchases | POST | `/admin/purchases` | Staff session | purchases.create | [Create purchases](#api-108) | F-05 |
 | purchases | PATCH | `/admin/purchases/{id}` | Staff session | purchases.update | [Edit purchases](#api-109) | F-05 |
+| purchases | POST | `/admin/purchases/{id}/confirm` | Staff session | purchases.confirm | [Confirm a purchase draft](#api-267) | F-05 |
 | inventory | GET | `/admin/inventory` | Staff session | inventory.read | [List inventory](#api-110) | F-06 |
 | inventory | GET | `/admin/inventory/{id}` | Staff session | inventory.read | [Inspect inventory](#api-111) | F-06 |
 | inventory | PATCH | `/admin/inventory/{id}` | Staff session | inventory.update | [Edit inventory](#api-112) | F-06 |
@@ -10139,6 +10140,36 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant |
 | 404 | NOT_FOUND | Record unavailable | Supplier does not exist |
+
+### API-267
+
+**`POST /admin/purchases/{id}/confirm`** — Confirm a purchase draft.
+
+- **Auth / Role** — Staff session · purchases.confirm
+- **Path parameters** — id
+- **Query parameters** — None
+
+**Request body** — None or an empty JSON object.
+
+**Success response (200)**
+```json
+{
+  "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "status": "confirmed"
+}
+```
+
+- **Validation rules** — Require a draft with at least one cost line. A confirmed purchase can no longer be edited through the draft endpoint. Confirmation records the commitment and leaves stock and liability to receiving.
+- **Idempotent?** Yes, supply Idempotency-Key.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed reference or confirmation body |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant or missing CSRF proof |
+| 404 | NOT_FOUND | Record unavailable | Purchase does not exist |
+| 409 | CONFLICT | Refresh before retrying | Purchase has no lines or is no longer a draft |
 
 ## 5. Payment Endpoints Note
 

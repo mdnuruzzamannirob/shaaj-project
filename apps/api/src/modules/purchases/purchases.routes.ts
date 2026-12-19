@@ -5,7 +5,7 @@ import { searchablePagination } from "../../common/schemas/pagination.schema.ts"
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { ProcurementWriteError } from "../procurement/procurement-write.ts";
-import { saveDraftPurchase } from "./purchases.service.ts";
+import { confirmPurchase, saveDraftPurchase } from "./purchases.service.ts";
 import { draftPurchaseInput } from "./schemas/create-purchase.schema.ts";
 
 const errors = {
@@ -14,6 +14,9 @@ const errors = {
   404: { error: { code: "NOT_FOUND", message: "Record unavailable" } },
   409: { error: { code: "CONFLICT", message: "Refresh before retrying" } },
 };
+const purchaseId = z.uuid().transform((value) => value.toLowerCase());
+const idempotencyKey = z.string().trim().min(1).max(100);
+const confirmationInput = z.strictObject({}).default({});
 const purchaseQuery = searchablePagination.extend({ status: z.string().trim().min(1).max(40).optional() });
 const selection = {
   id: true, supplierId: true, reference: true, status: true,
@@ -53,7 +56,7 @@ export function createPurchasesRouter(prisma: PrismaClient, config: SessionConfi
   });
 
   router.get("/:id", read, async (request, response) => {
-    const id = z.uuid().safeParse(request.params.id);
+    const id = purchaseId.safeParse(request.params.id);
     if (!id.success) {
       response.status(400).json(errors[400]);
       return;
@@ -70,8 +73,8 @@ export function createPurchasesRouter(prisma: PrismaClient, config: SessionConfi
 
   function write(update: boolean): express.RequestHandler {
     return async (request, response) => {
-      const key = z.string().trim().min(1).max(100).safeParse(request.get("Idempotency-Key"));
-      const id = z.uuid().transform((value) => value.toLowerCase()).safeParse(request.params.id);
+      const key = idempotencyKey.safeParse(request.get("Idempotency-Key"));
+      const id = purchaseId.safeParse(request.params.id);
       const parsed = draftPurchaseInput.safeParse(request.body);
       if (!key.success || !parsed.success || (update && !id.success)) {
         response.status(400).json(errors[400]);
@@ -89,5 +92,19 @@ export function createPurchasesRouter(prisma: PrismaClient, config: SessionConfi
   const json = express.json({ limit: "32kb" });
   router.post("/", requireStaffPermission(prisma, config, "purchases.create", true), json, write(false));
   router.patch("/:id", requireStaffPermission(prisma, config, "purchases.update", true), json, write(true));
+  router.post("/:id/confirm", requireStaffPermission(prisma, config, "purchases.confirm", true), json, async (request, response) => {
+    const key = idempotencyKey.safeParse(request.get("Idempotency-Key"));
+    const id = purchaseId.safeParse(request.params.id);
+    if (!key.success || !id.success || !confirmationInput.safeParse(request.body).success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    try {
+      response.json(await confirmPurchase(prisma, response.locals.staffActor, key.data, id.data));
+    } catch (error) {
+      if (!(error instanceof ProcurementWriteError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  });
   return router;
 }

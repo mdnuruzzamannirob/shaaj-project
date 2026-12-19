@@ -1577,7 +1577,28 @@ test("procurement creates and replaces draft cost lines atomically and rejects c
   );
   expect(invalidEdit.status).toBe(400);
   await invalidEdit.json();
-  await prisma.purchase.update({ where: { id }, data: { status: "confirmed" } });
+  const empty = await prisma.purchase.create({
+    data: { supplierId: supplier.id, reference: "PURCHASE-DRAFT-EMPTY", status: "draft" },
+  });
+  const { response: emptyConfirmation } = await operator.request(
+    `${path}/${empty.id}/confirm`, "POST", {}, true, randomUUID(),
+  );
+  expect(emptyConfirmation.status).toBe(409);
+  await emptyConfirmation.json();
+
+  const confirmPath = `${path}/${id}/confirm`;
+  const { response: badBody } = await operator.request(confirmPath, "POST", { status: "confirmed" }, true, randomUUID());
+  expect(badBody.status).toBe(400);
+  await badBody.json();
+  const confirmKeys = [randomUUID(), randomUUID()];
+  const attempts = await Promise.all(confirmKeys.map((confirmationKey) =>
+    operator.request(confirmPath, "POST", {}, true, confirmationKey)));
+  expect(attempts.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  await Promise.all(attempts.map(({ response }) => response.json()));
+  const successfulKey = confirmKeys[attempts.findIndex(({ response }) => response.status === 200)];
+  const { response: confirmReplay } = await operator.request(confirmPath, "POST", {}, true, successfulKey);
+  expect(confirmReplay.status).toBe(200);
+  expect(await confirmReplay.json()).toEqual({ id, status: "confirmed" });
   const { response: locked } = await operator.request(`${path}/${id}`, "PATCH", input, true, randomUUID());
   expect(locked.status).toBe(409);
   await locked.json();
@@ -1585,7 +1606,7 @@ test("procurement creates and replaces draft cost lines atomically and rejects c
   expect(await detail.json()).toMatchObject({ id, status: "confirmed", lineItems: [replacement] });
   expect(await prisma.audit.findMany({
     where: { target: `purchases/${id}` }, select: { action: true }, orderBy: { createdAt: "asc" },
-  })).toEqual([{ action: "purchase.create" }, { action: "purchase.update" }]);
+  })).toEqual([{ action: "purchase.create" }, { action: "purchase.update" }, { action: "purchase.confirm" }]);
 });
 
 test("procurement staff keep idempotent supplier records and scoped purchase history after deactivation", async () => {
