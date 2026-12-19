@@ -1818,6 +1818,103 @@ test("procurement creates and replaces draft cost lines atomically and rejects c
   })).toEqual([{ action: "purchase.create" }, { action: "purchase.update" }, { action: "purchase.confirm" }]);
 });
 
+test("approved supplier return claims protect sellable, quarantined and damaged lot units", async () => {
+  const email = bootstrapStaff();
+  const staff = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  const role = await prisma.role.create({ data: { name: `Supplier return reviewer ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  for (const [seed, variable] of [
+    ["purchase-returns", "PURCHASE_RETURNS_ROLE"],
+    ["quality-control", "QUALITY_CONTROL_ROLE"],
+    ["inventory-supervisor", "INVENTORY_SUPERVISOR_ROLE"],
+  ]) {
+    execFileSync(process.execPath, [`prisma/seeds/${seed}.seed.ts`], {
+      encoding: "utf8",
+      env: { ...process.env, DATABASE_URL: connectionString, [variable]: role.name },
+    });
+  }
+  const operator = await signInStaff(email);
+  const path = "/api/v1/admin/purchase-returns";
+  const supplier = await prisma.supplier.create({
+    data: { name: "Returns Supplier", phone: "+8801711001040", email: "returns@example.test", active: true },
+  });
+  const warehouse = await prisma.warehouse.create({ data: { name: "Return Warehouse", code: "RETURN-WH", active: true } });
+  const { variants: [variant] } = await prisma.product.create({
+    data: {
+      slug: "supplier-return-fixture", names: { en: "Supplier Return Garment" }, descriptions: {}, details: {},
+      variants: { create: { sku: "SUPPLIER-RETURN-M", options: { size: "M" } } },
+    },
+    select: { variants: { select: { id: true } } },
+  });
+  const purchase = await prisma.purchase.create({
+    data: {
+      supplierId: supplier.id, status: "received", reference: "SUPPLIER-RETURN-PO",
+      lineItems: { create: { variantId: variant.id, quantity: 13, cost: 20_000n } },
+    },
+    select: { id: true, lineItems: { select: { id: true } } },
+  });
+  const receivedAt = new Date();
+  const receipt = await prisma.receipt.create({
+    data: {
+      purchaseId: purchase.id, warehouseId: warehouse.id, staffId: staff.id, reference: "SUPPLIER-RETURN-RECEIPT", receivedAt,
+      lines: { create: { lineId: purchase.lineItems[0].id, quantity: 13, unitCost: 20_000n } },
+    },
+    select: { lines: { select: { id: true } } },
+  });
+  const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId: variant.id, onHand: 6, reserved: 2 } });
+  const lot = await prisma.stockLot.create({
+    data: {
+      stockId: stock.id, receiptLineId: receipt.lines[0].id, unitCost: 20_000n, receivedAt,
+      sellableQty: 6, quarantineQty: 4, damagedQty: 3,
+    },
+  });
+
+  const request = {
+    supplierId: supplier.id, reason: "Return differently graded units",
+    lines: [
+      { lotId: lot.id, condition: "sellable", quantity: 3 },
+      { lotId: lot.id, condition: "quarantine", quantity: 3 },
+      { lotId: lot.id, condition: "damaged", quantity: 2 },
+    ],
+  };
+  const requests = await Promise.all([randomUUID(), randomUUID()].map((key) => operator.request(path, "POST", request, true, key)));
+  expect(requests.map(({ response }) => response.status)).toEqual([200, 200]);
+  const ids = await Promise.all(requests.map(async ({ response }) => (await response.json()).id as string));
+  const transition = (id: string, action: string) =>
+    operator.request(`${path}/${id}/actions`, "POST", { action, reason: "Verified supplier discussion" }, true, randomUUID());
+  const approvals = await Promise.all(ids.map((id) => transition(id, "approve")));
+  expect(approvals.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  await Promise.all(approvals.map(({ response }) => response.json()));
+  const index = approvals.findIndex(({ response }) => response.ok);
+  const winner = ids[index];
+  const { response: readback } = await operator.request(`${path}/${winner}`, "GET");
+  expect(await readback.json()).toMatchObject({ credit: 160_000, status: "approved", approvedBy: staff.id });
+  expect(await prisma.stock.findUnique({ where: { id: stock.id }, select: { onHand: true, reserved: true } }))
+    .toEqual({ onHand: 6, reserved: 5 });
+
+  const inspectionPath = "/api/v1/admin/quality-control/inspections";
+  const { response: claimConflict } = await operator.request(inspectionPath, "POST", { lotId: lot.id, quantity: 2 }, true, randomUUID());
+  expect(claimConflict.status).toBe(409);
+  await claimConflict.json();
+  const { response: disposalConflict } = await operator.request("/api/v1/admin/inventory/damaged-stock/actions", "POST", {
+    lotId: lot.id, action: "dispose", quantity: 2, reason: "Test blocked disposal",
+  }, true, randomUUID());
+  expect(disposalConflict.status).toBe(409);
+  await disposalConflict.json();
+
+  const { response: cancelled } = await transition(winner, "cancel");
+  expect(await cancelled.json()).toEqual({ id: winner, status: "cancelled" });
+  const { response: inspected } = await operator.request(inspectionPath, "POST", { lotId: lot.id, quantity: 2 }, true, randomUUID());
+  expect(inspected.status).toBe(200);
+  await inspected.json();
+  const { response: nowUnavailable } = await transition(ids[1 - index], "approve");
+  expect(nowUnavailable.status).toBe(409);
+  await nowUnavailable.json();
+  expect(await prisma.stock.findUnique({ where: { id: stock.id }, select: { onHand: true, reserved: true } }))
+    .toEqual({ onHand: 6, reserved: 2 });
+  expect(await prisma.supplierEntry.count({ where: { supplierId: supplier.id, kind: "credit" } })).toBe(0);
+});
+
 test("quarantine claims serialize and completed inspections release only accepted stock", async () => {
   const email = bootstrapStaff();
   const role = await prisma.role.create({ data: { name: `Lot inspector ${randomUUID()}` } });

@@ -8,6 +8,7 @@ model Supplier {
   purchases Purchase[]
   entries   SupplierEntry[]
   invoices  SupplierInvoice[]
+  purchaseReturns PurchaseReturn[]
 
   @@map("suppliers")
 }

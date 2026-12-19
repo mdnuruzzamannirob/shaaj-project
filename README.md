@@ -117,6 +117,10 @@ After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory
 
 Grant an existing inspection role with `corepack pnpm --filter @shaaj/api seed:quality-control` and set `DATABASE_URL` and `QUALITY_CONTROL_ROLE`. Staff can claim and cancel quarantined units, complete a partial inspection and release accepted stock. Rejected units keep their original receipt cost in the damaged lot balance.
 
+### Supplier return claims
+
+Grant the review role with `corepack pnpm --filter @shaaj/api seed:purchase-returns`, with `DATABASE_URL` and `PURCHASE_RETURNS_ROLE` set. A request quotes credit from the original receipt lot. Approval claims units by condition, and cancellation releases the claim. Handover and actual credit posting are tracked in T-058.
+
 ### Damaged stock and disposal
 
 Grant inventory supervisors disposal permissions with `corepack pnpm --filter @shaaj/api seed:inventory-supervisor`, with `DATABASE_URL` and `INVENTORY_SUPERVISOR_ROLE` set. Marking stock damaged preserves its original receipt cost. Disposal records one stock loss in paisa.

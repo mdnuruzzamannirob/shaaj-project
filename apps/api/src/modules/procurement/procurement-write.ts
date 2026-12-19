@@ -12,9 +12,9 @@ export class ProcurementWriteError extends Error {
 }
 
 type ProcurementWrite = {
-  collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables" | "quality-control";
+  collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables" | "quality-control" | "purchase-returns";
   action: Parameters<typeof recordStaffMutation>[2];
-  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay" | "inspect" | "complete" | "cancel" | "damage";
+  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay" | "inspect" | "complete" | "cancel" | "damage" | "transition";
   targetCollection?: "receipts" | "movements" | "supplier-invoices" | "supplier-entries" | "inspections" | "damage-events";
   permission?: "quality-control.inspect";
   id?: string;

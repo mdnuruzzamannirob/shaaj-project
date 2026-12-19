@@ -84,7 +84,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-054 | Claim and complete inspection with accepted and rejected counts | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-055 | Record damaged movement and disposal with cost proof | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-056 | Carry original lot cost through warehouse transfer | M-3 | F-06 | 1–2 days | Pending | Review (transfer provenance is covered in T-047) |
-| T-057 | Create and approve supplier-return claim | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-057 | Create and approve supplier-return claim | M-3 | F-05 | 1–2 days | Pending | Review (claims, review and cancellation) |
 | T-058 | Complete supplier handover and post credit in one transaction | M-3 | F-05 | 1–2 days | Pending | To Do |
 | T-059 | Add FIFO allocation and post receipt-lot costs | M-3 | F-20 | 1–2 days | Pending | To Do |
 | T-060 | Add stock valuation by condition and warehouse | M-3 | F-20 | 1–2 days | Pending | To Do |

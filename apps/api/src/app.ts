@@ -1,3 +1,4 @@
+import { createPurchaseReturnsRouter } from "./modules/purchase-returns/purchase-returns.routes.ts";
 import { createQualityControlRouter } from "./modules/quality-control/quality-control.routes.ts";
 import { createSupplierPayablesRouter } from "./modules/supplier-payables/supplier-payables.routes.ts";
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "./modules/inventory/admin-inventory.routes.ts";
@@ -63,6 +64,7 @@ export function createApp(
   if (prisma && sessionConfig) {
     app.options(
       [
+        "/api/v1/admin/purchase-returns", "/api/v1/admin/purchase-returns/:id/actions",
         "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",
         "/api/v1/admin/quality-control/inspections/:id/cancel",
         "/api/v1/admin/inventory/damaged-stock/actions",
@@ -98,6 +100,7 @@ export function createApp(
       },
     );
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/purchase-returns", createPurchaseReturnsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/quality-control/inspections", createQualityControlRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/movements", createMovementsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/inventory", createInventoryRouter(prisma, sessionConfig));
