@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PrismaClient } from "../src/generated/prisma/client.ts";
 import { inventoryValuation } from "../src/modules/finance/services/inventory-valuation.service.ts";
+import express from "express";
+import { createFinanceRouter } from "../src/modules/finance/finance.routes.ts";
+import type { SessionConfig } from "../src/modules/auth/session.routes.ts";
 
 test("valuation sums each warehouse and preserves exact integer amounts", async () => {
   const asOf = new Date("2027-01-02T12:00:00Z");
@@ -24,4 +27,19 @@ test("valuation rejects amounts that cannot be represented exactly in JSON", asy
     { warehouseId: "a", sellable: "9007199254740992", quarantine: "0", damaged: "0", inTransit: "0", asOf: new Date() },
   ] } as unknown as PrismaClient;
   await assert.rejects(inventoryValuation(prisma), RangeError);
+});
+
+test("valuation rejects requests without a staff session", async () => {
+  const app = express();
+  app.use(createFinanceRouter({} as PrismaClient, { origins: new Map() } as SessionConfig));
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const response = await fetch(`http://127.0.0.1:${address.port}/inventory-valuation`);
+    assert.equal(response.status, 403);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });
