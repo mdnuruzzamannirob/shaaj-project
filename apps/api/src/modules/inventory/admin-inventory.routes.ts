@@ -2,7 +2,7 @@ import express from "express";
 import { z } from "zod";
 import { accessDenied, requireStaffPermission } from "../../common/middleware/permissions.middleware.ts";
 import { searchablePagination } from "../../common/schemas/pagination.schema.ts";
-import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
 import { adjustStockInput } from "./schemas/adjust-stock.schema.ts";
@@ -129,6 +129,35 @@ export function createInventoryRouter(prisma: PrismaClient, config: SessionConfi
       items: rows.map((row) => ({ ...row, available: row.onHand - row.reserved })),
       page, limit, total: aggregate._count, onHand, reserved, available: onHand - reserved,
     });
+  });
+
+  router.get("/alerts", read, async (request, response) => {
+    const parsed = stockQuery.safeParse(request.query);
+    if (!parsed.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const { q, page, limit, warehouseId, variantId } = parsed.data;
+    const warehouseMatch = warehouseId ? Prisma.sql`AND s.warehouse_id = ${warehouseId}::uuid` : Prisma.empty;
+    const variantMatch = variantId ? Prisma.sql`AND s.variant_id = ${variantId}::uuid` : Prisma.empty;
+    const skuMatch = q ? Prisma.sql`AND strpos(lower(v.sku), lower(${q})) > 0` : Prisma.empty;
+    const belowThreshold = Prisma.sql`
+      FROM stock AS s
+      JOIN warehouses AS w ON w.id = s.warehouse_id AND w.active
+      JOIN variants AS v ON v.id = s.variant_id AND v.active
+      WHERE s.on_hand - s.reserved <= s.threshold ${warehouseMatch} ${variantMatch} ${skuMatch}
+    `;
+    const [counts, items] = await prisma.$transaction([
+      prisma.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${belowThreshold}`,
+      prisma.$queryRaw`
+        SELECT s.id, s.warehouse_id AS "warehouseId", s.variant_id AS "variantId", w.code AS "warehouseCode",
+               v.sku, s.on_hand AS "onHand", s.reserved, s.threshold, s.on_hand - s.reserved AS available,
+               CASE WHEN s.on_hand = s.reserved THEN 'out_of_stock' ELSE 'low_stock' END AS severity
+        ${belowThreshold}
+        ORDER BY available ASC, v.sku ASC, s.id ASC OFFSET ${(page - 1) * limit} LIMIT ${limit}
+      `,
+    ], { isolationLevel: "RepeatableRead" });
+    response.json({ items, page, limit, total: counts[0].total });
   });
 
   router.get("/:id", read, async (request, response) => {
