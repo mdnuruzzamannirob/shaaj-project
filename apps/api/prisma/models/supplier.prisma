@@ -6,6 +6,7 @@ model Supplier {
   email     String
   active    Boolean
   purchases Purchase[]
+  entries   SupplierEntry[]
 
   @@map("suppliers")
 }

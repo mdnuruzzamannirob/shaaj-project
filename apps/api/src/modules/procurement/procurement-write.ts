@@ -14,7 +14,8 @@ export class ProcurementWriteError extends Error {
 type ProcurementWrite = {
   collection: "suppliers" | "purchases" | "warehouses" | "inventory";
   action: Parameters<typeof recordStaffMutation>[2];
-  operation: "create" | "update" | "confirm";
+  operation: "create" | "update" | "confirm" | "receive";
+  targetCollection?: "receipts";
   id?: string;
   data: object;
 };
@@ -27,8 +28,8 @@ export async function writeProcurement(
   mutate: (transaction: Prisma.TransactionClient) => Promise<{ id: string }>,
 ) {
   const { collection, operation, data } = write;
-  const scope = operation === "confirm"
-    ? `${actor.userId}:${collection}:${write.id}:confirm`
+  const scope = operation === "confirm" || operation === "receive"
+    ? `${actor.userId}:${collection}:${write.id}:${operation}`
     : `${actor.userId}:${collection}:${write.id ?? "create"}`;
   const requestHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
@@ -56,7 +57,7 @@ export async function writeProcurement(
       if (prior) await transaction.idempotency.delete({ where });
 
       const result = await mutate(transaction);
-      await recordStaffMutation(transaction, actor.userId, write.action, `${collection}/${result.id}`);
+      await recordStaffMutation(transaction, actor.userId, write.action, `${write.targetCollection ?? collection}/${result.id}`);
       await transaction.idempotency.create({
         data: { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
       });

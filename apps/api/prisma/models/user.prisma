@@ -12,6 +12,8 @@ model User {
   sessions     Session[]
   roles        UserRole[]
   auditEvents  Audit[]
+  receipts Receipt[]
+  supplierEntries SupplierEntry[]
 
   @@map("users")
 }

@@ -35,6 +35,7 @@ const auditReasons = {
   "inventory.update": "Stock threshold changed",
   "purchase.update": "Purchase draft changed",
   "purchase.confirm": "Purchase confirmed",
+  "receipt.create": "Purchase receipt posted",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

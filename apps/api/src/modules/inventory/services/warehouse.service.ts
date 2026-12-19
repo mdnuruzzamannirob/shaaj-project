@@ -28,7 +28,14 @@ export async function saveWarehouse(
       `;
       if (!warehouse) throw new ProcurementWriteError(404);
       if (await transaction.stock.findFirst({
-        where: { warehouseId: write.id, onHand: { gt: 0 } }, select,
+        where: {
+          warehouseId: write.id,
+          OR: [
+            { onHand: { gt: 0 } },
+            { lots: { some: { OR: [{ quarantineQty: { gt: 0 } }, { damagedQty: { gt: 0 } }] } } },
+          ],
+        },
+        select,
       })) throw new ProcurementWriteError(409);
     }
     return transaction.warehouse.update({ where: { id: write.id }, data, select });

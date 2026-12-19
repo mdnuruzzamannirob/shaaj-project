@@ -71,16 +71,16 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-041 | Build consent preference page and current-policy validation | M-2 | F-02 | 1–2 days | Pending | To Do |
 | T-042 | Create supplier records and history | M-3 | F-05 | 1–2 days | Pending | Review |
 | T-043 | Create draft purchases with cost lines | M-3 | F-05 | 1–2 days | Pending | Review |
-| T-044 | Confirm purchases and reject excess receipt quantities | M-3 | F-05 | 1–2 days | Pending | Review (confirmation API); receipt limits depend on warehouse, quarantine and receipt liability in T-045, T-046 and T-051 |
+| T-044 | Confirm purchases and reject excess receipt quantities | M-3 | F-05 | 1–2 days | Pending | Review |
 | T-045 | Create warehouses and sellable SKU balances | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-046 | Post counted receipts into quarantine | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-046 | Post counted receipts into quarantine | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-049 | Prove last-unit exclusion with concurrent requests | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | To Do |
-| T-051 | Write receipt liability and match supplier invoices | M-3 | F-05 | 1–2 days | Pending | To Do |
+| T-051 | Write receipt liability and match supplier invoices | M-3 | F-05 | 1–2 days | Pending | To Do (receipt liability posts with T-046; invoice matching remains) |
 | T-052 | Record verified supplier payment and allocation | M-3 | F-05 | 1–2 days | Pending | To Do |
-| T-053 | Create per-receipt stock lots and quarantine balance | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-053 | Create per-receipt stock lots and quarantine balance | M-3 | F-06 | 1–2 days | Pending | Review (quarantine lots originate in T-046) |
 | T-054 | Claim and complete inspection with accepted and rejected counts | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-055 | Record damaged movement and disposal with cost proof | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-056 | Carry original lot cost through warehouse transfer | M-3 | F-06 | 1–2 days | Pending | To Do |

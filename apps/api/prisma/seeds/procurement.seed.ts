@@ -10,6 +10,7 @@ await grantOperatorPermissions(
     "purchases.create": "Create draft purchase orders",
     "purchases.update": "Edit draft purchase orders",
     "purchases.confirm": "Confirm draft purchase orders",
+    "purchases.receive": "Post counted purchase receipts",
   },
   "Procurement permissions",
 );

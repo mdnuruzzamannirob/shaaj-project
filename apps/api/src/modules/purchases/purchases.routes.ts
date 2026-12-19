@@ -5,6 +5,8 @@ import { searchablePagination } from "../../common/schemas/pagination.schema.ts"
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { ProcurementWriteError } from "../procurement/procurement-write.ts";
+import { receivePurchase } from "./purchase-receiving.service.ts";
+import { receivePurchaseInput } from "./schemas/receive-purchase.schema.ts";
 import { confirmPurchase, saveDraftPurchase } from "./purchases.service.ts";
 import { draftPurchaseInput } from "./schemas/create-purchase.schema.ts";
 
@@ -20,7 +22,7 @@ const confirmationInput = z.strictObject({}).default({});
 const purchaseQuery = searchablePagination.extend({ status: z.string().trim().min(1).max(40).optional() });
 const selection = {
   id: true, supplierId: true, reference: true, status: true,
-  lineItems: { select: { variantId: true, quantity: true, cost: true }, orderBy: { variantId: "asc" } },
+  lineItems: { select: { id: true, variantId: true, quantity: true, cost: true }, orderBy: { variantId: "asc" } },
 } satisfies Prisma.PurchaseSelect;
 
 function toResponse(purchase: Prisma.PurchaseGetPayload<{ select: typeof selection }>) {
@@ -101,6 +103,21 @@ export function createPurchasesRouter(prisma: PrismaClient, config: SessionConfi
     }
     try {
       response.json(await confirmPurchase(prisma, response.locals.staffActor, key.data, id.data));
+    } catch (error) {
+      if (!(error instanceof ProcurementWriteError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  });
+  router.post("/:id/receipts", requireStaffPermission(prisma, config, "purchases.receive", true), json, async (request, response) => {
+    const key = idempotencyKey.safeParse(request.get("Idempotency-Key"));
+    const id = purchaseId.safeParse(request.params.id);
+    const input = receivePurchaseInput.safeParse(request.body);
+    if (!key.success || !id.success || !input.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    try {
+      response.json(await receivePurchase(prisma, response.locals.staffActor, key.data, id.data, input.data));
     } catch (error) {
       if (!(error instanceof ProcurementWriteError)) throw error;
       response.status(error.status).json(errors[error.status]);

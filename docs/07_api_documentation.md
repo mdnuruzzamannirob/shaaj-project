@@ -1112,7 +1112,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Line belongs to this purchase and count fits outstanding units; place units in quarantine and post receipt liability exactly once using frozen purchase unit cost.
+- **Validation rules** — Require a confirmed purchase, its purchase line, an active warehouse and a unique receipt reference. Count must fit outstanding units. Post an owned receipt, its quarantined lot and the supplier liability from the frozen unit cost in one transaction. Amounts must fit the signed 64-bit paisa ledger. Partial receipts keep the purchase confirmed. The final receipt sets status to received.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4228,6 +4228,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
       "reference": "PO-101",
       "lineItems": [
         {
+          "id": "1687bb88-8a3e-48e3-b7b1-3d81745ff995",
           "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
           "quantity": 10,
           "cost": 60000
@@ -4270,6 +4271,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "reference": "PO-101",
   "lineItems": [
     {
+      "id": "1687bb88-8a3e-48e3-b7b1-3d81745ff995",
       "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
       "quantity": 10,
       "cost": 60000

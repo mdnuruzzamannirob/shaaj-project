@@ -1692,6 +1692,92 @@ test("procurement creates and replaces draft cost lines atomically and rejects c
   })).toEqual([{ action: "purchase.create" }, { action: "purchase.update" }, { action: "purchase.confirm" }]);
 });
 
+test("counted receipts post owned quantities to quarantine once and reject over-receiving", async () => {
+  const email = bootstrapStaff();
+  const role = await prisma.role.create({ data: { name: `Goods receiver ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/procurement.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, PROCUREMENT_OPERATOR_ROLE: role.name },
+  });
+  execFileSync(process.execPath, ["prisma/seeds/inventory.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, INVENTORY_OPERATOR_ROLE: role.name },
+  });
+  const operator = await signInStaff(email);
+  const supplier = await prisma.supplier.create({
+    data: { name: "Receipt Supplier", phone: "+8801711001001", email: "receipt@example.test", active: true },
+  });
+  const warehouse = await prisma.warehouse.create({ data: { name: "Receipt Warehouse", code: "RECEIPT-WH", active: true } });
+  const { variants: [variant] } = await prisma.product.create({
+    data: {
+      slug: "receipt-fixture", names: { en: "Receipt Garment" }, descriptions: {}, details: {},
+      variants: { create: { sku: "RECEIPT-M", options: { size: "M" } } },
+    },
+    select: { variants: { select: { id: true } } },
+  });
+  const purchase = await prisma.purchase.create({
+    data: {
+      supplierId: supplier.id, status: "confirmed", reference: "RECEIPT-PO",
+      lineItems: { create: { variantId: variant.id, quantity: 10, cost: 60_001n } },
+    },
+    select: { id: true },
+  });
+  const purchasePath = `/api/v1/admin/purchases/${purchase.id}`;
+  const { response: found } = await operator.request(purchasePath, "GET");
+  const { lineItems: [{ id: lineId }] } = await found.json();
+  const path = `${purchasePath}/receipts`;
+  const input = { warehouseId: warehouse.id, lineId, quantity: 6, reference: "RECEIPT-FIRST" };
+  const key = randomUUID();
+
+  const { response: first } = await operator.request(path, "POST", input, true, key);
+  expect(first.status).toBe(200);
+  const recorded = await first.json();
+  expect(recorded).toMatchObject({ quantity: 6, status: "confirmed", quarantineAdded: 6 });
+
+  const { response: replay } = await operator.request(path, "POST", input, true, key);
+  expect(await replay.json()).toEqual(recorded);
+  const { response: tooMany } = await operator.request(
+    path, "POST", { ...input, quantity: 5, reference: "RECEIPT-EXCESS" }, true, randomUUID(),
+  );
+  expect(tooMany.status).toBe(409);
+  await tooMany.json();
+
+  const attempts = await Promise.all(["RECEIPT-FINAL-A", "RECEIPT-FINAL-B"].map((reference) =>
+    operator.request(path, "POST", { ...input, quantity: 4, reference }, true, randomUUID())));
+  expect(attempts.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  for (const { response } of attempts) {
+    const body = await response.json();
+    if (response.ok) expect(body).toMatchObject({ quantity: 4, status: "received", quarantineAdded: 4 });
+  }
+
+  const balance = await prisma.stock.findUniqueOrThrow({
+    where: { warehouseId_variantId: { warehouseId: warehouse.id, variantId: variant.id } },
+    select: { onHand: true, reserved: true, lots: {
+      select: { unitCost: true, sellableQty: true, quarantineQty: true }, orderBy: { quarantineQty: "desc" },
+    } },
+  });
+  expect(balance).toEqual({
+    onHand: 0, reserved: 0,
+    lots: [
+      { unitCost: 60_001n, sellableQty: 0, quarantineQty: 6 },
+      { unitCost: 60_001n, sellableQty: 0, quarantineQty: 4 },
+    ],
+  });
+  expect(await prisma.supplierEntry.findMany({
+    where: { supplierId: supplier.id }, orderBy: { amount: "desc" }, select: { kind: true, amount: true },
+  })).toEqual([{ kind: "receipt", amount: 360_006n }, { kind: "receipt", amount: 240_004n }]);
+  expect(await prisma.purchase.findUnique({ where: { id: purchase.id }, select: { status: true } }))
+    .toEqual({ status: "received" });
+  expect(await prisma.audit.count({ where: { target: `receipts/${recorded.id}`, action: "receipt.create" } })).toBe(1);
+
+  const { response: closeWarehouse } = await operator.request(
+    `/api/v1/admin/warehouses/${warehouse.id}`, "PATCH", { active: false }, true, randomUUID(),
+  );
+  expect(closeWarehouse.status).toBe(409);
+  await closeWarehouse.json();
+});
+
 test("procurement staff keep idempotent supplier records and scoped purchase history after deactivation", async () => {
   const email = bootstrapStaff();
   const path = "/api/v1/admin/suppliers";
