@@ -9,6 +9,7 @@ model Variant {
   price     Price?
   purchaseLines PurchaseLine[]
   stock         Stock[]
+  orderLines    OrderLine[]
 
   @@unique([productId, options])
   @@map("variants")
