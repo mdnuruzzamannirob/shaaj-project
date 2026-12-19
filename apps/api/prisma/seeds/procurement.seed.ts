@@ -6,7 +6,9 @@ await grantOperatorPermissions(
     "suppliers.read": "Read supplier contacts",
     "suppliers.create": "Create supplier contacts",
     "suppliers.update": "Edit supplier contacts",
-    "purchases.read": "Read purchase history",
+    "purchases.read": "Read purchase orders and history",
+    "purchases.create": "Create draft purchase orders",
+    "purchases.update": "Edit draft purchase orders",
   },
   "Procurement permissions",
 );
