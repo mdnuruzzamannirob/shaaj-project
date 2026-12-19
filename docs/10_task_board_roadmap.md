@@ -74,7 +74,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-044 | Confirm purchases and reject excess receipt quantities | M-3 | F-05 | 1–2 days | Pending | Review |
 | T-045 | Create warehouses and sellable SKU balances | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-046 | Post counted receipts into quarantine | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-049 | Prove last-unit exclusion with concurrent requests | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | To Do |
@@ -83,7 +83,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-053 | Create per-receipt stock lots and quarantine balance | M-3 | F-06 | 1–2 days | Pending | Review (quarantine lots originate in T-046) |
 | T-054 | Claim and complete inspection with accepted and rejected counts | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-055 | Record damaged movement and disposal with cost proof | M-3 | F-06 | 1–2 days | Pending | To Do |
-| T-056 | Carry original lot cost through warehouse transfer | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-056 | Carry original lot cost through warehouse transfer | M-3 | F-06 | 1–2 days | Pending | Review (transfer provenance is covered in T-047) |
 | T-057 | Create and approve supplier-return claim | M-3 | F-05 | 1–2 days | Pending | To Do |
 | T-058 | Complete supplier handover and post credit in one transaction | M-3 | F-05 | 1–2 days | Pending | To Do |
 | T-059 | Add FIFO allocation and post receipt-lot costs | M-3 | F-20 | 1–2 days | Pending | To Do |
