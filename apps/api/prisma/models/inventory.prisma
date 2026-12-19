@@ -10,6 +10,7 @@ model Stock {
   variant     Variant   @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lots        StockLot[]
   movements   Movement[]
+  reservations Reservation[]
 
   @@unique([warehouseId, variantId])
   @@index([variantId])
@@ -60,4 +61,20 @@ model Movement {
   @@index([staffId])
   @@index([reference])
   @@map("movements")
+}
+
+model Reservation {
+  id        String    @id @default(uuid()) @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lineId    String    @map("line_id") @db.Uuid
+  stockId   String    @map("stock_id") @db.Uuid
+  quantity  Int
+  status    String
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz
+  line      OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stock     Stock     @relation(fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([lineId])
+  @@index([stockId])
+  @@map("reservations")
 }

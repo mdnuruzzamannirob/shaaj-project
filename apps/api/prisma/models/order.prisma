@@ -1,0 +1,39 @@
+model Order {
+  id        String       @id @default(uuid()) @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  number    String       @unique
+  status    String
+  expiresAt DateTime?    @map("expires_at") @db.Timestamptz
+  lines     OrderLine[]
+  events    OrderEvent[]
+
+  @@index([status, expiresAt, id])
+  @@map("orders")
+}
+
+model OrderLine {
+  id           String        @id @default(uuid()) @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  orderId      String        @map("order_id") @db.Uuid
+  variantId    String        @map("variant_id") @db.Uuid
+  quantity     Int
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant      Variant       @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reservations Reservation[]
+
+  @@index([orderId])
+  @@index([variantId])
+  @@map("order_lines")
+}
+
+model OrderEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  orderId   String   @map("order_id") @db.Uuid
+  status    String
+  reason    String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId])
+  @@map("order_events")
+}

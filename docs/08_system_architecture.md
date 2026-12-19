@@ -41,7 +41,7 @@ flowchart TD
 | Store | Localized catalog and checkout | Next.js | Node container |
 | Admin | Restricted business operations | React and Vite | Static host |
 | API | One modular monolith for access, pricing and orders | Express.js on Node.js | Node container |
-| Worker and relay | Retry committed work, expire holds, reconcile COD, send authorized reminders and run retention jobs | BullMQ and scheduler service | API codebase, worker process |
+| Worker and relay | Expire unpaid stock holds from PostgreSQL. Committed work retries, COD reconciliation, authorized reminders and retention jobs are planned. | Database-backed hold polling; BullMQ is planned for queued jobs | API codebase, worker process |
 | Database | Durable records, outbox and deduplication | PostgreSQL | Private DB service |
 | Cache and queues | Ephemeral catalog reads and work delivery | Redis | Private cache service |
 | External adapters | Payments, couriers, images, messages and error monitoring | DOC-04 providers | Provider networks |

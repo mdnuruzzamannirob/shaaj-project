@@ -12,6 +12,7 @@ export default defineConfig({
       "test/integration/health.integration-spec.ts",
       "test/integration/mail.integration-spec.ts",
       "test/integration/locations.integration-spec.ts",
+      "test/integration/stock-reservation.integration-spec.ts",
     ],
   },
 });

@@ -75,7 +75,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-045 | Create warehouses and sellable SKU balances | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-046 | Post counted receipts into quarantine | M-3 | F-06 | 1–2 days | Pending | Review |
 | T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | To Do |
+| T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | Review (order-line foundation and worker; checkout calls reservations in T-068) |
 | T-049 | Prove last-unit exclusion with concurrent requests | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | To Do |
 | T-051 | Write receipt liability and match supplier invoices | M-3 | F-05 | 1–2 days | Pending | To Do (receipt liability posts with T-046; invoice matching remains) |
