@@ -22,6 +22,7 @@
     "seed:quality-control": "node --env-file-if-exists=.env prisma/seeds/quality-control.seed.ts",
     "seed:inventory-supervisor": "node --env-file-if-exists=.env prisma/seeds/inventory-supervisor.seed.ts",
     "seed:inventory": "node --env-file-if-exists=.env prisma/seeds/inventory.seed.ts",
+    "seed:finance": "node --env-file-if-exists=.env prisma/seeds/finance.seed.ts",
     "seed:procurement": "node --env-file-if-exists=.env prisma/seeds/procurement.seed.ts",
     "seed:catalog": "node --env-file-if-exists=.env prisma/seeds/catalog.seed.ts"
   },

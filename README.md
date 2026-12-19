@@ -113,6 +113,8 @@ Grant an existing finance role invoice permissions with `corepack pnpm --filter 
 
 After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory` with `DATABASE_URL` and `INVENTORY_OPERATOR_ROLE` set for an existing staff role. The inventory API reports sellable on-hand, reserved and available units. Staff can edit thresholds. Stock quantities change through their inventory workflows.
 
+Grant inventory valuation access with `corepack pnpm --filter @shaaj/api seed:finance`, setting `DATABASE_URL` and `FINANCE_READER_ROLE` to an existing staff role. The finance endpoint reports receipt-lot cost by warehouse and condition, plus outstanding shipment cost attributed to its originating warehouse. Delivery and return lifecycle updates are planned separately.
+
 ### Quality-control inspections
 
 Grant an existing inspection role with `corepack pnpm --filter @shaaj/api seed:quality-control` and set `DATABASE_URL` and `QUALITY_CONTROL_ROLE`. Staff can claim and cancel quarantined units, complete a partial inspection and release accepted stock. Rejected units keep their original receipt cost in the damaged lot balance.

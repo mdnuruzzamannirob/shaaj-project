@@ -13,6 +13,7 @@ export default defineConfig({
       "test/integration/mail.integration-spec.ts",
       "test/integration/locations.integration-spec.ts",
       "test/integration/stock-reservation.integration-spec.ts",
+      "test/integration/inventory-valuation.integration-spec.ts",
     ],
   },
 });
