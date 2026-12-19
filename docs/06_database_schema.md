@@ -764,7 +764,7 @@ Keep consumed digests until the session family expires so that a replay can revo
 | reference | text | No | Required | — | Unique | External or business identifier |
 | status | text | No | Required | — | — | Supplier commitment state |
 
-**Indexes** — Primary key, supplier_id, unique reference.
+**Indexes** — Primary key, (supplier_id, created_at, id), unique reference.
 
 **On delete / update** — Restrict referenced keys.
 

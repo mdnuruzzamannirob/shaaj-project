@@ -101,6 +101,10 @@ Grant catalog editor permissions to an existing role with `corepack pnpm --filte
 
 Configure `S3_BUCKET` and `S3_PUBLIC_BASE_URL` for WebP renditions. The API uses the AWS credential chain or the S3-compatible endpoint and credentials supplied in the environment. Grant the catalog editor role permission to upload. The API accepts JPEG, PNG and WebP data URLs up to 5 MiB and writes metadata after both renditions are stored.
 
+### Supplier procurement
+
+After applying migrations, grant supplier and purchase history permissions to an existing procurement role with `corepack pnpm --filter @shaaj/api seed:procurement`. Set `DATABASE_URL` and `PROCUREMENT_OPERATOR_ROLE`. Staff can maintain contacts and view the supplier's purchase history after deactivation.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
