@@ -8,6 +8,7 @@ model Variant {
   active    Boolean  @default(true)
   price     Price?
   purchaseLines PurchaseLine[]
+  stock         Stock[]
 
   @@unique([productId, options])
   @@map("variants")

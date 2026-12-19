@@ -12,7 +12,7 @@ export class ProcurementWriteError extends Error {
 }
 
 type ProcurementWrite = {
-  collection: "suppliers" | "purchases";
+  collection: "suppliers" | "purchases" | "warehouses" | "inventory";
   action: Parameters<typeof recordStaffMutation>[2];
   operation: "create" | "update" | "confirm";
   id?: string;

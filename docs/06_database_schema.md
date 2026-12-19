@@ -836,11 +836,11 @@ Keep consumed digests until the session family expires so that a replay can revo
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | warehouse_id | uuid | No | Required | FK | Index | References warehouses.id |
 | variant_id | uuid | No | Required | FK | Index | References variants.id |
-| on_hand | integer | No | Required | — | ≥ 0 | On hand |
-| reserved | integer | No | Required | — | ≥ 0 | Reserved |
-| threshold | integer | No | Required | — | ≥ 0 | Threshold |
+| on_hand | integer | No | 0 | — | ≥ 0 | Sellable on hand |
+| reserved | integer | No | 0 | — | Between zero and on_hand | Reserved |
+| threshold | integer | No | 0 | — | ≥ 0 | Threshold |
 
-**Indexes** — Primary key, warehouse_id, variant_id, unique (warehouse_id, variant_id).
+**Indexes** — Primary key, variant_id, unique (warehouse_id, variant_id).
 
 **On delete / update** — Restrict referenced keys.
 

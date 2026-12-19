@@ -1,3 +1,4 @@
+import { createInventoryRouter, createWarehousesRouter } from "./modules/inventory/admin-inventory.routes.ts";
 import { createPurchasesRouter } from "./modules/purchases/purchases.routes.ts";
 import { createSuppliersRouter } from "./modules/suppliers/suppliers.routes.ts";
 import { createSearchRouter } from "./modules/search/search.routes.ts";
@@ -60,6 +61,7 @@ export function createApp(
   if (prisma && sessionConfig) {
     app.options(
       [
+        "/api/v1/admin/inventory", "/api/v1/admin/inventory/:id", "/api/v1/admin/warehouses", "/api/v1/admin/warehouses/:id",
         "/api/v1/admin/purchases", "/api/v1/admin/purchases/:id", "/api/v1/admin/purchases/:id/confirm",
         "/api/v1/admin/suppliers", "/api/v1/admin/suppliers/:id",
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
@@ -89,6 +91,8 @@ export function createApp(
       },
     );
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/inventory", createInventoryRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/warehouses", createWarehousesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/purchases", createPurchasesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/suppliers", createSuppliersRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/roles", createRolesRouter(prisma, sessionConfig));

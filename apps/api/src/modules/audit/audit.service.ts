@@ -30,6 +30,9 @@ const auditReasons = {
   "supplier.create": "Supplier created",
   "supplier.update": "Supplier changed",
   "purchase.create": "Purchase draft created",
+  "warehouse.create": "Warehouse created",
+  "warehouse.update": "Warehouse changed",
+  "inventory.update": "Stock threshold changed",
   "purchase.update": "Purchase draft changed",
   "purchase.confirm": "Purchase confirmed",
 } as const;

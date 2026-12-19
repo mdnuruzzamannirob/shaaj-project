@@ -4,6 +4,7 @@ import { productNameMatches } from "../products/repositories/product-name.reposi
 type SearchFilters = {
   q: string;
   listing?: "sale" | "new-arrivals";
+  available?: boolean;
   size?: string;
   color?: string;
   category?: string;
@@ -28,7 +29,7 @@ const order = {
 };
 
 export async function searchProducts(prisma: PrismaClient, filters: SearchFilters) {
-  const { q, listing, size, color, category, minPrice, maxPrice, sort, page, limit } = filters;
+  const { q, listing, available, size, color, category, minPrice, maxPrice, sort, page, limit } = filters;
   const name = q ? Prisma.sql`AND ${productNameMatches(q)}` : Prisma.empty;
   const sizeMatch = size ? Prisma.sql`AND lower(normalize(v.options->>'size')) = lower(${size.normalize("NFC")})` : Prisma.empty;
   const colorMatch = color ? Prisma.sql`AND lower(normalize(v.options->>'color')) = lower(${color.normalize("NFC")})` : Prisma.empty;
@@ -41,6 +42,12 @@ export async function searchProducts(prisma: PrismaClient, filters: SearchFilter
     )
   ` : Prisma.empty;
 
+  const availabilityMatch = available === undefined ? Prisma.empty : Prisma.sql`
+    AND EXISTS (
+      SELECT 1 FROM stock AS s JOIN warehouses AS w ON w.id = s.warehouse_id AND w.active
+      WHERE s.variant_id = v.id AND s.on_hand > s.reserved
+    ) = ${available}
+  `;
   const saleMatch = listing === "sale" ? Prisma.sql`AND sale_window.on_sale` : Prisma.empty;
 
   const candidates = Prisma.sql`
@@ -55,7 +62,7 @@ export async function searchProducts(prisma: PrismaClient, filters: SearchFilter
     CROSS JOIN LATERAL (
       SELECT CASE WHEN sale_window.on_sale THEN pr.sale ELSE pr.regular END AS price
     ) AS amount
-    WHERE ${visible} ${name} ${categoryMatch} ${sizeMatch} ${colorMatch} ${minimum} ${maximum} ${saleMatch}
+    WHERE ${visible} ${name} ${categoryMatch} ${sizeMatch} ${colorMatch} ${minimum} ${maximum} ${saleMatch} ${availabilityMatch}
     GROUP BY p.id
   `;
 

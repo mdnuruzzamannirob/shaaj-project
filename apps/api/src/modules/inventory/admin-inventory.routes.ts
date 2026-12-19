@@ -1,0 +1,157 @@
+import express from "express";
+import { z } from "zod";
+import { accessDenied, requireStaffPermission } from "../../common/middleware/permissions.middleware.ts";
+import { searchablePagination } from "../../common/schemas/pagination.schema.ts";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
+import type { SessionConfig } from "../auth/session.routes.ts";
+import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
+import { createWarehouseInput, updateWarehouseInput } from "./schemas/create-warehouse.schema.ts";
+import { saveWarehouse } from "./services/warehouse.service.ts";
+
+const errors = {
+  400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
+  403: accessDenied,
+  404: { error: { code: "NOT_FOUND", message: "Record unavailable" } },
+  409: { error: { code: "CONFLICT", message: "Refresh before retrying" } },
+};
+const idInput = z.uuid().transform((id) => id.toLowerCase());
+const keyInput = z.string().trim().min(1).max(100);
+const thresholdInput = z.strictObject({ threshold: z.int().min(0).max(2_147_483_647) });
+const stockQuery = searchablePagination.extend({ warehouseId: idInput.optional(), variantId: idInput.optional() });
+const warehouseSelection = { id: true, name: true, code: true, active: true } as const;
+const stockSelection = {
+  id: true, warehouseId: true, variantId: true, onHand: true, reserved: true, threshold: true,
+} as const;
+const warehouseWrite = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("create"), data: createWarehouseInput }),
+  z.object({ operation: z.literal("update"), id: idInput, data: updateWarehouseInput }),
+]);
+
+function textContains(value: string) {
+  return { contains: value.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+}
+
+export function createWarehousesRouter(prisma: PrismaClient, config: SessionConfig): express.Router {
+  const router = express.Router();
+  const read = requireStaffPermission(prisma, config, "warehouses.read");
+
+  router.get("/", read, async (request, response) => {
+    const parsed = searchablePagination.safeParse(request.query);
+    if (!parsed.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const { q, page, limit } = parsed.data;
+    const match = textContains(q);
+    const where = q ? { OR: [{ name: match }, { code: match }] } : {};
+    const [total, items] = await prisma.$transaction([
+      prisma.warehouse.count({ where }),
+      prisma.warehouse.findMany({
+        where, select: warehouseSelection, orderBy: { code: "asc" }, skip: (page - 1) * limit, take: limit,
+      }),
+    ], { isolationLevel: "RepeatableRead" });
+    response.json({ items, page, limit, total });
+  });
+
+  router.get("/:id", read, async (request, response) => {
+    const id = idInput.safeParse(request.params.id);
+    if (!id.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const warehouse = await prisma.warehouse.findUnique({ where: { id: id.data }, select: warehouseSelection });
+    if (!warehouse) {
+      response.status(404).json(errors[404]);
+      return;
+    }
+    response.json(warehouse);
+  });
+
+  function write(operation: "create" | "update"): express.RequestHandler {
+    return async (request, response) => {
+      const key = keyInput.safeParse(request.get("Idempotency-Key"));
+      const input = warehouseWrite.safeParse({ operation, id: request.params.id, data: request.body });
+      if (!key.success || !input.success) {
+        response.status(400).json(errors[400]);
+        return;
+      }
+      try {
+        response.json(await saveWarehouse(prisma, response.locals.staffActor, key.data, input.data));
+      } catch (error) {
+        if (!(error instanceof ProcurementWriteError)) throw error;
+        response.status(error.status).json(errors[error.status]);
+      }
+    };
+  }
+
+  const json = express.json({ limit: "8kb" });
+  router.post("/", requireStaffPermission(prisma, config, "warehouses.create", true), json, write("create"));
+  router.patch("/:id", requireStaffPermission(prisma, config, "warehouses.update", true), json, write("update"));
+  return router;
+}
+
+export function createInventoryRouter(prisma: PrismaClient, config: SessionConfig): express.Router {
+  const router = express.Router();
+  const read = requireStaffPermission(prisma, config, "inventory.read");
+
+  router.get("/", read, async (request, response) => {
+    const parsed = stockQuery.safeParse(request.query);
+    if (!parsed.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const { q, page, limit, warehouseId, variantId } = parsed.data;
+    const where: Prisma.StockWhereInput = {
+      warehouseId, variantId,
+      ...(q ? { variant: { sku: textContains(q) } } : {}),
+    };
+    const [aggregate, rows] = await prisma.$transaction([
+      prisma.stock.aggregate({ where, _sum: { onHand: true, reserved: true }, _count: true }),
+      prisma.stock.findMany({
+        where, select: stockSelection, orderBy: [{ warehouseId: "asc" }, { variantId: "asc" }],
+        skip: (page - 1) * limit, take: limit,
+      }),
+    ], { isolationLevel: "RepeatableRead" });
+    const onHand = aggregate._sum.onHand ?? 0;
+    const reserved = aggregate._sum.reserved ?? 0;
+    response.json({
+      items: rows.map((row) => ({ ...row, available: row.onHand - row.reserved })),
+      page, limit, total: aggregate._count, onHand, reserved, available: onHand - reserved,
+    });
+  });
+
+  router.get("/:id", read, async (request, response) => {
+    const id = idInput.safeParse(request.params.id);
+    if (!id.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const stock = await prisma.stock.findUnique({ where: { id: id.data }, select: stockSelection });
+    if (!stock) {
+      response.status(404).json(errors[404]);
+      return;
+    }
+    response.json({ ...stock, available: stock.onHand - stock.reserved });
+  });
+
+  router.patch("/:id", requireStaffPermission(prisma, config, "inventory.update", true), express.json({ limit: "8kb" }), async (request, response) => {
+    const key = keyInput.safeParse(request.get("Idempotency-Key"));
+    const id = idInput.safeParse(request.params.id);
+    const input = thresholdInput.safeParse(request.body);
+    if (!key.success || !id.success || !input.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    try {
+      response.json(await writeProcurement(prisma, response.locals.staffActor, key.data, {
+        collection: "inventory", action: "inventory.update", operation: "update", id: id.data, data: input.data,
+      }, (transaction) => transaction.stock.update({
+        where: { id: id.data }, data: input.data, select: { id: true },
+      })));
+    } catch (error) {
+      if (!(error instanceof ProcurementWriteError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  });
+  return router;
+}

@@ -967,7 +967,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — All selected options and effective price bounds must match the same active priced SKU. Category uses a slug. Price bounds are integer paisa. Supported sort values are newest, price-asc and price-desc. Requests with an availability filter return 503 until sellable inventory is connected.
+- **Validation rules** — All selected options and effective price bounds must match the same active priced SKU. Category uses a slug. Price bounds are integer paisa. Supported sort values are newest, price-asc and price-desc. Availability matches the same SKU as the other filters. Use `available=true` when a matching SKU has more sellable on-hand than reserved units in at least one active warehouse. Use `available=false` to match SKUs without free units in active warehouses.
 - **Listings** — Use `listing=sale` for products with an active matching SKU whose discounted price is in effect. Sale windows include the start and exclude the end. The response price is the lowest matching sale price. Use `listing=new-arrivals` to page through visible products in descending publication order, with slug as the tie-breaker. New arrivals uses `sort=newest` and has no age cutoff.
 - **Idempotent?** Yes, read only.
 
@@ -976,7 +976,6 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 503 | UNAVAILABLE | Stock availability filtering is unavailable | Sellable inventory is disconnected |
 
 ### API-020
 
@@ -4382,7 +4381,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Auth / Role** — Staff session · inventory.read
 - **Path parameters** — None
-- **Query parameters** — q, page, limit
+- **Query parameters** — q, warehouseId, variantId, page, limit
 
 **Request body** — None.
 
@@ -4397,8 +4396,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
       "onHand": 5,
       "reserved": 1,
       "threshold": 2,
-      "quarantine": 2,
-      "damaged": 1
+      "available": 4
     }
   ],
   "page": 1,
@@ -4410,7 +4408,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Filter authorized balances by warehouse, variant or SKU before pagination. Availability is sellable on-hand minus reserved. Totals cover all matching balances. Quarantine and damage quantities are tracked by the later receiving and inspection workflows.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4438,7 +4436,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "threshold": 2,
   "onHand": 5,
-  "reserved": 1
+  "reserved": 1,
+  "available": 4
 }
 ```
 
@@ -4485,7 +4484,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+| 409 | CONFLICT | Refresh before retrying | Changed retry body |
 
 ### API-113
 
@@ -4503,7 +4502,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "name": "Navy shirt",
+      "name": "Dhaka Stock",
       "code": "DHA",
       "active": true
     }
@@ -4514,7 +4513,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Filter by warehouse name or code before pagination. Results are ordered by code.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4538,7 +4537,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "name": "Navy shirt",
+  "name": "Dhaka Stock",
   "code": "DHA",
   "active": true
 }
@@ -4566,7 +4565,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body**
 ```json
 {
-  "name": "Navy shirt",
+  "name": "Dhaka Stock",
   "code": "DHA",
   "active": true
 }
@@ -4579,7 +4578,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Prevent closing a site with stock.
+- **Validation rules** — Require a unique code, a name and active status. Codes are normalized to uppercase.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4601,7 +4600,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body**
 ```json
 {
-  "name": "Navy shirt",
+  "name": "Dhaka Stock",
   "code": "DHA",
   "active": true
 }
@@ -4614,7 +4613,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Prevent closing a site with stock.
+- **Validation rules** — Accept one or more warehouse fields. A warehouse with stock on hand cannot be deactivated.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
