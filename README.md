@@ -105,6 +105,10 @@ Configure `S3_BUCKET` and `S3_PUBLIC_BASE_URL` for WebP renditions. The API uses
 
 After applying migrations, grant supplier and purchase history permissions to an existing procurement role with `corepack pnpm --filter @shaaj/api seed:procurement`. Set `DATABASE_URL` and `PROCUREMENT_OPERATOR_ROLE`. Staff can maintain contacts and view the supplier's purchase history after deactivation. They can create and revise purchase drafts with SKU quantities and unit costs in paisa.
 
+### Supplier invoice matching
+
+Grant an existing finance role invoice permissions with `corepack pnpm --filter @shaaj/api seed:supplier-payables`. Set `DATABASE_URL` and `SUPPLIER_PAYABLES_ROLE`. Match invoices to the same supplier's posted receipt liabilities in exact paisa. Each receipt may be linked once.
+
 ### Warehouse inventory
 
 After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory` with `DATABASE_URL` and `INVENTORY_OPERATOR_ROLE` set for an existing staff role. The inventory API reports sellable on-hand, reserved and available units. Staff can edit thresholds. Stock quantities change through their inventory workflows.
