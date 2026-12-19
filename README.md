@@ -115,6 +115,8 @@ After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory
 
 Grant inventory valuation access with `corepack pnpm --filter @shaaj/api seed:finance`, setting `DATABASE_URL` and `FINANCE_READER_ROLE` to an existing staff role. The finance endpoint reports receipt-lot cost by warehouse and condition, plus outstanding shipment cost attributed to its originating warehouse. Delivery and return lifecycle updates are planned separately.
 
+Grant delivery configuration access with `corepack pnpm --filter @shaaj/api seed:shipping`, setting `DATABASE_URL` and `SHIPPING_OPERATOR_ROLE` for an existing staff role. Staff can map locations to zones and configure delivery methods and fees. Public lookup requires an active location and resolves the nearest mapped ancestor; an inactive zone blocks delivery for its mapped area. Prices are in paisa. Configure actual coverage and prices before using this API for checkout.
+
 ### Quality-control inspections
 
 Grant an existing inspection role with `corepack pnpm --filter @shaaj/api seed:quality-control` and set `DATABASE_URL` and `QUALITY_CONTROL_ROLE`. Staff can claim and cancel quarantined units, complete a partial inspection and release accepted stock. Rejected units keep their original receipt cost in the damaged lot balance.

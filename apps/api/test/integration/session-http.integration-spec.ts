@@ -2511,3 +2511,55 @@ test("catalog listings browse current sales and paginate the most recently publi
   expect(wrongSort.status).toBe(400);
   await wrongSort.json();
 });
+
+test("delivery zones enforce coverage uniqueness and expose eligible location rates", async () => {
+  const email = bootstrapStaff();
+  const role = await prisma.role.create({ data: { name: `Shipping operator ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/shipping.seed.ts"], {
+    encoding: "utf8", env: { ...process.env, DATABASE_URL: connectionString, SHIPPING_OPERATOR_ROLE: role.name },
+  });
+  const operator = await signInStaff(email);
+  const division = await prisma.location.create({ data: { code: "96", level: "division", name: "Fixture division" } });
+  const district = await prisma.location.create({ data: { code: "9601", level: "district", name: "Fixture district", parentId: division.id, parentCode: division.code } });
+  const upazila = await prisma.location.create({ data: { code: "96010001", level: "upazila", name: "Fixture upazila", parentId: district.id, parentCode: district.code } });
+  const zones = "/api/v1/admin/zones";
+  const methods = "/api/v1/admin/shipping-methods";
+  const zoneInput = { name: "Regional", active: true, locationIds: [division.id] };
+  const retryKey = randomUUID();
+  const created = await operator.request(zones, "POST", zoneInput, true, retryKey);
+  expect(created.response.status).toBe(200);
+  const zone = await created.response.json();
+  const replay = await operator.request(zones, "POST", zoneInput, true, retryKey);
+  expect(await replay.response.json()).toEqual(zone);
+  const conflict = await operator.request(zones, "POST", { ...zoneInput, name: "Other" }, true, retryKey);
+  expect(conflict.response.status).toBe(409);
+  const duplicate = await operator.request(zones, "POST", { ...zoneInput, name: "Duplicate" }, true, randomUUID());
+  expect(duplicate.response.status).toBe(409);
+  const method = await operator.request(methods, "POST", { zoneId: zone.id, name: "Standard", carrier: "Manual", fee: 5000, active: true }, true, randomUUID());
+  expect(method.response.status).toBe(200);
+  const methodId = (await method.response.json()).id;
+  const publicMethods = `/api/v1/shipping-methods?locationId=${upazila.id}`;
+  const listed = await browser(webOrigin).request(publicMethods, "GET");
+  expect(await listed.response.json()).toMatchObject({ total: 1, items: [{ id: methodId, fee: 5000 }] });
+  const nearer = await operator.request(zones, "POST", { name: "Local", active: false, locationIds: [district.id] }, true, randomUUID());
+  expect(nearer.response.status).toBe(200);
+  const nearerZone = await nearer.response.json();
+  const blocked = await browser(webOrigin).request(publicMethods, "GET");
+  expect(await blocked.response.json()).toMatchObject({ total: 0, items: [] });
+  const conflictingEdit = await operator.request(`${zones}/${nearerZone.id}`, "PATCH", { locationIds: [division.id] }, true, randomUUID());
+  expect(conflictingEdit.response.status).toBe(409);
+  const stillBlocked = await browser(webOrigin).request(publicMethods, "GET");
+  expect(await stillBlocked.response.json()).toMatchObject({ total: 0 });
+  const removeLocal = await operator.request(`${zones}/${nearerZone.id}`, "PATCH", { locationIds: [] }, true, randomUUID());
+  expect(removeLocal.response.status).toBe(200);
+  const changeFee = await operator.request(`${methods}/${methodId}`, "PATCH", { fee: 7500 }, true, randomUUID());
+  expect(changeFee.response.status).toBe(200);
+  const repriced = await browser(webOrigin).request(publicMethods, "GET");
+  expect(await repriced.response.json()).toMatchObject({ total: 1, items: [{ id: methodId, fee: 7500 }] });
+  const denied = await browser(adminOrigin).request(zones, "GET");
+  expect(denied.response.status).toBe(403);
+  const badFee = await operator.request(methods, "POST", { zoneId: zone.id, name: "Invalid", carrier: "Manual", fee: -1, active: true }, true, randomUUID());
+  expect(badFee.response.status).toBe(400);
+  expect(await prisma.audit.count({ where: { target: `zones/${zone.id}`, action: "zone.create" } })).toBe(1);
+});

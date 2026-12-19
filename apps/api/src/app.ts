@@ -1,5 +1,6 @@
 import { createPurchaseReturnsRouter } from "./modules/purchase-returns/purchase-returns.routes.ts";
 import { createFinanceRouter } from "./modules/finance/finance.routes.ts";
+import { createShippingAdminRouter, createShippingMethodsRouter } from "./modules/shipping/shipping.routes.ts";
 import { createQualityControlRouter } from "./modules/quality-control/quality-control.routes.ts";
 import { createSupplierPayablesRouter } from "./modules/supplier-payables/supplier-payables.routes.ts";
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "./modules/inventory/admin-inventory.routes.ts";
@@ -53,6 +54,7 @@ export function createApp(
   app.use(requestId, createRequestLogger());
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
   if (prisma) {
+    app.use("/api/v1/shipping-methods", createShippingMethodsRouter(prisma));
     app.use("/api/v1/settings", createSettingsRouter(prisma));
     app.use("/api/v1/locations", createLocationsRouter(prisma));
     app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
@@ -66,6 +68,7 @@ export function createApp(
     app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
     app.options(
       [
+        "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",
         "/api/v1/admin/purchase-returns", "/api/v1/admin/purchase-returns/:id/actions",
         "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",
         "/api/v1/admin/quality-control/inspections/:id/cancel",
@@ -106,6 +109,8 @@ export function createApp(
     app.use("/api/v1/admin/quality-control/inspections", createQualityControlRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/movements", createMovementsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/inventory", createInventoryRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/zones", createShippingAdminRouter(prisma, sessionConfig, "zones"));
+    app.use("/api/v1/admin/shipping-methods", createShippingAdminRouter(prisma, sessionConfig, "shipping-methods"));
     app.use("/api/v1/admin/warehouses", createWarehousesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/purchases", createPurchasesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/supplier-payables", createSupplierPayablesRouter(prisma, sessionConfig));
