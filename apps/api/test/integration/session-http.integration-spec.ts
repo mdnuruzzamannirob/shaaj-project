@@ -1818,6 +1818,87 @@ test("procurement creates and replaces draft cost lines atomically and rejects c
   })).toEqual([{ action: "purchase.create" }, { action: "purchase.update" }, { action: "purchase.confirm" }]);
 });
 
+test("supplier invoice matching uses exact receipt liabilities without posting them twice", async () => {
+  const email = bootstrapStaff();
+  const staff = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  const role = await prisma.role.create({ data: { name: `Invoice verifier ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/supplier-payables.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, SUPPLIER_PAYABLES_ROLE: role.name },
+  });
+  const operator = await signInStaff(email);
+  const path = "/api/v1/admin/supplier-payables/invoices";
+  const supplier = await prisma.supplier.create({
+    data: { name: "Invoice Supplier", phone: "+8801711001010", email: "invoice@example.test", active: true },
+  });
+  const other = await prisma.supplier.create({
+    data: { name: "Other Invoice Supplier", phone: "+8801711001011", email: "other-invoice@example.test", active: true },
+  });
+  const warehouse = await prisma.warehouse.create({
+    data: { name: "Invoice Warehouse", code: "INVOICE-WH", active: true },
+  });
+  const purchase = await prisma.purchase.create({
+    data: { supplierId: supplier.id, status: "received", reference: "INVOICE-PO" },
+  });
+  const date = new Date("2026-12-19T12:00:00Z");
+  const receiptIds = [];
+  for (const [index, amount] of [360_006n, 240_004n].entries()) {
+    const reference = `INVOICE-RECEIPT-${index}`;
+    const receipt = await prisma.receipt.create({
+      data: {
+        purchaseId: purchase.id, warehouseId: warehouse.id, staffId: staff.id, reference, receivedAt: date,
+        entries: { create: {
+          supplierId: supplier.id, kind: "receipt", amount, reference, eventKey: reference, occurredAt: date,
+        } },
+      },
+      select: { id: true },
+    });
+    receiptIds.push(receipt.id);
+  }
+
+  const input = { supplierId: supplier.id, reference: "INV-COUNTED", receiptIds, total: 600_010, invoicedAt: "2026-12-19" };
+  const { response: noGrant } = await browser(adminOrigin).request(path, "GET");
+  expect(noGrant.status).toBe(403);
+  await noGrant.json();
+  const { response: malformed } = await operator.request(path, "POST", { ...input, total: "wrong" }, true, randomUUID());
+  expect(malformed.status).toBe(400);
+  await malformed.json();
+  const invalidMatches = [
+    { ...input, total: 600_009 },
+    { ...input, supplierId: other.id },
+  ];
+  for (const match of invalidMatches) {
+    const { response } = await operator.request(path, "POST", match, true, randomUUID());
+    expect(response.status).toBe(409);
+    await response.json();
+  }
+
+  const keys = [randomUUID(), randomUUID()];
+  const references = [input.reference, "INV-COMPETING"];
+  const attempts = await Promise.all(references.map((reference, index) =>
+    operator.request(path, "POST", { ...input, reference }, true, keys[index])));
+  expect(attempts.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  const winner = attempts.findIndex(({ response }) => response.ok);
+  const results = await Promise.all(attempts.map(({ response }) => response.json()));
+  expect(results[winner]).toMatchObject({ status: "verified" });
+
+  const { response: replay } = await operator.request(path, "POST", {
+    ...input, reference: references[winner], receiptIds: [...receiptIds].reverse(), total: "600010",
+  }, true, keys[winner]);
+  expect(await replay.json()).toEqual(results[winner]);
+  const { response: listed } = await operator.request(`${path}?supplierId=${supplier.id}&from=2026-12-19&to=2026-12-19`, "GET");
+  expect(await listed.json()).toMatchObject({
+    total: 1,
+    items: [{
+      ...results[winner], total: 600_010,
+      receipts: expect.arrayContaining([{ receiptId: receiptIds[0], amount: 360_006 }, { receiptId: receiptIds[1], amount: 240_004 }]),
+    }],
+  });
+  expect(await prisma.supplierEntry.count({ where: { supplierId: supplier.id } })).toBe(2);
+  expect(await prisma.supplierInvoiceReceipt.count({ where: { receiptId: { in: receiptIds } } })).toBe(2);
+});
+
 test("counted receipts post owned quantities to quarantine once and reject over-receiving", async () => {
   const email = bootstrapStaff();
   const role = await prisma.role.create({ data: { name: `Goods receiver ${randomUUID()}` } });
