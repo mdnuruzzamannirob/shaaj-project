@@ -109,6 +109,12 @@ After applying migrations, grant supplier and purchase history permissions to an
 
 After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory` with `DATABASE_URL` and `INVENTORY_OPERATOR_ROLE` set for an existing staff role. The inventory API reports sellable on-hand, reserved and available units. Staff can edit thresholds. Stock quantities change through their inventory workflows.
 
+### Stock hold worker
+
+Build the API, then run `corepack pnpm --filter @shaaj/api start:worker` with the API database connection. The separate process polls PostgreSQL every five seconds, releases due holds for pending orders and records expiration once. More than one worker can run against the database. Stock remains on hand until fulfillment.
+
+Checkout integration in T-068 will set `STOCK_HOLD_SECONDS` to the configured positive number of seconds for an unpaid hold. The reservation service uses existing order lines and caller-supplied eligible warehouses inside the caller's order transaction. The worker reads the stored deadline.
+
 ### Integration tests
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.

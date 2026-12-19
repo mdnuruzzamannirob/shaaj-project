@@ -589,7 +589,7 @@ The release covers F-01 through F-20. Block launch if staff cannot receive and i
 | # | Question | Owner | Decision date |
 | --- | --- | --- | --- |
 | 1 | Which zones, methods, delivery fees and COD limits apply? | Nirob | Pending |
-| 2 | How long may an unpaid order hold stock? | Nirob | Pending |
+| 2 | How long may an unpaid order hold stock? | Nirob | Deployment configuration via `STOCK_HOLD_SECONDS`; production value pending |
 | 3 | What tax, rounding and promotion stacking rules apply? | Nirob | Pending |
 | 4 | Which return periods, exclusions, shipping credits and exchange charges apply? | Nirob | Pending |
 | 5 | Which providers, staff grants and refund approval limits go live? | Nirob | Pending |
