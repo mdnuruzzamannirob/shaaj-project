@@ -39,6 +39,7 @@ const auditReasons = {
   "purchase.confirm": "Purchase confirmed",
   "receipt.create": "Purchase receipt posted",
   "supplier-invoice.match": "Supplier invoice matched to receipts",
+  "supplier-payment.record": "Verified supplier payment recorded",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;

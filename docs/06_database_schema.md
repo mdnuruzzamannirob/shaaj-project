@@ -1471,6 +1471,7 @@ Keep consumed digests until the session family expires so that a replay can revo
 | event_key | text | No | Required | — | Unique | Stable deduplication key |
 | occurred_at | timestamptz | No | Required | — | — | Occurred at |
 | actor_id | uuid | Yes | NULL | FK | Index | References users.id |
+| evidence_ref | text | Yes | NULL | — | Required for payments | Externally verified evidence reference recorded by finance staff |
 
 **Indexes** — Primary key, supplier_id, receipt_id, purchase_return_id, invoice_id, unique event_key, actor_id, unique (supplier_id, kind, reference).
 
@@ -1514,7 +1515,7 @@ Keep consumed digests until the session family expires so that a replay can revo
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | payment_entry_id | uuid | No | Required | FK | Index | References supplier_entries.id |
 | receipt_entry_id | uuid | No | Required | FK | Index | References supplier_entries.id |
-| amount | bigint | No | Required | — | ≥ 0 | Amount in paisa |
+| amount | bigint | No | Required | — | > 0 | Allocated amount in paisa |
 
 **Indexes** — Primary key, payment_entry_id, receipt_entry_id, unique (payment_entry_id, receipt_entry_id).
 

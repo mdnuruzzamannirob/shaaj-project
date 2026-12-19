@@ -14,8 +14,8 @@ export class ProcurementWriteError extends Error {
 type ProcurementWrite = {
   collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables";
   action: Parameters<typeof recordStaffMutation>[2];
-  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice";
-  targetCollection?: "receipts" | "movements" | "supplier-invoices";
+  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay";
+  targetCollection?: "receipts" | "movements" | "supplier-invoices" | "supplier-entries";
   id?: string;
   data: object;
 };

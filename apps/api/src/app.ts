@@ -65,7 +65,7 @@ export function createApp(
         "/api/v1/admin/inventory/adjustments", "/api/v1/admin/inventory/transfers",
         "/api/v1/admin/inventory", "/api/v1/admin/inventory/:id", "/api/v1/admin/warehouses", "/api/v1/admin/warehouses/:id",
         "/api/v1/admin/purchases", "/api/v1/admin/purchases/:id", "/api/v1/admin/purchases/:id/confirm", "/api/v1/admin/purchases/:id/receipts",
-        "/api/v1/admin/supplier-payables/invoices",
+        "/api/v1/admin/supplier-payables/invoices", "/api/v1/admin/supplier-payables/payments",
         "/api/v1/admin/suppliers", "/api/v1/admin/suppliers/:id",
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
