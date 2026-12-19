@@ -1463,6 +1463,75 @@ test("catalog editor search matches English and Bangla names and updates the ind
   expect(JSON.stringify(plan)).toContain("products_localized_names_fts");
 });
 
+test("staff manage warehouses and inspect protected sellable SKU balances", async () => {
+  const email = bootstrapStaff();
+  const role = await prisma.role.create({ data: { name: `Inventory operator ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  const output = execFileSync(process.execPath, ["prisma/seeds/inventory.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, INVENTORY_OPERATOR_ROLE: role.name },
+  });
+  expect(output).toContain("Inventory permissions granted");
+  const operator = await signInStaff(email);
+  const warehouses = "/api/v1/admin/warehouses";
+  const inventory = "/api/v1/admin/inventory";
+  const key = randomUUID();
+  const input = { name: "Dhaka Stock", code: " dha-stock ", active: true };
+
+  const { response: created } = await operator.request(warehouses, "POST", input, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: duplicate } = await operator.request(warehouses, "POST", { ...input, code: "DHA-STOCK" }, true, randomUUID());
+  expect(duplicate.status).toBe(409);
+  await duplicate.json();
+
+  const { response: warehouseList } = await operator.request(`${warehouses}?q=dha-stock`, "GET");
+  expect(await warehouseList.json()).toMatchObject({ total: 1, items: [{ ...input, id, code: "DHA-STOCK" }] });
+  const { response: anonymous } = await browser(adminOrigin).request(inventory, "GET");
+  expect(anonymous.status).toBe(403);
+  await anonymous.json();
+
+  const product = await prisma.product.create({
+    data: {
+      slug: "inventory-stock-fixture", names: { en: "Stock Garment" }, descriptions: {}, details: {},
+      variants: { create: { sku: "STOCK-COUNTED-001", options: { size: "M" } } },
+    },
+    select: { variants: { select: { id: true } } },
+  });
+  const variantId = product.variants[0].id;
+  const { id: stockId } = await prisma.stock.create({ data: { warehouseId: id, variantId, onHand: 5, reserved: 2 } });
+  await expect(prisma.stock.update({ where: { id: stockId }, data: { reserved: 6 } })).rejects.toThrow();
+
+  const { response: close } = await operator.request(`${warehouses}/${id}`, "PATCH", { active: false }, true, randomUUID());
+  expect(close.status).toBe(409);
+  await close.json();
+  const { response: adjust } = await operator.request(
+    `${inventory}/${stockId}`, "PATCH", { onHand: 10, threshold: 3 }, true, randomUUID(),
+  );
+  expect(adjust.status).toBe(400);
+  await adjust.json();
+  const { response: threshold } = await operator.request(
+    `${inventory}/${stockId}`, "PATCH", { threshold: 3 }, true, randomUUID(),
+  );
+  expect(threshold.status).toBe(200);
+  expect(await threshold.json()).toEqual({ id: stockId });
+
+  const { response: listed } = await operator.request(`${inventory}?warehouseId=${id}&q=counted-001`, "GET");
+  expect(await listed.json()).toMatchObject({
+    total: 1, onHand: 5, reserved: 2, available: 3,
+    items: [{ id: stockId, variantId, onHand: 5, reserved: 2, available: 3, threshold: 3 }],
+  });
+  const { response: read } = await operator.request(`${inventory}/${stockId}`, "GET");
+  expect(await read.json()).toMatchObject({ id: stockId, threshold: 3, onHand: 5, reserved: 2, available: 3 });
+
+  await prisma.stock.update({ where: { id: stockId }, data: { onHand: 0, reserved: 0 } });
+  const { response: closed } = await operator.request(`${warehouses}/${id}`, "PATCH", { active: false }, true, randomUUID());
+  expect(closed.status).toBe(200);
+  await closed.json();
+  const { response: readClosed } = await operator.request(`${warehouses}/${id}`, "GET");
+  expect(await readClosed.json()).toMatchObject({ active: false });
+});
+
 test("search combines filters on one priced active SKU and suggests only visible product names", async () => {
   const id = (await prisma.category.create({
     data: { slug: "search-category-fixture", names: { en: "Search", bn: "খোঁজ" } },
@@ -1506,9 +1575,23 @@ test("search combines filters on one priced active SKU and suggests only visible
   expect(await suggestions.json()).toMatchObject({
     total: 1, items: [{ slug: "search-filter-fixture-published", name: "Turquoise SearchFixture" }],
   });
-  const stock = await fetch(`${root}?available=true`);
-  expect(stock.status).toBe(503);
-  await stock.json();
+  const warehouse = await prisma.warehouse.create({ data: { name: "Search Stock", code: "SEARCH-STOCK", active: true } });
+  const availableSku = await prisma.variant.findUniqueOrThrow({ where: { sku: "PUBLISHED-FIXTURE-M-BLACK" } });
+  const reservedSku = await prisma.variant.findUniqueOrThrow({ where: { sku: "PUBLISHED-FIXTURE-L-NAVY" } });
+  await prisma.stock.createMany({ data: [
+    { warehouseId: warehouse.id, variantId: availableSku.id, onHand: 2, reserved: 1 },
+    { warehouseId: warehouse.id, variantId: reservedSku.id, onHand: 1, reserved: 1 },
+  ] });
+
+  for (const [filters, total, price] of [
+    ["available=true", 1, 100_000],
+    ["available=true&size=L", 0, 0],
+    ["available=false&size=L", 1, 80_000],
+  ] as const) {
+    const stock = await fetch(`${root}?q=Turquoise&${filters}`);
+    expect(stock.status).toBe(200);
+    expect(await stock.json()).toMatchObject({ total, items: total ? [{ price }] : [] });
+  }
 });
 
 test("procurement creates and replaces draft cost lines atomically and rejects confirmed edits", async () => {

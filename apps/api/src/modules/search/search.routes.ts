@@ -14,7 +14,7 @@ const searchQuery = searchablePagination.extend({
   category: catalogSlug.optional(),
   minPrice: number.optional(),
   maxPrice: number.optional(),
-  available: z.enum(["true", "false"]).optional(),
+  available: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   sort: z.enum(["newest", "price-asc", "price-desc"]).default("newest"),
 })
   .refine(({ minPrice, maxPrice }) => minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice)
@@ -33,10 +33,6 @@ export function createSearchRouter(prisma: PrismaClient): express.Router {
     const query = searchQuery.safeParse(request.query);
     if (!query.success) {
       response.status(400).json(invalid);
-      return;
-    }
-    if (query.data.available !== undefined) {
-      response.status(503).json({ error: { code: "UNAVAILABLE", message: "Stock availability filtering is unavailable" } });
       return;
     }
 
