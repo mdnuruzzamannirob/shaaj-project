@@ -8,9 +8,12 @@ model SupplierEntry {
   amount     BigInt
   reference  String
   eventKey   String   @unique @map("event_key")
+  evidenceRef String? @map("evidence_ref")
   occurredAt DateTime @map("occurred_at") @db.Timestamptz
   supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   receipt    Receipt? @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  paymentAllocations SupplierPaymentAllocation[] @relation("PaymentAllocations")
+  receiptAllocations SupplierPaymentAllocation[] @relation("ReceiptAllocations")
   actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([supplierId, kind, reference])
@@ -46,4 +49,18 @@ model SupplierInvoiceReceipt {
 
   @@index([invoiceId])
   @@map("supplier_invoice_receipts")
+}
+
+model SupplierPaymentAllocation {
+  id             String        @id @default(uuid()) @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  paymentEntryId String        @map("payment_entry_id") @db.Uuid
+  receiptEntryId String        @map("receipt_entry_id") @db.Uuid
+  amount         BigInt
+  paymentEntry   SupplierEntry @relation("PaymentAllocations", fields: [paymentEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receiptEntry   SupplierEntry @relation("ReceiptAllocations", fields: [receiptEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([paymentEntryId, receiptEntryId])
+  @@index([receiptEntryId])
+  @@map("supplier_payment_allocations")
 }
