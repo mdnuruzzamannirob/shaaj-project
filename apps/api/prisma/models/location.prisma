@@ -10,6 +10,7 @@ model Location {
   name       String
   active     Boolean    @default(true)
   addresses  Address[]
+  zoneLocation ZoneLocation?
 
   @@unique([id, code])
   @@index([parentId])
