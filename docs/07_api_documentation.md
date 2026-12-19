@@ -150,6 +150,7 @@ The contract below is shared across all four HTTP frameworks. The generated file
 | purchases | PATCH | `/admin/purchases/{id}` | Staff session | purchases.update | [Edit purchases](#api-109) | F-05 |
 | purchases | POST | `/admin/purchases/{id}/confirm` | Staff session | purchases.confirm | [Confirm a purchase draft](#api-267) | F-05 |
 | inventory | GET | `/admin/inventory` | Staff session | inventory.read | [List inventory](#api-110) | F-06 |
+| inventory | GET | `/admin/inventory/alerts` | Staff session | inventory.read | [List threshold alerts](#api-268) | F-06 |
 | inventory | GET | `/admin/inventory/{id}` | Staff session | inventory.read | [Inspect inventory](#api-111) | F-06 |
 | inventory | PATCH | `/admin/inventory/{id}` | Staff session | inventory.update | [Edit inventory](#api-112) | F-06 |
 | warehouses | GET | `/admin/warehouses` | Staff session | warehouses.read | [List warehouses](#api-113) | F-06 |
@@ -10172,6 +10173,49 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or missing CSRF proof |
 | 404 | NOT_FOUND | Record unavailable | Purchase does not exist |
 | 409 | CONFLICT | Refresh before retrying | Purchase has no lines or is no longer a draft |
+
+### API-268
+
+**`GET /admin/inventory/alerts`** — List current sellable stock threshold alerts.
+
+- **Auth / Role** — Staff session · inventory.read
+- **Path parameters** — None
+- **Query parameters** — q, warehouseId, variantId, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "warehouseId": "9958bcc2-081c-44b4-bf10-812aebd0e658",
+      "variantId": "11db933b-f87d-4a12-b0b6-16febb171812",
+      "warehouseCode": "DHA",
+      "sku": "SH-NV-M",
+      "onHand": 5,
+      "reserved": 5,
+      "threshold": 2,
+      "available": 0,
+      "severity": "out_of_stock"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Include active warehouses and SKUs with an existing balance at or below their threshold. Zero available units produce `out_of_stock`; positive quantities at or below the threshold produce `low_stock`. Filter by warehouse, variant or SKU before pagination.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Invalid filter or pagination |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant |
 
 ## 5. Payment Endpoints Note
 
