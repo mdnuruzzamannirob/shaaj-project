@@ -14,8 +14,8 @@ export class ProcurementWriteError extends Error {
 type ProcurementWrite = {
   collection: "suppliers" | "purchases" | "warehouses" | "inventory";
   action: Parameters<typeof recordStaffMutation>[2];
-  operation: "create" | "update" | "confirm" | "receive";
-  targetCollection?: "receipts";
+  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer";
+  targetCollection?: "receipts" | "movements";
   id?: string;
   data: object;
 };
@@ -28,9 +28,9 @@ export async function writeProcurement(
   mutate: (transaction: Prisma.TransactionClient) => Promise<{ id: string }>,
 ) {
   const { collection, operation, data } = write;
-  const scope = operation === "confirm" || operation === "receive"
-    ? `${actor.userId}:${collection}:${write.id}:${operation}`
-    : `${actor.userId}:${collection}:${write.id ?? "create"}`;
+  const scope = operation === "create" || operation === "update"
+    ? `${actor.userId}:${collection}:${write.id ?? "create"}`
+    : `${actor.userId}:${collection}:${write.id}:${operation}`;
   const requestHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
   try {

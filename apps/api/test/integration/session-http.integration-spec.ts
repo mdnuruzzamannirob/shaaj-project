@@ -1463,6 +1463,109 @@ test("catalog editor search matches English and Bangla names and updates the ind
   expect(JSON.stringify(plan)).toContain("products_localized_names_fts");
 });
 
+test("FIFO transfers preserve original cost and stock corrections preserve holds and count evidence", async () => {
+  const email = bootstrapStaff();
+  const staff = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  const role = await prisma.role.create({ data: { name: `Movement operator ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/inventory.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, INVENTORY_OPERATOR_ROLE: role.name },
+  });
+  const operator = await signInStaff(email);
+  const choice = await prisma.warehouse.create({ data: { name: "Movement Source", code: "MOVE-SOURCE", active: true } });
+  const destination = await prisma.warehouse.create({ data: { name: "Movement Target", code: "MOVE-TARGET", active: true } });
+  const { variants: [variant] } = await prisma.product.create({
+    data: {
+      slug: "movement-fixture", names: { en: "Movement Garment" }, descriptions: {}, details: {},
+      variants: { create: { sku: "MOVE-M", options: { size: "M" } } },
+    },
+    select: { variants: { select: { id: true } } },
+  });
+  const supplier = await prisma.supplier.create({
+    data: { name: "Movement Supplier", phone: "+8801711001002", email: "movement@example.test", active: true },
+  });
+  const source = await prisma.stock.create({ data: { warehouseId: choice.id, variantId: variant.id, onHand: 4, reserved: 1 } });
+  const target = await prisma.stock.create({ data: { warehouseId: destination.id, variantId: variant.id } });
+  const purchase = await prisma.purchase.create({
+    data: {
+      supplierId: supplier.id, status: "received", reference: "MOVEMENT-PO",
+      lineItems: { create: { variantId: variant.id, quantity: 4, cost: 30_000n } },
+    },
+    select: { id: true, lineItems: { select: { id: true } } },
+  });
+  const receiptLots = [];
+  for (const [index, unitCost] of [30_000n, 35_000n].entries()) {
+    const receivedAt = new Date(Date.UTC(2026, 11, 12 + index));
+    const receipt = await prisma.receipt.create({
+      data: {
+        purchaseId: purchase.id, warehouseId: choice.id, staffId: staff.id,
+        reference: `MOVEMENT-RECEIPT-${index}`, receivedAt,
+        lines: { create: { lineId: purchase.lineItems[0].id, quantity: 2, unitCost } },
+      },
+      select: { lines: { select: { id: true } } },
+    });
+    receiptLots.push(await prisma.stockLot.create({
+      data: { stockId: source.id, receiptLineId: receipt.lines[0].id, unitCost, receivedAt, sellableQty: 2 },
+    }));
+  }
+
+  const transferPath = "/api/v1/admin/inventory/transfers";
+  const transfer = { stockId: source.id, targetId: target.id, quantity: 3, reason: "Move counted units" };
+  const { response: excess } = await operator.request(transferPath, "POST", { ...transfer, quantity: 4 }, true, randomUUID());
+  expect(excess.status).toBe(409);
+  await excess.json();
+  const key = randomUUID();
+  const { response: moved } = await operator.request(transferPath, "POST", transfer, true, key);
+  expect(moved.status).toBe(200);
+  const { id } = await moved.json();
+  const { response: replay } = await operator.request(transferPath, "POST", transfer, true, key);
+  expect(await replay.json()).toEqual({ id });
+
+  const lots = await prisma.stockLot.findMany({ where: { stockId: target.id }, orderBy: { receivedAt: "asc" } });
+  expect(lots).toMatchObject([
+    { receiptLineId: receiptLots[0].receiptLineId, receivedAt: receiptLots[0].receivedAt, unitCost: 30_000n, sellableQty: 2 },
+    { receiptLineId: receiptLots[1].receiptLineId, receivedAt: receiptLots[1].receivedAt, unitCost: 35_000n, sellableQty: 1 },
+  ]);
+  const { response: history } = await operator.request(`/api/v1/admin/movements?reference=${id}`, "GET");
+  expect(await history.json()).toMatchObject({ total: 4 });
+  expect(await prisma.movement.groupBy({ by: ["stockId"], where: { reference: id }, _sum: { delta: true } }))
+    .toEqual(expect.arrayContaining([{ stockId: source.id, _sum: { delta: -3 } }, { stockId: target.id, _sum: { delta: 3 } }]));
+
+  const adjustments = "/api/v1/admin/inventory/adjustments";
+  const { response: held } = await operator.request(adjustments, "POST", {
+    stockId: source.id, lotId: receiptLots[1].id, delta: -1, reason: "Count is lower",
+  }, true, randomUUID());
+  expect(held.status).toBe(409);
+  await held.json();
+  const adjustment = { stockId: target.id, lotId: lots[0].id, delta: 1, reason: "Verified recount" };
+  const { response: missingEvidence } = await operator.request(adjustments, "POST", adjustment, true, randomUUID());
+  expect(missingEvidence.status).toBe(400);
+  await missingEvidence.json();
+  const { response: staleEvidence } = await operator.request(
+    adjustments, "POST", { ...adjustment, verifiedCount: { reference: "COUNT-1", quantity: 4 } }, true, randomUUID(),
+  );
+  expect(staleEvidence.status).toBe(409);
+  await staleEvidence.json();
+  const { response: accepted } = await operator.request(
+    adjustments, "POST", { ...adjustment, verifiedCount: { reference: "COUNT-1", quantity: 3 } }, true, randomUUID(),
+  );
+  expect(accepted.status).toBe(200);
+  expect(await accepted.json()).toMatchObject({ available: 4 });
+  const { response: reused } = await operator.request(
+    adjustments, "POST", { ...adjustment, verifiedCount: { reference: "COUNT-1", quantity: 4 } }, true, randomUUID(),
+  );
+  expect(reused.status).toBe(409);
+  await reused.json();
+  const { response: reduction } = await operator.request(
+    adjustments, "POST", { ...adjustment, delta: -1, reason: "One fewer in recount" }, true, randomUUID(),
+  );
+  expect(await reduction.json()).toMatchObject({ available: 3 });
+  expect(await prisma.stockLot.findUniqueOrThrow({ where: { id: lots[0].id } })).toMatchObject({
+    sellableQty: 2, unitCost: 30_000n,
+  });
+});
+
 test("staff manage warehouses and inspect protected sellable SKU balances", async () => {
   const email = bootstrapStaff();
   const role = await prisma.role.create({ data: { name: `Inventory operator ${randomUUID()}` } });

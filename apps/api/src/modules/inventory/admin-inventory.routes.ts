@@ -5,6 +5,9 @@ import { searchablePagination } from "../../common/schemas/pagination.schema.ts"
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
+import { adjustStockInput } from "./schemas/adjust-stock.schema.ts";
+import { transferStockInput } from "./schemas/transfer-stock.schema.ts";
+import { adjustStock, transferStock } from "./services/stock-movement.service.ts";
 import { createWarehouseInput, updateWarehouseInput } from "./schemas/create-warehouse.schema.ts";
 import { saveWarehouse } from "./services/warehouse.service.ts";
 
@@ -17,6 +20,14 @@ const errors = {
 const idInput = z.uuid().transform((id) => id.toLowerCase());
 const keyInput = z.string().trim().min(1).max(100);
 const thresholdInput = z.strictObject({ threshold: z.int().min(0).max(2_147_483_647) });
+const movementInput = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("adjust"), data: adjustStockInput }),
+  z.object({ operation: z.literal("transfer"), data: transferStockInput }),
+]);
+const movementSelection = {
+  id: true, stockId: true, lotId: true, receiptLineId: true, kind: true, delta: true,
+  reason: true, reference: true, createdAt: true, verifiedCountRef: true, verifiedCount: true,
+} as const;
 const stockQuery = searchablePagination.extend({ warehouseId: idInput.optional(), variantId: idInput.optional() });
 const warehouseSelection = { id: true, name: true, code: true, active: true } as const;
 const stockSelection = {
@@ -152,6 +163,68 @@ export function createInventoryRouter(prisma: PrismaClient, config: SessionConfi
       if (!(error instanceof ProcurementWriteError)) throw error;
       response.status(error.status).json(errors[error.status]);
     }
+  });
+  function movement(operation: "adjust" | "transfer"): express.RequestHandler {
+    return async (request, response) => {
+      const key = keyInput.safeParse(request.get("Idempotency-Key"));
+      const parsed = movementInput.safeParse({ operation, data: request.body });
+      if (!key.success || !parsed.success) {
+        response.status(400).json(errors[400]);
+        return;
+      }
+      const actor = response.locals.staffActor;
+      try {
+        const result = parsed.data.operation === "adjust"
+          ? await adjustStock(prisma, actor, key.data, parsed.data.data)
+          : await transferStock(prisma, actor, key.data, parsed.data.data);
+        response.json(result);
+      } catch (error) {
+        if (!(error instanceof ProcurementWriteError)) throw error;
+        response.status(error.status).json(errors[error.status]);
+      }
+    };
+  }
+  const json = express.json({ limit: "8kb" });
+  router.post("/adjustments", requireStaffPermission(prisma, config, "inventory.adjust", true), json, movement("adjust"));
+  router.post("/transfers", requireStaffPermission(prisma, config, "inventory.transfer", true), json, movement("transfer"));
+  return router;
+}
+
+export function createMovementsRouter(prisma: PrismaClient, config: SessionConfig): express.Router {
+  const router = express.Router();
+  const read = requireStaffPermission(prisma, config, "movements.read");
+  const listQuery = searchablePagination.extend({ stockId: idInput.optional(), reference: idInput.optional() });
+
+  router.get("/", read, async (request, response) => {
+    const parsed = listQuery.safeParse(request.query);
+    if (!parsed.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const { q, page, limit, stockId, reference } = parsed.data;
+    const where = { stockId, reference, ...(q ? { reason: textContains(q) } : {}) };
+    const [total, items] = await prisma.$transaction([
+      prisma.movement.count({ where }),
+      prisma.movement.findMany({
+        where, select: movementSelection, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * limit, take: limit,
+      }),
+    ], { isolationLevel: "RepeatableRead" });
+    response.json({ items, page, limit, total });
+  });
+
+  router.get("/:id", read, async (request, response) => {
+    const id = idInput.safeParse(request.params.id);
+    if (!id.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const row = await prisma.movement.findUnique({ where: { id: id.data }, select: movementSelection });
+    if (!row) {
+      response.status(404).json(errors[404]);
+      return;
+    }
+    response.json(row);
   });
   return router;
 }
