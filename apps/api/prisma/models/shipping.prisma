@@ -1,0 +1,14 @@
+model Shipment {
+  id        String      @id @default(uuid()) @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  orderId   String      @map("order_id") @db.Uuid
+  carrier   String
+  tracking  String?
+  status    String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  costIssues CostIssue[]
+
+  @@unique([carrier, tracking])
+  @@index([orderId])
+  @@map("shipments")
+}

@@ -6,6 +6,8 @@ import type { AddressInfo } from "node:net";
 import sharp from "sharp";
 import { parseSetCookie } from "cookie";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
+import { postShipmentCostIssues } from "../../src/modules/finance/services/inventory-cost.service.ts";
+import { reserveOrderStock } from "../../src/modules/inventory/services/stock-reservation.service.ts";
 import { createApp } from "../../src/app.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { mutateStaffAccess } from "../../src/modules/roles/roles.service.ts";
@@ -1564,6 +1566,39 @@ test("FIFO transfers preserve original cost and stock corrections preserve holds
   expect(await prisma.stockLot.findUniqueOrThrow({ where: { id: lots[0].id } })).toMatchObject({
     sellableQty: 2, unitCost: 30_000n,
   });
+
+  const order = await prisma.order.create({
+    data: { number: "MOVEMENT-ORDER", status: "pending", lines: { create: { variantId: variant.id, quantity: 3 } } },
+    select: { id: true, lines: { select: { id: true } } },
+  });
+  await prisma.$transaction((transaction) => reserveOrderStock(transaction, order.id, [destination.id], 60));
+  await prisma.order.update({ where: { id: order.id }, data: { status: "confirmed", expiresAt: null } });
+  const shipment = await prisma.shipment.create({
+    data: { orderId: order.id, carrier: "fixture-carrier", status: "packed" },
+  });
+  const issue = {
+    shipmentId: shipment.id, warehouseId: destination.id, actorId: staff.id,
+    lines: [{ lineId: order.lines[0].id, quantity: 3 }],
+  };
+  await expect(prisma.$transaction((transaction) => postShipmentCostIssues(transaction, {
+    ...issue, lines: [{ lineId: order.lines[0].id, quantity: 4 }],
+  }))).rejects.toMatchObject({ status: 409 });
+
+  const attempts = await Promise.all([1, 2].map(() =>
+    prisma.$transaction((transaction) => postShipmentCostIssues(transaction, issue))));
+  expect(attempts[0]).toEqual(attempts[1]);
+  expect(attempts[0]).toEqual(expect.arrayContaining([
+    expect.objectContaining({ quantity: 2, unitCost: 30_000n, lotId: lots[0].id }),
+    expect.objectContaining({ quantity: 1, unitCost: 35_000n, lotId: lots[1].id }),
+  ]));
+  expect(attempts[0].reduce((sum, row) => sum + BigInt(row.quantity) * row.unitCost, 0n)).toBe(95_000n);
+  expect(await prisma.costIssue.count({ where: { shipmentId: shipment.id } })).toBe(2);
+  expect(await prisma.movement.count({ where: { reference: shipment.id } })).toBe(2);
+  expect(await prisma.stock.findUnique({ where: { id: target.id }, select: { onHand: true, reserved: true } }))
+    .toEqual({ onHand: 0, reserved: 0 });
+  expect(await prisma.stockLot.findUnique({ where: { id: receiptLots[1].id }, select: { sellableQty: true, unitCost: true } }))
+    .toEqual({ sellableQty: 1, unitCost: 35_000n });
+  expect(await prisma.reservation.count({ where: { lineId: order.lines[0].id, status: "consumed" } })).toBe(1);
 });
 
 test("staff manage warehouses and inspect protected sellable SKU balances", async () => {

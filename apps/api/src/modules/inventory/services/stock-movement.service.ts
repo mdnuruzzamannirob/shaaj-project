@@ -1,34 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
-import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
+import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
-import { approvedReturnClaims } from "../repositories/stock-lot.repository.ts";
+import { lockActiveStock } from "../repositories/inventory.repository.ts";
+import { approvedReturnClaims, selectFifoSellableLots } from "../repositories/stock-lot.repository.ts";
 import type { adjustStockInput } from "../schemas/adjust-stock.schema.ts";
 import type { transferStockInput } from "../schemas/transfer-stock.schema.ts";
 
 const MAX_QUANTITY = 2_147_483_647;
 
-type StockRow = { id: string; variantId: string; onHand: number; reserved: number };
 type Actor = { userId: string; sessionId: string };
-
-async function lockActiveStock(transaction: Prisma.TransactionClient, stockIds: string[]) {
-  const stocks = await transaction.stock.findMany({
-    where: { id: { in: stockIds } }, select: { warehouseId: true },
-  });
-  if (stocks.length !== stockIds.length) throw new ProcurementWriteError(404);
-  const warehouseIds = [...new Set(stocks.map(({ warehouseId }) => warehouseId))];
-  const uuidList = (ids: string[]) => Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));
-  const warehouses = await transaction.$queryRaw<{ id: string }[]>`
-    SELECT id FROM warehouses WHERE id IN (${uuidList(warehouseIds)}) AND active ORDER BY id FOR SHARE
-  `;
-  if (warehouses.length !== warehouseIds.length) throw new ProcurementWriteError(409);
-  const balances = await transaction.$queryRaw<StockRow[]>`
-    SELECT id, variant_id AS "variantId", on_hand AS "onHand", reserved
-    FROM stock WHERE id IN (${uuidList(stockIds)}) ORDER BY id FOR UPDATE
-  `;
-  if (balances.length !== stockIds.length) throw new ProcurementWriteError(404);
-  return new Map(balances.map((row) => [row.id, row]));
-}
 
 export async function transferStock(
   prisma: PrismaClient, actor: Actor, key: string, data: z.infer<typeof transferStockInput>,
@@ -46,18 +27,10 @@ export async function transferStock(
       throw new ProcurementWriteError(409);
     }
 
-    const lots = await transaction.stockLot.findMany({
-      where: { stockId, sellableQty: { gt: 0 } },
-      orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
-    });
-    const claims = await approvedReturnClaims(transaction, lots.map(({ id }) => id));
+    const allocations = await selectFifoSellableLots(transaction, stockId, quantity);
     const reference = randomUUID();
     const movements: Prisma.MovementCreateManyInput[] = [];
-    let remaining = quantity;
-    for (const lot of lots) {
-      if (remaining === 0) break;
-      const units = Math.min(remaining, lot.sellableQty - (claims.get(lot.id)?.sellable ?? 0));
-      if (units <= 0) continue;
+    for (const { lot, quantity: units } of allocations) {
       await transaction.stockLot.update({ where: { id: lot.id }, data: { sellableQty: { decrement: units } } });
       const destination = { receiptLineId: lot.receiptLineId, stockId: targetId };
       const targetLot = await transaction.stockLot.upsert({
@@ -71,9 +44,7 @@ export async function transferStock(
         { ...shared, stockId, lotId: lot.id, kind: "transfer_out", delta: -units, operationKey: `${reference}:${lot.id}:out` },
         { ...shared, stockId: targetId, lotId: targetLot.id, kind: "transfer_in", delta: units, operationKey: `${reference}:${lot.id}:in` },
       );
-      remaining -= units;
     }
-    if (remaining > 0) throw new ProcurementWriteError(409);
 
     await transaction.stock.update({ where: { id: stockId }, data: { onHand: { decrement: quantity } } });
     await transaction.stock.update({ where: { id: targetId }, data: { onHand: { increment: quantity } } });
