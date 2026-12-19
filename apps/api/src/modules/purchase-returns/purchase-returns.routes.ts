@@ -29,7 +29,9 @@ const selection = {
   lines: { select: { lotId: true, condition: true, quantity: true, credit: true }, orderBy: [{ lotId: "asc" }, { condition: "asc" }] },
 } satisfies Prisma.PurchaseReturnSelect;
 
-function toResponse(row: Prisma.PurchaseReturnGetPayload<{ select: typeof selection }>) {
+function toResponse(row: Prisma.PurchaseReturnGetPayload<{
+  select: typeof selection & { completedAt: true; handoverReference: true; completionReason: true };
+}>) {
   return {
     ...row, credit: jsonPaisa(row.lines.reduce((sum, line) => sum + line.credit, 0n)),
     lines: row.lines.map((line) => ({ ...line, credit: jsonPaisa(line.credit) })),
@@ -68,7 +70,7 @@ export function createPurchaseReturnsRouter(prisma: PrismaClient, config: Sessio
       response.status(400).json(errors[400]);
       return;
     }
-    const row = await prisma.purchaseReturn.findUnique({ where: { id: id.data }, select: selection });
+    const row = await prisma.purchaseReturn.findUnique({ where: { id: id.data }, select: { ...selection, completedAt: true, handoverReference: true, completionReason: true } });
     if (!row) {
       response.status(404).json(errors[404]);
       return;
