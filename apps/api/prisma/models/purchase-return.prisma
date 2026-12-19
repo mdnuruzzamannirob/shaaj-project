@@ -8,9 +8,12 @@ model PurchaseReturn {
   decisionReason String?              @map("decision_reason")
   approvedBy     String?              @map("approved_by") @db.Uuid
   completedAt    DateTime?            @map("completed_at") @db.Timestamptz
+  handoverReference String?           @map("handover_reference")
+  completionReason String?            @map("completion_reason")
   supplier       Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   approver       User?                @relation(fields: [approvedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lines          PurchaseReturnLine[]
+  credits        SupplierEntry[]
 
   @@index([supplierId])
   @@index([approvedBy])

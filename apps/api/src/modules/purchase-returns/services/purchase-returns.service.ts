@@ -4,6 +4,7 @@ import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { approvedReturnClaims, lockActiveLots } from "../../inventory/repositories/stock-lot.repository.ts";
 import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
 import { returnCondition, type createPurchaseReturnInput } from "../schemas/create-purchase-return.schema.ts";
+import { completeSupplierHandover } from "./purchase-return-status.service.ts";
 import type { transitionPurchaseReturnInput } from "../schemas/approve-purchase-return.schema.ts";
 
 type Actor = { userId: string; sessionId: string };
@@ -61,10 +62,11 @@ export async function transitionPurchaseReturn(
   return writeProcurement(prisma, actor, key, {
     collection: "purchase-returns", operation: "transition", action: `purchase-return.${data.action}`, id, data,
   }, async (transaction) => {
-    const [current] = await transaction.$queryRaw<{ supplierId: string; status: string }[]>`
-      SELECT supplier_id AS "supplierId", status FROM purchase_returns WHERE id = ${id}::uuid FOR UPDATE
+    const [current] = await transaction.$queryRaw<{ supplierId: string; status: string; reference: string }[]>`
+      SELECT supplier_id AS "supplierId", status, reference FROM purchase_returns WHERE id = ${id}::uuid FOR UPDATE
     `;
     if (!current) throw new ProcurementWriteError(404);
+    if (data.action === "complete") return completeSupplierHandover(transaction, actor.userId, { ...current, id }, data);
     if (current.status !== "requested" && !(current.status === "approved" && data.action === "cancel")) {
       throw new ProcurementWriteError(409);
     }

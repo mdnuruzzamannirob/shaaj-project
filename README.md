@@ -119,7 +119,7 @@ Grant an existing inspection role with `corepack pnpm --filter @shaaj/api seed:q
 
 ### Supplier return claims
 
-Grant the review role with `corepack pnpm --filter @shaaj/api seed:purchase-returns`, with `DATABASE_URL` and `PURCHASE_RETURNS_ROLE` set. A request quotes credit from the original receipt lot. Approval claims units by condition, and cancellation releases the claim. Handover and actual credit posting are tracked in T-058.
+Grant the review role with `corepack pnpm --filter @shaaj/api seed:purchase-returns`, with `DATABASE_URL` and `PURCHASE_RETURNS_ROLE` set. A request quotes credit from the original receipt lot. Approval claims units by condition, and cancellation releases the claim. Completing an approved return requires verified handover evidence, deducts the claimed stock and posts receipt-linked credits in one transaction.
 
 ### Damaged stock and disposal
 

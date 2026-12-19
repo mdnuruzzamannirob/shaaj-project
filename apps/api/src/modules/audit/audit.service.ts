@@ -44,6 +44,7 @@ const auditReasons = {
   "purchase-return.approve": "Supplier return claim approved",
   "purchase-return.reject": "Supplier return rejected",
   "purchase-return.cancel": "Supplier return claim cancelled",
+  "purchase-return.complete": "Supplier handover completed and credited",
   "purchase.update": "Purchase draft changed",
   "purchase.confirm": "Purchase confirmed",
   "receipt.create": "Purchase receipt posted",

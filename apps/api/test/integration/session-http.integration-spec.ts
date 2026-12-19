@@ -1825,6 +1825,7 @@ test("approved supplier return claims protect sellable, quarantined and damaged 
   await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
   for (const [seed, variable] of [
     ["purchase-returns", "PURCHASE_RETURNS_ROLE"],
+    ["supplier-payables", "SUPPLIER_PAYABLES_ROLE"],
     ["quality-control", "QUALITY_CONTROL_ROLE"],
     ["inventory-supervisor", "INVENTORY_SUPERVISOR_ROLE"],
   ]) {
@@ -1858,8 +1859,12 @@ test("approved supplier return claims protect sellable, quarantined and damaged 
     data: {
       purchaseId: purchase.id, warehouseId: warehouse.id, staffId: staff.id, reference: "SUPPLIER-RETURN-RECEIPT", receivedAt,
       lines: { create: { lineId: purchase.lineItems[0].id, quantity: 13, unitCost: 20_000n } },
+      entries: { create: {
+        supplierId: supplier.id, kind: "receipt", amount: 260_000n, reference: "SUPPLIER-RETURN-RECEIPT",
+        eventKey: "supplier-return-fixture-receipt", occurredAt: receivedAt,
+      } },
     },
-    select: { lines: { select: { id: true } } },
+    select: { id: true, lines: { select: { id: true } }, entries: { select: { id: true } } },
   });
   const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId: variant.id, onHand: 6, reserved: 2 } });
   const lot = await prisma.stockLot.create({
@@ -1913,6 +1918,54 @@ test("approved supplier return claims protect sellable, quarantined and damaged 
   expect(await prisma.stock.findUnique({ where: { id: stock.id }, select: { onHand: true, reserved: true } }))
     .toEqual({ onHand: 6, reserved: 2 });
   expect(await prisma.supplierEntry.count({ where: { supplierId: supplier.id, kind: "credit" } })).toBe(0);
+
+  const { response: payment } = await operator.request("/api/v1/admin/supplier-payables/payments", "POST", {
+    supplierId: supplier.id, reference: "RETURN-FIXTURE-BANK", evidenceReference: "RETURN-PAYMENT-RECORD", amount: 260_000,
+    occurredAt: receivedAt.toISOString(), allocations: [{ receiptEntryId: receipt.entries[0].id, amount: 260_000 }],
+  }, true, randomUUID());
+  expect(await payment.json()).toMatchObject({ outstanding: 0 });
+
+  const { response: requestedHandover } = await operator.request(path, "POST", {
+    ...request, lines: [{ lotId: lot.id, condition: "sellable", quantity: 2 }],
+  }, true, randomUUID());
+  expect(requestedHandover.status).toBe(200);
+  const handoverId = (await requestedHandover.json()).id;
+  const handoverPath = `${path}/${handoverId}/actions`;
+  const handover = { action: "complete", reason: "Supplier received two units", handoverReference: "SIGNED-RETURN-104" };
+  const { response: premature } = await operator.request(handoverPath, "POST", handover, true, randomUUID());
+  expect(premature.status).toBe(409);
+  await premature.json();
+  const { response: approved } = await transition(handoverId, "approve");
+  expect(approved.status).toBe(200);
+  await approved.json();
+  const { response: missingEvidence } = await operator.request(
+    handoverPath, "POST", { action: "complete", reason: handover.reason }, true, randomUUID(),
+  );
+  expect(missingEvidence.status).toBe(400);
+  await missingEvidence.json();
+
+  const keys = [randomUUID(), randomUUID()];
+  const completions = await Promise.all(keys.map((key) => operator.request(handoverPath, "POST", handover, true, key)));
+  expect(completions.map(({ response }) => response.status).sort()).toEqual([200, 409]);
+  const completedIndex = completions.findIndex(({ response }) => response.ok);
+  const completionsBodies = await Promise.all(completions.map(({ response }) => response.json()));
+  expect(completionsBodies[completedIndex]).toEqual({ id: handoverId, status: "completed", credit: 40_000 });
+  const { response: replay } = await operator.request(handoverPath, "POST", handover, true, keys[completedIndex]);
+  expect(await replay.json()).toEqual(completionsBodies[completedIndex]);
+
+  expect(await prisma.stock.findUnique({ where: { id: stock.id }, select: { onHand: true, reserved: true } }))
+    .toEqual({ onHand: 4, reserved: 2 });
+  const { response: supplierBalance } = await operator.request(
+    `/api/v1/admin/supplier-payables?supplierId=${supplier.id}`, "GET",
+  );
+  expect(await supplierBalance.json()).toMatchObject({
+    items: [{ liability: 260_000, paid: 260_000, credits: 40_000, outstanding: -40_000 }],
+  });
+  expect(await prisma.supplierEntry.findMany({
+    where: { purchaseReturnId: handoverId }, select: { receiptId: true, kind: true, amount: true },
+  })).toEqual([{ receiptId: receipt.id, kind: "credit", amount: 40_000n }]);
+  expect(await prisma.movement.count({ where: { reference: handoverId } })).toBe(1);
+
 });
 
 test("quarantine claims serialize and completed inspections release only accepted stock", async () => {
