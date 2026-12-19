@@ -8177,7 +8177,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Approve or reject a requested return, or cancel a requested or approved return. Approval claims free quantities in each condition and adds approved sellable units to stock reservations. Cancellation releases the claim. Handover completion and credit posting follow in T-058.
+- **Validation rules** — Approve or reject a requested return, or cancel a requested or approved return. Approval claims free lot units; cancellation releases the claim. To complete an approved return, use action complete with a reason and handoverReference identifying the verified handover record. Completion removes the claimed units and posts receipt-linked supplier credits once, even when the receipt was already paid.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
