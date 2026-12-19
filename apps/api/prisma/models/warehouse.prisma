@@ -1,0 +1,10 @@
+model Warehouse {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  code      String   @unique
+  name      String
+  active    Boolean
+  stock     Stock[]
+
+  @@map("warehouses")
+}

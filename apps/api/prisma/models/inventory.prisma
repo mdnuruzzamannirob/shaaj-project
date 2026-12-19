@@ -1,0 +1,15 @@
+model Stock {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  variantId   String    @map("variant_id") @db.Uuid
+  onHand      Int       @default(0) @map("on_hand")
+  reserved    Int       @default(0)
+  threshold   Int       @default(0)
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant     Variant   @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([warehouseId, variantId])
+  @@index([variantId])
+  @@map("stock")
+}
