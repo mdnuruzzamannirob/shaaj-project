@@ -117,6 +117,10 @@ After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory
 
 Grant an existing inspection role with `corepack pnpm --filter @shaaj/api seed:quality-control` and set `DATABASE_URL` and `QUALITY_CONTROL_ROLE`. Staff can claim and cancel quarantined units, complete a partial inspection and release accepted stock. Rejected units keep their original receipt cost in the damaged lot balance.
 
+### Damaged stock and disposal
+
+Grant inventory supervisors disposal permissions with `corepack pnpm --filter @shaaj/api seed:inventory-supervisor`, with `DATABASE_URL` and `INVENTORY_SUPERVISOR_ROLE` set. Marking stock damaged preserves its original receipt cost. Disposal records one stock loss in paisa.
+
 ### Stock hold worker
 
 Build the API, then run `corepack pnpm --filter @shaaj/api start:worker` with the API database connection. The separate process polls PostgreSQL every five seconds, releases due holds for pending orders and records expiration once. More than one worker can run against the database. Stock remains on hand until fulfillment.

@@ -8366,7 +8366,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Scope to authorized warehouses and show current damaged quantity.
+- **Validation rules** — Filter current damaged lots by warehouse or variant. Each result includes the original receipt line and unit cost. Totals for on-hand and reserved cover stock balances with matching damaged lots.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8403,7 +8403,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Action damage moves unreserved sellable units to damaged; dispose removes damaged units and posts irrecoverable cost once. Require supervisor grant.
+- **Validation rules** — Require the inventory.damage supervisor grant. Damage transfers unreserved sellable units to the lot’s damaged balance without posting a loss. Disposal removes damaged units and posts the original receipt unit cost times quantity as one stock loss. Loss is returned as a decimal string if it exceeds the JSON safe integer range.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
