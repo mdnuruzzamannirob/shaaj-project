@@ -16,6 +16,7 @@
     "seed:audit": "node --env-file-if-exists=.env prisma/seeds/permissions.seed.ts",
     "seed:backup": "node --env-file-if-exists=.env prisma/seeds/backup.seed.ts",
     "seed:locations": "node --env-file-if-exists=.env prisma/seeds/locations.seed.ts",
+    "seed:procurement": "node --env-file-if-exists=.env prisma/seeds/procurement.seed.ts",
     "seed:catalog": "node --env-file-if-exists=.env prisma/seeds/catalog.seed.ts"
   },
   "dependencies": {

@@ -143,6 +143,7 @@ The contract below is shared across all four HTTP frameworks. The generated file
 | suppliers | GET | `/admin/suppliers/{id}` | Staff session | suppliers.read | [Inspect suppliers](#api-103) | F-05 |
 | suppliers | POST | `/admin/suppliers` | Staff session | suppliers.create | [Create suppliers](#api-104) | F-05 |
 | suppliers | PATCH | `/admin/suppliers/{id}` | Staff session | suppliers.update | [Edit suppliers](#api-105) | F-05 |
+| suppliers | GET | `/admin/suppliers/{id}/purchases` | Staff session | suppliers.read and purchases.read | [List supplier purchase history](#api-266) | F-05 |
 | purchases | GET | `/admin/purchases` | Staff session | purchases.read | [List purchases](#api-106) | F-05 |
 | purchases | GET | `/admin/purchases/{id}` | Staff session | purchases.read | [Inspect purchases](#api-107) | F-05 |
 | purchases | POST | `/admin/purchases` | Staff session | purchases.create | [Create purchases](#api-108) | F-05 |
@@ -4079,7 +4080,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "name": "Navy shirt",
+      "name": "Blue Loom",
       "phone": "+8801700000000",
       "email": "buyer@example.com",
       "active": true
@@ -4091,7 +4092,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Filter by name, phone or email before pagination. Results are ordered by name, then ID.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4115,7 +4116,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "name": "Navy shirt",
+  "name": "Blue Loom",
   "phone": "+8801700000000",
   "email": "buyer@example.com",
   "active": true
@@ -4144,7 +4145,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body**
 ```json
 {
-  "name": "Navy shirt",
+  "name": "Blue Loom",
   "phone": "+8801700000000",
   "email": "buyer@example.com",
   "active": true
@@ -4158,7 +4159,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Preserve purchase history on deactivation.
+- **Validation rules** — Require contact name, international phone, email and active status. Email is normalized to lowercase.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4180,7 +4181,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body**
 ```json
 {
-  "name": "Navy shirt",
+  "name": "Blue Loom",
   "phone": "+8801700000000",
   "email": "buyer@example.com",
   "active": true
@@ -4194,7 +4195,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Preserve purchase history on deactivation.
+- **Validation rules** — Accept one or more contact or status fields. Deactivation preserves purchase history.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -10101,6 +10102,44 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+
+### API-266
+
+**`GET /admin/suppliers/{id}/purchases`** — List supplier purchase history.
+
+- **Auth / Role** — Staff session · suppliers.read and purchases.read
+- **Path parameters** — id
+- **Query parameters** — q, page, limit
+
+**Request body** — None.
+
+**Success response (200)**
+```json
+{
+  "items": [
+    {
+      "id": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "reference": "PO-101",
+      "status": "confirmed",
+      "createdAt": "2026-12-19T09:00:00.000Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+- **Validation rules** — Scope to the selected supplier before pagination, including inactive suppliers. Filter by reference and order by creation time, newest first.
+- **Idempotent?** Yes, read only.
+
+**Errors**
+
+| Status | Code | Message | When |
+| --- | --- | --- | --- |
+| 400 | INVALID_INPUT | Check request fields | Malformed parameter |
+| 403 | ACCESS_DENIED | Access denied | Insufficient grant |
+| 404 | NOT_FOUND | Record unavailable | Supplier does not exist |
 
 ## 5. Payment Endpoints Note
 

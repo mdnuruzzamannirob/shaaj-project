@@ -1,3 +1,4 @@
+import { createSuppliersRouter } from "./modules/suppliers/suppliers.routes.ts";
 import { createSearchRouter } from "./modules/search/search.routes.ts";
 import { createCouponsRouter } from "./modules/coupons/coupons.routes.ts";
 import { createLookbooksRouter } from "./modules/lookbooks/lookbooks.routes.ts";
@@ -58,6 +59,7 @@ export function createApp(
   if (prisma && sessionConfig) {
     app.options(
       [
+        "/api/v1/admin/suppliers", "/api/v1/admin/suppliers/:id",
         "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
         "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
         "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
@@ -85,6 +87,7 @@ export function createApp(
       },
     );
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/suppliers", createSuppliersRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/roles", createRolesRouter(prisma, sessionConfig));
     app.use("/api/v1/admin", createCatalogRouter(prisma, sessionConfig));
     app.use("/api/v1/admin", createVariantCatalogRouter(prisma, sessionConfig));

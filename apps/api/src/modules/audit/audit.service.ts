@@ -27,6 +27,8 @@ const auditReasons = {
   "lookbook.update": "Lookbook changed",
   "coupon.create": "Coupon created",
   "coupon.update": "Coupon changed",
+  "supplier.create": "Supplier created",
+  "supplier.update": "Supplier changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;
