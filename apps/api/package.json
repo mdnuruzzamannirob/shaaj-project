@@ -18,6 +18,7 @@
     "seed:backup": "node --env-file-if-exists=.env prisma/seeds/backup.seed.ts",
     "seed:locations": "node --env-file-if-exists=.env prisma/seeds/locations.seed.ts",
     "seed:supplier-payables": "node --env-file-if-exists=.env prisma/seeds/supplier-payables.seed.ts",
+    "seed:quality-control": "node --env-file-if-exists=.env prisma/seeds/quality-control.seed.ts",
     "seed:inventory": "node --env-file-if-exists=.env prisma/seeds/inventory.seed.ts",
     "seed:procurement": "node --env-file-if-exists=.env prisma/seeds/procurement.seed.ts",
     "seed:catalog": "node --env-file-if-exists=.env prisma/seeds/catalog.seed.ts"

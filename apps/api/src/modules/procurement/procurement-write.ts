@@ -12,10 +12,11 @@ export class ProcurementWriteError extends Error {
 }
 
 type ProcurementWrite = {
-  collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables";
+  collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables" | "quality-control";
   action: Parameters<typeof recordStaffMutation>[2];
-  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay";
-  targetCollection?: "receipts" | "movements" | "supplier-invoices" | "supplier-entries";
+  operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay" | "inspect" | "complete" | "cancel";
+  targetCollection?: "receipts" | "movements" | "supplier-invoices" | "supplier-entries" | "inspections";
+  permission?: "quality-control.inspect";
   id?: string;
   data: object;
 };
@@ -41,7 +42,7 @@ export async function writeProcurement(
           id: actor.sessionId, userId: actor.userId, revokedAt: null, expiresAt: { gt: new Date() },
           user: {
             kind: "STAFF", status: "ACTIVE",
-            roles: { some: { role: { permissions: { some: { permission: { code: `${collection}.${operation}` } } } } } },
+            roles: { some: { role: { permissions: { some: { permission: { code: write.permission ?? `${collection}.${operation}` } } } } } },
           },
         },
         select: { id: true },

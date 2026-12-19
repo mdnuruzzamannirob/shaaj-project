@@ -1,0 +1,40 @@
+model Inspection {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lotId       String    @map("lot_id") @db.Uuid
+  inspectorId String    @map("inspector_id") @db.Uuid
+  quantity    Int
+  accepted    Int       @default(0)
+  rejected    Int       @default(0)
+  status      String
+  reason      String    @default("")
+  inspectedAt DateTime? @map("inspected_at") @db.Timestamptz
+  lot         StockLot  @relation(fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  inspector   User      @relation(fields: [inspectorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([lotId, status])
+  @@index([inspectorId])
+  @@index([createdAt, id])
+  @@map("inspections")
+}
+
+model DamageEvent {
+  id           String     @id @default(uuid()) @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  lotId        String     @map("lot_id") @db.Uuid
+  orderLineId  String?    @map("order_line_id") @db.Uuid
+  actorId      String     @map("actor_id") @db.Uuid
+  kind         String
+  quantity     Int
+  reason       String
+  operationKey String     @unique @map("operation_key")
+  occurredAt   DateTime   @map("occurred_at") @db.Timestamptz
+  lot          StockLot   @relation(fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderLine    OrderLine? @relation(fields: [orderLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor        User       @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([lotId])
+  @@index([orderLineId])
+  @@index([actorId])
+  @@map("damage_events")
+}

@@ -1,3 +1,4 @@
+import { createQualityControlRouter } from "./modules/quality-control/quality-control.routes.ts";
 import { createSupplierPayablesRouter } from "./modules/supplier-payables/supplier-payables.routes.ts";
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "./modules/inventory/admin-inventory.routes.ts";
 import { createPurchasesRouter } from "./modules/purchases/purchases.routes.ts";
@@ -62,6 +63,8 @@ export function createApp(
   if (prisma && sessionConfig) {
     app.options(
       [
+        "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",
+        "/api/v1/admin/quality-control/inspections/:id/cancel",
         "/api/v1/admin/inventory/adjustments", "/api/v1/admin/inventory/transfers",
         "/api/v1/admin/inventory", "/api/v1/admin/inventory/:id", "/api/v1/admin/warehouses", "/api/v1/admin/warehouses/:id",
         "/api/v1/admin/purchases", "/api/v1/admin/purchases/:id", "/api/v1/admin/purchases/:id/confirm", "/api/v1/admin/purchases/:id/receipts",
@@ -94,6 +97,7 @@ export function createApp(
       },
     );
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
+    app.use("/api/v1/admin/quality-control/inspections", createQualityControlRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/movements", createMovementsRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/inventory", createInventoryRouter(prisma, sessionConfig));
     app.use("/api/v1/admin/warehouses", createWarehousesRouter(prisma, sessionConfig));
