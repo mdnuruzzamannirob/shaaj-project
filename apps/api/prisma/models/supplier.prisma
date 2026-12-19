@@ -1,0 +1,11 @@
+model Supplier {
+  id        String     @id @default(uuid()) @db.Uuid
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  name      String
+  phone     String
+  email     String
+  active    Boolean
+  purchases Purchase[]
+
+  @@map("suppliers")
+}

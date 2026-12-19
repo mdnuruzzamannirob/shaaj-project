@@ -1511,6 +1511,71 @@ test("search combines filters on one priced active SKU and suggests only visible
   await stock.json();
 });
 
+test("procurement staff keep idempotent supplier records and scoped purchase history after deactivation", async () => {
+  const email = bootstrapStaff();
+  const path = "/api/v1/admin/suppliers";
+  const ungranted = await signInStaff(email);
+  const { response: denied } = await ungranted.request(path, "GET");
+  expect(denied.status).toBe(403);
+  await denied.json();
+
+  const output = execFileSync(process.execPath, ["prisma/seeds/procurement.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, PROCUREMENT_OPERATOR_ROLE: "Administrator" },
+  });
+  expect(output).toContain("Procurement permissions granted");
+  const operator = await signInStaff(email);
+  const input = { name: "Blue Loom", email: "LoOm@example.test", phone: "+8801711001100", active: true };
+  const key = randomUUID();
+
+  const { response: noCsrf } = await operator.request(path, "POST", input, false, key);
+  expect(noCsrf.status).toBe(403);
+  await noCsrf.json();
+  const { response: missingKey } = await operator.request(path, "POST", input);
+  expect(missingKey.status).toBe(400);
+  await missingKey.json();
+
+  const attempts = await Promise.all([
+    operator.request(path, "POST", input, true, key),
+    operator.request(path, "POST", { ...input, email: "loom@example.test" }, true, key),
+  ]);
+  expect(attempts.map(({ response }) => response.status)).toEqual([200, 200]);
+  const { id } = await attempts[0].response.json();
+  expect(await attempts[1].response.json()).toEqual({ id });
+  const { response: changed } = await operator.request(path, "POST", { ...input, name: "Other name" }, true, key);
+  expect(changed.status).toBe(409);
+  await changed.json();
+
+  const other = await prisma.supplier.create({ data: { ...input, name: "Separate supplier" } });
+  await prisma.purchase.createMany({
+    data: [
+      { supplierId: id, reference: "SUP-001", status: "draft", createdAt: new Date("2026-11-01T00:00:00Z") },
+      { supplierId: id, reference: "SUP-002", status: "confirmed", createdAt: new Date("2026-11-02T00:00:00Z") },
+      { supplierId: other.id, reference: "SUP-003", status: "confirmed", createdAt: new Date("2026-11-03T00:00:00Z") },
+    ],
+  });
+
+  const { response: update } = await operator.request(`${path}/${id}`, "PATCH", { active: false }, true, randomUUID());
+  expect(update.status).toBe(200);
+  expect(await update.json()).toEqual({ id });
+
+  const { response: read } = await operator.request(`${path}/${id}`, "GET");
+  expect(await read.json()).toEqual({ ...input, id, email: "loom@example.test", active: false });
+  const { response: list } = await operator.request(`${path}?q=blue%20loom&limit=1`, "GET");
+  expect(await list.json()).toMatchObject({ total: 1, items: [{ id }] });
+  const { response: history } = await operator.request(`${path}/${id}/purchases?limit=1`, "GET");
+  expect(await history.json()).toMatchObject({
+    total: 2, page: 1, limit: 1, items: [{ reference: "SUP-002", status: "confirmed" }],
+  });
+  const { response: unknown } = await operator.request(`${path}/${randomUUID()}/purchases`, "GET");
+  expect(unknown.status).toBe(404);
+  await unknown.json();
+
+  expect(await prisma.audit.findMany({
+    where: { target: `suppliers/${id}` }, select: { action: true }, orderBy: { createdAt: "asc" },
+  })).toEqual([{ action: "supplier.create" }, { action: "supplier.update" }]);
+});
+
 test("catalog listings browse current sales and paginate the most recently published garments", async () => {
   const media = await prisma.media.create({
     data: { objectKey: "catalog/listings/display.webp", mime: "image/webp", bytes: 10, altText: "Catalog", variants: [] },
