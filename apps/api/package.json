@@ -6,6 +6,7 @@
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/infrastructure/mail/templates', 'dist/infrastructure/mail/templates', { recursive: true })\"",
     "start": "node --env-file-if-exists=.env dist/server.js",
+    "start:worker": "node --env-file-if-exists=.env dist/bootstrap/worker.setup.js",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src test",
     "test": "node --test test/*.test.ts",
