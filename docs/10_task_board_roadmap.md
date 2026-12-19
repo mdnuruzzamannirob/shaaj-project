@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-19 |
 
 ## 1. Board Setup
 
@@ -62,31 +62,31 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-032 | Add coupon eligibility and cap checks | M-2 | F-13 | 1–2 days | Pending | Review (rules) |
 | T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | Review (fixtures) |
 | T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | Review |
-| T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | Review |
-| T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | Review (sale and arrivals API); best sellers depends on order-line data from T-068 |
+| T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | Done ([#75](https://github.com/mdnuruzzamannirob/shaaj-project/pull/75) and [#80](https://github.com/mdnuruzzamannirob/shaaj-project/pull/80) for sellable availability) |
+| T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | To Do (best-seller ranking awaits T-068, [sale and arrivals merged](https://github.com/mdnuruzzamannirob/shaaj-project/pull/76)) |
 | T-037 | Build locale routes and switchable themes | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-038 | Publish policy and support pages | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-039 | Generate public metadata and sitemap | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-040 | Add staff route guards and fallback screens | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-041 | Build consent preference page and current-policy validation | M-2 | F-02 | 1–2 days | Pending | To Do |
-| T-042 | Create supplier records and history | M-3 | F-05 | 1–2 days | Pending | Review |
-| T-043 | Create draft purchases with cost lines | M-3 | F-05 | 1–2 days | Pending | Review |
-| T-044 | Confirm purchases and reject excess receipt quantities | M-3 | F-05 | 1–2 days | Pending | Review |
-| T-045 | Create warehouses and sellable SKU balances | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-046 | Post counted receipts into quarantine | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | Review (order-line foundation and worker; checkout calls reservations in T-068) |
-| T-049 | Prove last-unit exclusion with concurrent requests | M-3 | F-06 | 1–2 days | Pending | Review (concurrent order transactions; checkout endpoint follows in T-068) |
-| T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | Review (staff read API) |
-| T-051 | Write receipt liability and match supplier invoices | M-3 | F-05 | 1–2 days | Pending | Review (receipt posting in T-046; invoice matching API) |
-| T-052 | Record verified supplier payment and allocation | M-3 | F-05 | 1–2 days | Pending | Review (staff evidence and ledger allocation API) |
-| T-053 | Create per-receipt stock lots and quarantine balance | M-3 | F-06 | 1–2 days | Pending | Review (receipt lots in T-046; quarantine balances in staff inventory) |
-| T-054 | Claim and complete inspection with accepted and rejected counts | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-055 | Record damaged movement and disposal with cost proof | M-3 | F-06 | 1–2 days | Pending | Review |
-| T-056 | Carry original lot cost through warehouse transfer | M-3 | F-06 | 1–2 days | Pending | Review (transfer provenance is covered in T-047) |
-| T-057 | Create and approve supplier-return claim | M-3 | F-05 | 1–2 days | Pending | Review (claims, review and cancellation) |
-| T-058 | Complete supplier handover and post credit in one transaction | M-3 | F-05 | 1–2 days | Pending | Review |
-| T-059 | Add FIFO allocation and post receipt-lot costs | M-3 | F-20 | 1–2 days | Pending | To Do |
+| T-042 | Create supplier records and history | M-3 | F-05 | 1–2 days | Pending | Done ([#77](https://github.com/mdnuruzzamannirob/shaaj-project/pull/77)) |
+| T-043 | Create draft purchases with cost lines | M-3 | F-05 | 1–2 days | Pending | Done ([#78](https://github.com/mdnuruzzamannirob/shaaj-project/pull/78)) |
+| T-044 | Confirm purchases and reject excess receipt quantities | M-3 | F-05 | 1–2 days | Pending | Done ([#79](https://github.com/mdnuruzzamannirob/shaaj-project/pull/79) confirmation, [#81](https://github.com/mdnuruzzamannirob/shaaj-project/pull/81) excess receipt guard) |
+| T-045 | Create warehouses and sellable SKU balances | M-3 | F-06 | 1–2 days | Pending | Done ([#80](https://github.com/mdnuruzzamannirob/shaaj-project/pull/80)) |
+| T-046 | Post counted receipts into quarantine | M-3 | F-06 | 1–2 days | Pending | Done ([#81](https://github.com/mdnuruzzamannirob/shaaj-project/pull/81)) |
+| T-047 | Add cost-linked transfers and reasoned stock corrections | M-3 | F-06 | 1–2 days | Pending | Done ([#82](https://github.com/mdnuruzzamannirob/shaaj-project/pull/82)) |
+| T-048 | Implement reservations and expiry worker | M-3 | F-06 | 1–2 days | Pending | Done ([#83](https://github.com/mdnuruzzamannirob/shaaj-project/pull/83) reservation service and worker, checkout wiring in T-068) |
+| T-049 | Prove last-unit exclusion with concurrent requests | M-3 | F-06 | 1–2 days | Pending | Done ([#84](https://github.com/mdnuruzzamannirob/shaaj-project/pull/84) PostgreSQL race test, checkout HTTP coverage in T-068) |
+| T-050 | Expose threshold alerts to staff | M-3 | F-06 | 1–2 days | Pending | Done ([#85](https://github.com/mdnuruzzamannirob/shaaj-project/pull/85) staff inventory API) |
+| T-051 | Write receipt liability and match supplier invoices | M-3 | F-05 | 1–2 days | Pending | Done ([#81](https://github.com/mdnuruzzamannirob/shaaj-project/pull/81) receipt liability, [#86](https://github.com/mdnuruzzamannirob/shaaj-project/pull/86) invoice matching) |
+| T-052 | Record verified supplier payment and allocation | M-3 | F-05 | 1–2 days | Pending | Done ([#87](https://github.com/mdnuruzzamannirob/shaaj-project/pull/87)) |
+| T-053 | Create per-receipt stock lots and quarantine balance | M-3 | F-06 | 1–2 days | Pending | Done ([#81](https://github.com/mdnuruzzamannirob/shaaj-project/pull/81) receipt lots, [#88](https://github.com/mdnuruzzamannirob/shaaj-project/pull/88) staff quarantine balances) |
+| T-054 | Claim and complete inspection with accepted and rejected counts | M-3 | F-06 | 1–2 days | Pending | Done ([#89](https://github.com/mdnuruzzamannirob/shaaj-project/pull/89)) |
+| T-055 | Record damaged movement and disposal with cost proof | M-3 | F-06 | 1–2 days | Pending | Done ([#90](https://github.com/mdnuruzzamannirob/shaaj-project/pull/90)) |
+| T-056 | Carry original lot cost through warehouse transfer | M-3 | F-06 | 1–2 days | Pending | Done ([#82](https://github.com/mdnuruzzamannirob/shaaj-project/pull/82) transfer provenance) |
+| T-057 | Create and approve supplier-return claim | M-3 | F-05 | 1–2 days | Pending | Done ([#91](https://github.com/mdnuruzzamannirob/shaaj-project/pull/91)) |
+| T-058 | Complete supplier handover and post credit in one transaction | M-3 | F-05 | 1–2 days | Pending | Done ([#92](https://github.com/mdnuruzzamannirob/shaaj-project/pull/92)) |
+| T-059 | Add FIFO allocation and post receipt-lot costs | M-3 | F-20 | 1–2 days | Pending | Done ([FIFO cost posting](../apps/api/src/modules/finance/services/inventory-cost.service.ts), dispatch wiring in T-082) |
 | T-060 | Add stock valuation by condition and warehouse | M-3 | F-20 | 1–2 days | Pending | To Do |
 | T-061 | Map zones to service areas and delivery rates | M-4 | F-11 | 1–2 days | Pending | To Do |
 | T-062 | Implement guest basket proof and item edits | M-4 | F-07 | 1–2 days | Pending | To Do |
