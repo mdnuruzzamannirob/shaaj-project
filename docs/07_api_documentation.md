@@ -9633,11 +9633,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "damaged": 10000,
   "inTransit": 30000,
   "total": 130000,
-  "asOf": "2027-01-02T12:00:00Z"
+  "asOf": "2027-01-02T12:00:00Z",
+  "warehouses": [{ "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810", "sellable": 60000, "quarantine": 30000, "damaged": 10000, "inTransit": 30000, "total": 130000 }]
 }
 ```
 
-- **Validation rules** — Sum remaining lot costs and outstanding dispatched issues. Internal cost valuation before any accounting write-down.
+- **Validation rules** — Sum remaining lot costs and outstanding dispatched issues. Internal cost valuation before any accounting write-down. In-transit amounts are attributed to the originating warehouse. Amounts must fit the JSON safe integer range. The result is a single database snapshot; delivery, return and loss transitions depend on their respective workflows.
 - **Idempotent?** Yes, read only.
 
 **Errors**
