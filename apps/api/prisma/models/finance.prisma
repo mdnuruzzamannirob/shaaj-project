@@ -12,3 +12,23 @@ model FinancialEvent {
   @@index([kind, recognizedAt])
   @@map("financial_events")
 }
+
+model CostIssue {
+  id           String    @id @default(uuid()) @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lotId        String    @map("lot_id") @db.Uuid
+  orderLineId  String    @map("order_line_id") @db.Uuid
+  shipmentId   String    @map("shipment_id") @db.Uuid
+  quantity     Int
+  unitCost     BigInt    @map("unit_cost")
+  role         String
+  operationKey String    @unique @map("operation_key")
+  lot          StockLot  @relation(fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderLine    OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  shipment     Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([lotId])
+  @@index([orderLineId])
+  @@index([shipmentId])
+  @@map("cost_issues")
+}

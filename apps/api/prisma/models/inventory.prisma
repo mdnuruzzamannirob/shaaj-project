@@ -33,6 +33,7 @@ model StockLot {
   inspections   Inspection[]
   damageEvents  DamageEvent[]
   returnLines   PurchaseReturnLine[]
+  costIssues    CostIssue[]
 
   @@unique([receiptLineId, stockId])
   @@index([stockId])
@@ -45,6 +46,7 @@ model Movement {
   stockId          String      @map("stock_id") @db.Uuid
   lotId            String      @map("lot_id") @db.Uuid
   receiptLineId    String      @map("receipt_line_id") @db.Uuid
+  orderLineId      String?     @map("order_line_id") @db.Uuid
   staffId          String      @map("staff_id") @db.Uuid
   operationKey     String      @unique @map("operation_key")
   reference        String      @db.Uuid
@@ -56,11 +58,13 @@ model Movement {
   stock            Stock       @relation(fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lot              StockLot    @relation(fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   receiptLine      ReceiptLine @relation(fields: [receiptLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderLine        OrderLine?  @relation(fields: [orderLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   staff            User        @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([lotId, verifiedCountRef])
   @@index([stockId])
   @@index([receiptLineId])
+  @@index([orderLineId])
   @@index([staffId])
   @@index([reference])
   @@map("movements")
