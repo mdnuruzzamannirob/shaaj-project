@@ -50,6 +50,10 @@ const auditReasons = {
   "receipt.create": "Purchase receipt posted",
   "supplier-invoice.match": "Supplier invoice matched to receipts",
   "supplier-payment.record": "Verified supplier payment recorded",
+  "zone.create": "Delivery zone created",
+  "zone.update": "Delivery zone changed",
+  "shipping-method.create": "Shipping method created",
+  "shipping-method.update": "Shipping method changed",
 } as const;
 
 type AuditAction = keyof typeof auditReasons;
