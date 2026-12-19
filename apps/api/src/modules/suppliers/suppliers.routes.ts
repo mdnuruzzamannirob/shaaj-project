@@ -6,7 +6,8 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
 import { createSupplierInput } from "./schemas/create-supplier.schema.ts";
 import { updateSupplierInput } from "./schemas/update-supplier.schema.ts";
-import { SupplierWriteError, writeSupplier } from "./suppliers.service.ts";
+import { ProcurementWriteError } from "../procurement/procurement-write.ts";
+import { writeSupplier } from "./suppliers.service.ts";
 
 const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
@@ -97,7 +98,7 @@ export function createSuppliersRouter(prisma: PrismaClient, config: SessionConfi
       try {
         response.json(await writeSupplier(prisma, response.locals.staffActor, key.data, input.data));
       } catch (error) {
-        if (!(error instanceof SupplierWriteError)) throw error;
+        if (!(error instanceof ProcurementWriteError)) throw error;
         response.status(error.status).json(errors[error.status]);
       }
     };

@@ -1511,6 +1511,83 @@ test("search combines filters on one priced active SKU and suggests only visible
   await stock.json();
 });
 
+test("procurement creates and replaces draft cost lines atomically and rejects confirmed edits", async () => {
+  const email = bootstrapStaff();
+  const role = await prisma.role.create({ data: { name: `Purchase operator ${randomUUID()}` } });
+  await prisma.user.update({ where: { email }, data: { roles: { create: { roleId: role.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/procurement.seed.ts"], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: connectionString, PROCUREMENT_OPERATOR_ROLE: role.name },
+  });
+
+  const operator = await signInStaff(email);
+  const path = "/api/v1/admin/purchases";
+  const supplierData = { name: "Draft Supplier", phone: "+8801711001101", email: "draft@example.test" };
+  const supplier = await prisma.supplier.create({ data: { ...supplierData, active: true } });
+  const inactive = await prisma.supplier.create({ data: { ...supplierData, active: false } });
+  const product = await prisma.product.create({
+    data: {
+      slug: "purchase-drafts-fixture", names: { en: "Draft garment" }, descriptions: {}, details: {},
+      variants: { create: [
+        { sku: "PURCHASE-DRAFT-S", options: { size: "S" } },
+        { sku: "PURCHASE-DRAFT-M", options: { size: "M" } },
+      ] },
+    },
+    select: { variants: { select: { id: true }, orderBy: { sku: "asc" } } },
+  });
+  const [first, second] = product.variants;
+  const line = { variantId: first.id, quantity: 2, cost: 60_001 };
+  const input = { supplierId: supplier.id, reference: "PURCHASE-DRAFT-001", lineItems: [line] };
+  const rejected = [
+    { ...input, supplierId: inactive.id },
+    { ...input, lineItems: [line, { ...line, variantId: line.variantId.toUpperCase() }] },
+    { ...input, lineItems: [{ ...line, variantId: randomUUID() }] },
+    { ...input, lineItems: [{ ...line, quantity: 0 }] },
+    { ...input, lineItems: [{ ...line, cost: 12.5 }] },
+    { ...input, status: "confirmed" },
+  ];
+  for (const body of rejected) {
+    const { response } = await operator.request(path, "POST", body, true, randomUUID());
+    expect(response.status).toBe(400);
+    await response.json();
+  }
+
+  const key = randomUUID();
+  const { response: created } = await operator.request(path, "POST", input, true, key);
+  expect(created.status).toBe(200);
+  const { id } = await created.json();
+  const { response: replay } = await operator.request(path, "POST", { ...input, status: "draft" }, true, key);
+  expect(await replay.json()).toEqual({ id });
+  const { response: duplicate } = await operator.request(path, "POST", input, true, randomUUID());
+  expect(duplicate.status).toBe(409);
+  await duplicate.json();
+
+  const replacement = { variantId: second.id, quantity: 3, cost: Number.MAX_SAFE_INTEGER };
+  const edited = { ...input, lineItems: [replacement] };
+  const { response: updated } = await operator.request(`${path}/${id}`, "PATCH", edited, true, randomUUID());
+  expect(updated.status).toBe(200);
+  expect(await updated.json()).toEqual({ id });
+  const { response: listed } = await operator.request(`${path}?q=purchase-draft-001&status=draft`, "GET");
+  expect(await listed.json()).toMatchObject({
+    total: 1, items: [{ id, supplierId: supplier.id, status: "draft", lineItems: [replacement] }],
+  });
+
+  const { response: invalidEdit } = await operator.request(
+    `${path}/${id}`, "PATCH", { ...edited, lineItems: [...edited.lineItems, { ...line, variantId: randomUUID() }] }, true, randomUUID(),
+  );
+  expect(invalidEdit.status).toBe(400);
+  await invalidEdit.json();
+  await prisma.purchase.update({ where: { id }, data: { status: "confirmed" } });
+  const { response: locked } = await operator.request(`${path}/${id}`, "PATCH", input, true, randomUUID());
+  expect(locked.status).toBe(409);
+  await locked.json();
+  const { response: detail } = await operator.request(`${path}/${id}`, "GET");
+  expect(await detail.json()).toMatchObject({ id, status: "confirmed", lineItems: [replacement] });
+  expect(await prisma.audit.findMany({
+    where: { target: `purchases/${id}` }, select: { action: true }, orderBy: { createdAt: "asc" },
+  })).toEqual([{ action: "purchase.create" }, { action: "purchase.update" }]);
+});
+
 test("procurement staff keep idempotent supplier records and scoped purchase history after deactivation", async () => {
   const email = bootstrapStaff();
   const path = "/api/v1/admin/suppliers";

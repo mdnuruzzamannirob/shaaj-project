@@ -4233,7 +4233,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
           "cost": 60000
         }
       ],
-      "status": "pending"
+      "status": "draft"
     }
   ],
   "page": 1,
@@ -4242,7 +4242,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Filter by reference and exact status before pagination. Results are ordered by creation time, newest first.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4275,13 +4275,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
       "cost": 60000
     }
   ],
-  "status": "confirmed",
-  "receivedQuantity": 6,
-  "quarantinedQuantity": 6
+  "status": "draft"
 }
 ```
 
-- **Validation rules** — Restrict access to permitted records.
+- **Validation rules** — Return the supplier, reference, status and stored cost lines for the purchase.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4323,7 +4321,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Only edit draft lines and require positive counts.
+- **Validation rules** — Require an active supplier, a unique reference and 1 to 100 distinct existing SKU variants. Each line requires a positive integer quantity and a nonnegative unit cost in integer paisa. Use draft status or omit it.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4332,7 +4330,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Receipt exceeds remaining units |
+| 409 | CONFLICT | Refresh before retrying | Duplicate reference or changed retry body |
 
 ### API-109
 
@@ -4365,7 +4363,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Only edit draft lines and require positive counts.
+- **Validation rules** — Replace the draft header and complete line set in one transaction. Apply the same supplier, reference, quantity and unit cost validation as on creation.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4375,7 +4373,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Receipt exceeds remaining units |
+| 409 | CONFLICT | Refresh before retrying | Non-draft purchase, duplicate reference or changed retry body |
 
 ### API-110
 

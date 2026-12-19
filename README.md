@@ -103,7 +103,7 @@ Configure `S3_BUCKET` and `S3_PUBLIC_BASE_URL` for WebP renditions. The API uses
 
 ### Supplier procurement
 
-After applying migrations, grant supplier and purchase history permissions to an existing procurement role with `corepack pnpm --filter @shaaj/api seed:procurement`. Set `DATABASE_URL` and `PROCUREMENT_OPERATOR_ROLE`. Staff can maintain contacts and view the supplier's purchase history after deactivation.
+After applying migrations, grant supplier and purchase history permissions to an existing procurement role with `corepack pnpm --filter @shaaj/api seed:procurement`. Set `DATABASE_URL` and `PROCUREMENT_OPERATOR_ROLE`. Staff can maintain contacts and view the supplier's purchase history after deactivation. They can create and revise purchase drafts with SKU quantities and unit costs in paisa.
 
 ### Integration tests
 

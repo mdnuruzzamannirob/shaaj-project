@@ -1,0 +1,71 @@
+import { createHash } from "node:crypto";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
+import { recordStaffMutation } from "../audit/audit.service.ts";
+
+export class ProcurementWriteError extends Error {
+  readonly status: 400 | 403 | 404 | 409;
+
+  constructor(status: 400 | 403 | 404 | 409) {
+    super("Procurement write rejected");
+    this.status = status;
+  }
+}
+
+type ProcurementWrite = {
+  collection: "suppliers" | "purchases";
+  action: Parameters<typeof recordStaffMutation>[2];
+  operation: "create" | "update";
+  id?: string;
+  data: object;
+};
+
+export async function writeProcurement(
+  prisma: PrismaClient,
+  actor: { userId: string; sessionId: string },
+  key: string,
+  write: ProcurementWrite,
+  mutate: (transaction: Prisma.TransactionClient) => Promise<{ id: string }>,
+) {
+  const { collection, operation, data } = write;
+  const scope = `${actor.userId}:${collection}:${write.id ?? "create"}`;
+  const requestHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify([scope, key])}, 0))`;
+      const session = await transaction.session.findFirst({
+        where: {
+          id: actor.sessionId, userId: actor.userId, revokedAt: null, expiresAt: { gt: new Date() },
+          user: {
+            kind: "STAFF", status: "ACTIVE",
+            roles: { some: { role: { permissions: { some: { permission: { code: `${collection}.${operation}` } } } } } },
+          },
+        },
+        select: { id: true },
+      });
+      if (!session) throw new ProcurementWriteError(403);
+
+      const where = { scope_key: { scope, key } };
+      const prior = await transaction.idempotency.findUnique({ where });
+      if (prior && prior.expiresAt > new Date()) {
+        if (prior.requestHash !== requestHash) throw new ProcurementWriteError(409);
+        return prior.result;
+      }
+      if (prior) await transaction.idempotency.delete({ where });
+
+      const result = await mutate(transaction);
+      await recordStaffMutation(transaction, actor.userId, write.action, `${collection}/${result.id}`);
+      await transaction.idempotency.create({
+        data: { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
+      });
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") throw new ProcurementWriteError(404);
+      if (error.code === "P2002") throw new ProcurementWriteError(409);
+      if (error.code === "P2003") throw new ProcurementWriteError(400);
+    }
+    throw error;
+  }
+}
