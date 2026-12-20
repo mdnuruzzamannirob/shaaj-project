@@ -2862,4 +2862,50 @@ test("checkout quote prices only the owned basket and snapshots eligible deliver
   const savedQuote = await account.request(quotePath, "POST", savedInput, true, randomUUID());
   expect(savedQuote.response.status).toBe(200);
   expect(await savedQuote.response.json()).toMatchObject({ subtotal: 50_000, total: 57_000 });
+
+  const code = `QUOTE-${token.toUpperCase()}`;
+  const coupon = await prisma.coupon.create({
+    data: { code, maxUses: 1, startsAt: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 60_000),
+      rules: { percent: 10, minimumSubtotal: 50_000 },
+    },
+  });
+  const discountedInput = { ...savedInput, couponCode: code.toLowerCase() };
+  const saleQuote = await account.request(quotePath, "POST", discountedInput, true, randomUUID());
+  expect(await saleQuote.response.json()).toMatchObject({ discount: 0, coupon: { code, applied: false } });
+
+  const regular = await prisma.variant.create({
+    data: {
+      productId: product.id, sku: `REGULAR-${token.toUpperCase()}`, options: { size: "L", color: "Blue" },
+      price: { create: { regular: 50_000n } },
+      stock: { create: { warehouseId: warehouse.id, onHand: 2 } },
+    },
+  });
+  expect((await account.request(`/api/v1/cart/items/${regular.id}`, "PUT", { quantity: 1 })).response.status).toBe(200);
+  const couponQuote = await account.request(quotePath, "POST", discountedInput, true, randomUUID());
+  expect(couponQuote.response.status).toBe(200);
+  const withCoupon = await couponQuote.response.json();
+  expect(withCoupon).toMatchObject({
+    subtotal: 100_000, discount: 5000, tax: 1900, fee: 6000, total: 102_900,
+    coupon: { code, applied: true },
+  });
+  expect(await prisma.quote.findUniqueOrThrow({ where: { id: withCoupon.id } })).toMatchObject({
+    couponId: coupon.id,
+    breakdown: { lines: expect.arrayContaining([
+      expect.objectContaining({ variantId, discount: 0, tax: 1000 }),
+      expect.objectContaining({ variantId: regular.id, discount: 5000, tax: 900 }),
+    ]) },
+  });
+  expect(await prisma.redemption.count({ where: { couponId: coupon.id } })).toBe(0);
+  const order = await prisma.order.create({ data: { number: code, status: "confirmed" } });
+  const redemption = await prisma.redemption.create({
+    data: { couponId: coupon.id, orderId: order.id, status: "committed" },
+  });
+  const capped = await account.request(quotePath, "POST", discountedInput, true, randomUUID());
+  expect(await capped.response.json()).toMatchObject({ discount: 0, coupon: { code, applied: false } });
+  await prisma.redemption.update({ where: { id: redemption.id }, data: { status: "released" } });
+  const released = await account.request(quotePath, "POST", discountedInput, true, randomUUID());
+  expect(await released.response.json()).toMatchObject({ discount: 5000, coupon: { code, applied: true } });
+  await prisma.coupon.update({ where: { id: coupon.id }, data: { endsAt: new Date() } });
+  const expired = await account.request(quotePath, "POST", discountedInput, true, randomUUID());
+  expect(await expired.response.json()).toMatchObject({ discount: 0, coupon: { code, applied: false } });
 });

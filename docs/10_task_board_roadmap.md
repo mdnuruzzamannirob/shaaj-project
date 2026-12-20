@@ -93,7 +93,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-063 | Merge lines during sign-in once | M-4 | F-07 | 1–2 days | Pending | Done ([#97](https://github.com/mdnuruzzamannirob/shaaj-project/pull/97)) |
 | T-064 | Build wishlist and size selector | M-4 | F-07 | 1–2 days | Pending | Wishlist API implemented ([API-028–030](07_api_documentation.md#api-028)); storefront size selector UI pending |
 | T-065 | Price a basket and show eligible delivery | M-4 | F-08 | 1–2 days | Pending | Quote and delivery API implemented ([API-031](07_api_documentation.md#api-031)); checkout UI pending |
-| T-066 | Add coupon entry and total summary | M-4 | F-08 | 1–2 days | Pending | To Do |
+| T-066 | Add coupon entry and total summary | M-4 | F-08 | 1–2 days | Pending | Coupon and totals API implemented ([API-031](07_api_documentation.md#api-031)); storefront entry and summary UI pending |
 | T-067 | Test stale quote rejection | M-4 | F-08 | 1–2 days | Pending | To Do |
 | T-068 | Create order, snapshots and holds together | M-4 | F-09 | 1–2 days | Pending | To Do |
 | T-069 | Protect guest receipts and account history | M-4 | F-09 | 1–2 days | Pending | To Do |

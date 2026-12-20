@@ -121,7 +121,7 @@ Cart APIs issue a separate HttpOnly guest ownership cookie on first add and requ
 
 ### Checkout quotes
 
-Set `CHECKOUT_TAX_RATE_BP` to the approved rate in basis points (including an explicit zero when applicable), `CHECKOUT_TAX_ROUNDING` to `down` or `half-up`, and `CHECKOUT_COD_MAX_PAISA` to the approved positive COD maximum in paisa. Without valid policy settings, quote requests return 503. `CHECKOUT_QUOTE_SECONDS` defaults to 900 and accepts 1–3600 seconds. The quote endpoint checks the current cart and delivery method, returns the price breakdown and expiry, and leaves stock reservations to order placement.
+Set `CHECKOUT_TAX_RATE_BP` to the approved rate in basis points (including an explicit zero when applicable), `CHECKOUT_TAX_ROUNDING` to `down` or `half-up`, and `CHECKOUT_COD_MAX_PAISA` to the approved positive COD maximum in paisa. Without valid policy settings, quote requests return 503. `CHECKOUT_QUOTE_SECONDS` defaults to 900 and accepts 1–3600 seconds. The quote endpoint checks the current cart and delivery method, returns the price breakdown and expiry, and leaves stock reservations and coupon redemption to order placement. Set `CHECKOUT_ALLOW_COUPON_ON_SALE=true` only when sale prices and coupons can be combined. By default, coupons apply to eligible regular-price lines.
 
 ### Quality-control inspections
 

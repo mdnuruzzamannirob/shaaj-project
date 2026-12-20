@@ -3,6 +3,7 @@ import type { CheckoutPolicy } from "../../../config/checkout.config.ts";
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { findCart, type CartOwner } from "../../cart/cart-owner.ts";
 import { priceCartLines } from "../../cart/cart-pricing.ts";
+import { findEligibleCoupon } from "../../coupons/coupon-redemption.service.ts";
 import { calculateCampaignQuote } from "../../pricing/quote-totals.service.ts";
 import { eligibleShippingZone } from "../../shipping/services/eligible-shipping-zone.ts";
 import type { CheckoutQuoteInput } from "../schemas/create-checkout.schema.ts";
@@ -66,13 +67,22 @@ export async function createCheckoutQuote(
 
     const lines = await priceCartLines(tx, cart.id, at);
     if (!lines.length) throw new QuoteError(409);
-    const priced = lines.map(({ id, variantId, quantity, unitPrice, sku, productId, available }) => {
+    const priced = lines.map(({ id, variantId, quantity, unitPrice, sku, productId, available, onSale }) => {
       if (!available || unitPrice === null || !sku || !productId) throw new QuoteError(409);
-      return { id, variantId, quantity, unitPrice, sku, productId, amount: unitPrice * BigInt(quantity) };
+      return {
+        id, variantId, quantity, unitPrice, sku, productId, amount: unitPrice * BigInt(quantity),
+        discountEligible: policy.allowCouponOnSale || !onSale,
+      };
     });
+    const eligibleSubtotal = priced.reduce((sum, line) => line.discountEligible ? sum + line.amount : sum, 0n);
+    const appliedCoupon = input.couponCode && eligibleSubtotal > 0n
+      ? await findEligibleCoupon(tx, input.couponCode, at, eligibleSubtotal)
+      : null;
+    const coupon = input.couponCode ? { code: input.couponCode, applied: appliedCoupon !== null } : null;
     const totals = calculateCampaignQuote({
       lines: priced, shipping: method.fee,
       taxRateBp: policy.taxRateBp, rounding: policy.rounding, at,
+      campaign: appliedCoupon ? { ...appliedCoupon, minimumSubtotal: 0n } : undefined,
     });
     if (totals.total > policy.codMaximum) throw new QuoteError(409);
 
@@ -84,9 +94,9 @@ export async function createCheckoutQuote(
     };
     const quote = await tx.quote.create({
       data: {
-        cartId: cart.id, methodId: method.id, address, expiresAt, total: totals.total,
+        cartId: cart.id, methodId: method.id, couponId: appliedCoupon?.id, address, expiresAt, total: totals.total,
         breakdown: {
-          ...amounts, methods,
+          ...amounts, methods, coupon,
           shipping: { name: method.name, carrier: method.carrier },
           taxPolicy: { rateBp: policy.taxRateBp, rounding: policy.rounding },
           lines: totals.lines.map((line, index) => {
@@ -101,7 +111,7 @@ export async function createCheckoutQuote(
       },
       select: { id: true },
     });
-    const result = { id: quote.id, ...amounts, expiresAt: expiresAt.toISOString(), methods };
+    const result = { id: quote.id, ...amounts, expiresAt: expiresAt.toISOString(), methods, ...(coupon ? { coupon } : {}) };
     await tx.idempotency.create({
       data: { scope, key, requestHash, result, expiresAt: new Date(at.getTime() + 86_400_000) },
     });

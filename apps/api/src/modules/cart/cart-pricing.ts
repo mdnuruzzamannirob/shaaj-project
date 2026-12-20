@@ -17,6 +17,7 @@ export async function priceCartLines(tx: Prisma.TransactionClient, cartId: strin
     const availableUnits = variant?.stock.reduce((sum, stock) => sum + stock.onHand - stock.reserved, 0) ?? 0;
     const unitPrice = variant?.price ? effectivePrice(variant.price, at) : null;
     return {
+      onSale: unitPrice !== null && variant?.price?.regular !== unitPrice,
       id, variantId, quantity, unitPrice, sku: variant?.sku, productId: variant?.productId,
       available: unitPrice !== null && quantity <= 999 && availableUnits >= quantity,
     };
