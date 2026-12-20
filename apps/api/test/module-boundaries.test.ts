@@ -20,20 +20,29 @@ function visit(node: ts.Node, inspect: (child: ts.Node) => void) {
   ts.forEachChild(node, (child) => visit(child, inspect));
 }
 
-test("API HTTP layers delegate data access and resource handlers", () => {
+test("API module layers follow HTTP and persistence dependency boundaries", () => {
   const failures: string[] = [];
   for (const path of sourceFiles(sourceRoot)) {
-    if (!path.endsWith(".routes.ts") && !path.endsWith(".controller.ts")) continue;
+    const route = path.endsWith(".routes.ts");
+    const http = route || path.endsWith(".controller.ts");
+    const domain = path.endsWith(".service.ts") || path.endsWith(".repository.ts");
+    if (!http && !domain) continue;
     const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
     visit(source, (node) => {
-      if (!ts.isPropertyAccessExpression(node) || !ts.isIdentifier(node.expression)) return;
-      const owner = node.expression.text;
       const location = `${relative(sourceRoot, path)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+      if (domain && ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        const dependency = node.moduleSpecifier.text;
+        if (dependency === "express" || /\.(routes|controller)\.ts$/.test(dependency)) {
+          failures.push(`${location} imports the HTTP layer`);
+        }
+      }
+      if (!http || !ts.isPropertyAccessExpression(node) || !ts.isIdentifier(node.expression)) return;
+      const owner = node.expression.text;
       if (["prisma", "tx", "transaction"].includes(owner)) {
         failures.push(`${location} contains a database member access`);
       }
 
-      if (!path.endsWith(".routes.ts") || owner !== "router" || !resourceMethods.has(node.name.text)) return;
+      if (!route || (owner !== "router" && owner !== "app") || !resourceMethods.has(node.name.text)) return;
       if (!ts.isCallExpression(node.parent) || node.parent.expression !== node) return;
       const handler = node.parent.arguments.at(-1);
       if (handler && (ts.isArrowFunction(handler) || ts.isFunctionExpression(handler))) {
