@@ -14,6 +14,7 @@ import { listBackupRuns } from "../modules/health/admin-backup-runs.controller.t
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "../modules/inventory/admin-inventory.routes.ts";
 import { createAdminLookbooksRouter } from "../modules/lookbooks/admin-lookbooks.routes.ts";
 import { createMediaRouter } from "../modules/media/media.routes.ts";
+import { createAdminOrdersRouter } from "../modules/orders/admin-orders.routes.ts";
 import { createPermissionsRouter } from "../modules/permissions/permissions.routes.ts";
 import { createPricingRouter } from "../modules/pricing/pricing.routes.ts";
 import { createCatalogRouter } from "../modules/products/admin-products.routes.ts";
@@ -36,6 +37,7 @@ export function mountAdminRoutes(
   imageStorage?: ImageStorage,
 ): void {
   app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/orders", createAdminOrdersRouter(prisma, sessionConfig));
   app.options(
     [
       "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",

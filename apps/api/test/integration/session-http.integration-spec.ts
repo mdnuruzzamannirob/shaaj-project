@@ -3122,18 +3122,26 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(2);
 
   const receiptPath = `${path}/${order.id}`;
+  const invoicePath = `${receiptPath}/invoice`;
   expect(replay.cookies.find((cookie) => cookie?.name === "shaaj_guest_receipt")).toMatchObject({
     httpOnly: true, secure: true, path: receiptPath,
   });
   const cookie = winner.client.jar.get("shaaj_guest_receipt")!;
   const stranger = browser(webOrigin);
   expect((await stranger.request(receiptPath, "GET")).response.status).toBe(403);
+  expect((await stranger.request(invoicePath, "GET")).response.status).toBe(403);
   stranger.jar.set("shaaj_guest_cart", winner.client.jar.get("shaaj_guest_cart")!);
   expect((await stranger.request(receiptPath, "GET")).response.status).toBe(404);
+  expect((await stranger.request(invoicePath, "GET")).response.status).toBe(404);
   await prisma.order.update({ where: { id: order.id }, data: { scopedGuestReceipt: false } });
-  const legacyReceipt = await stranger.request(receiptPath, "GET");
-  expect(legacyReceipt.response.status).toBe(200);
-  expect(legacyReceipt.cookies.find((entry) => entry?.name === "shaaj_guest_receipt")).toMatchObject({ path: receiptPath });
+  const legacyReader = browser(webOrigin);
+  legacyReader.jar.set("shaaj_guest_cart", winner.client.jar.get("shaaj_guest_cart")!);
+  const legacyReceipt = await legacyReader.request(receiptPath, "GET");
+  const legacyInvoice = await stranger.request(invoicePath, "GET");
+  for (const result of [legacyReceipt, legacyInvoice]) {
+    expect(result.response.status).toBe(200);
+    expect(result.cookies.find((entry) => entry?.name === "shaaj_guest_receipt")).toMatchObject({ path: receiptPath });
+  }
   await prisma.order.update({ where: { id: order.id }, data: { scopedGuestReceipt: true } });
 
   winner.client.jar.delete("shaaj_guest_cart");
@@ -3142,7 +3150,8 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   expect(guestReceipt.response.headers.get("Cache-Control")).toBe("no-store");
   expect(await guestReceipt.response.json()).toEqual({
     id: order.id, orderNumber: order.orderNumber, status: "confirmed", total: 25_400,
-    lines: [{ variantId, quantity: 1, unitPrice: 20_000 }], events: [{ status: "confirmed" }], tracking: null,
+    lines: [{ variantId, quantity: 1, unitPrice: 20_000 }],
+    events: [{ status: "confirmed", createdAt: expect.any(String) }], tracking: null,
   });
   expect((await stranger.request(`${path}/${randomUUID()}`, "GET")).response.status).toBe(404);
   const history = "/api/v1/me/orders";
@@ -3173,6 +3182,7 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   const customerReceiptPath = `${path}/${customerOrder.id}`;
   expect((await account.request(customerReceiptPath, "GET")).response.status).toBe(200);
   expect((await otherAccount.request(customerReceiptPath, "GET")).response.status).toBe(404);
+  expect((await otherAccount.request(`${customerReceiptPath}/invoice`, "GET")).response.status).toBe(404);
   expect((await otherAccount.request(receiptPath, "GET")).response.status).toBe(404);
   winner.client.jar.set("shaaj_guest_receipt", cookie);
   expect((await winner.client.request(customerReceiptPath, "GET")).response.status).toBe(403);
@@ -3182,4 +3192,76 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
     page: 1, limit: 1, total: 1,
   });
   expect(await (await otherAccount.request(history, "GET")).response.json()).toEqual({ items: [], page: 1, limit: 20, total: 0 });
+
+  const staffDetailPath = `/api/v1/admin/orders/${order.id}`;
+  const staffInvoicePath = `${staffDetailPath}/invoice`;
+  const staff = await signInStaff(bootstrapStaff());
+  expect((await staff.request(staffDetailPath, "GET")).response.status).toBe(403);
+  expect((await staff.request(staffInvoicePath, "GET")).response.status).toBe(403);
+  expect((await account.request(staffInvoicePath, "GET")).response.status).toBe(403);
+  const readerEmail = bootstrapStaff();
+  const readerRole = await prisma.role.create({ data: { name: `Order reader ${token}` } });
+  await prisma.user.update({ where: { email: readerEmail }, data: { roles: { create: { roleId: readerRole.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/orders.seed.ts"], {
+    encoding: "utf8", env: { ...process.env, DATABASE_URL: connectionString, ORDERS_READER_ROLE: readerRole.name },
+  });
+  const reader = await signInStaff(readerEmail);
+  expect((await reader.request("/api/v1/admin/orders/invalid/invoice", "GET")).response.status).toBe(400);
+  expect((await reader.request(`/api/v1/admin/orders/${randomUUID()}/invoice`, "GET")).response.status).toBe(404);
+  expect((await winner.client.request(`${path}/invalid/invoice`, "GET")).response.status).toBe(400);
+  expect((await winner.client.request(`${customerReceiptPath}/invoice`, "GET")).response.status).toBe(403);
+  expect((await account.request(`${customerReceiptPath}/invoice`, "GET")).response.status).toBe(200);
+
+  await prisma.price.update({ where: { variantId }, data: { regular: 27_000n } });
+  await prisma.product.update({ where: { id: product.id }, data: { names: { en: "Renamed shirt" } } });
+  await prisma.shippingMethod.update({ where: { id: method.id }, data: { fee: 6000n } });
+  await prisma.quote.update({ where: { id: winner.input.quoteId }, data: { address: { ...address, street: "Changed street" } } });
+  const invoice = {
+    orderNumber: order.orderNumber, address,
+    lines: [{ variantId, quantity: 1, unitPrice: 20_000, name: "Order shirt", sku: product.variants[0].sku }],
+    subtotal: 20_000, discount: 0, tax: 400, fee: 5000, total: 25_400,
+  };
+  for (const result of [
+    await winner.client.request(invoicePath, "GET"),
+    await reader.request(staffInvoicePath, "GET"),
+  ]) {
+    expect(result.response.status).toBe(200);
+    expect(result.response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await result.response.json()).toEqual(invoice);
+  }
+
+  const confirmed = await prisma.orderEvent.findFirstOrThrow({ where: { orderId: order.id, status: "confirmed" } });
+  const packedAt = new Date(confirmed.createdAt.getTime() + 1000);
+  const deliveredAt = new Date(confirmed.createdAt.getTime() + 2000);
+  await prisma.order.update({
+    where: { id: order.id },
+    data: { status: "delivered", events: { create: [
+      { status: "delivered", createdAt: deliveredAt, reason: "Internal delivery reason" },
+      { status: "packed", createdAt: packedAt, reason: "Internal packing reason" },
+    ] } },
+  });
+  const events = [
+    { status: "confirmed", createdAt: confirmed.createdAt.toISOString() },
+    { status: "packed", createdAt: packedAt.toISOString() },
+    { status: "delivered", createdAt: deliveredAt.toISOString() },
+  ];
+  const shopperDetail = await winner.client.request(receiptPath, "GET");
+  const staffDetail = await reader.request(staffDetailPath, "GET");
+  for (const result of [shopperDetail, staffDetail]) {
+    expect(result.response.status).toBe(200);
+    const detail = await result.response.json();
+    expect(detail.status).toBe("delivered");
+    expect(detail.events).toEqual(events);
+  }
+  expect(await (await reader.request(staffInvoicePath, "GET")).response.json()).toEqual(invoice);
+
+  for (const status of ["awaiting_payment", "cancelled"]) {
+    await prisma.order.update({ where: { id: order.id }, data: { status } });
+    expect((await reader.request(staffInvoicePath, "GET")).response.status).toBe(404);
+  }
+  await prisma.order.update({
+    where: { id: order.id },
+    data: { status: "confirmed", lines: { updateMany: { where: { variantId }, data: { unitPrice: null } } } },
+  });
+  expect((await reader.request(staffInvoicePath, "GET")).response.status).toBe(404);
 });

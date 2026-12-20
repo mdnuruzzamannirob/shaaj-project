@@ -115,6 +115,8 @@ After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory
 
 Grant inventory valuation access with `corepack pnpm --filter @shaaj/api seed:finance`, setting `DATABASE_URL` and `FINANCE_READER_ROLE` to an existing staff role. The finance endpoint reports receipt-lot cost by warehouse and condition, plus outstanding shipment cost attributed to its originating warehouse. Delivery and return lifecycle updates are planned separately.
 
+Grant staff order detail and invoice access with `corepack pnpm --filter @shaaj/api seed:orders`. Set `DATABASE_URL` and `ORDERS_READER_ROLE` to the database and an existing staff role.
+
 Grant delivery configuration access with `corepack pnpm --filter @shaaj/api seed:shipping`, setting `DATABASE_URL` and `SHIPPING_OPERATOR_ROLE` for an existing staff role. Staff can map locations to zones and configure delivery methods and fees. Public lookup requires an active location and resolves the nearest mapped ancestor; an inactive zone blocks delivery for its mapped area. Prices are in paisa. Configure actual coverage and prices before using this API for checkout.
 
 Cart APIs issue a separate HttpOnly guest ownership cookie on first add and require customer-origin CSRF proof for writes. Cart reads show current prices and availability without creating reservations. Customer sign-in combines guest lines once, preserving and flagging quantities that need adjustment; the merge API supports idempotent retries.

@@ -38,5 +38,6 @@ export function createOrdersRouter(prisma: PrismaClient, config: SessionConfig, 
   const limit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
   router.post("/", limit, express.json({ limit: "4kb" }), controller.place);
   router.get("/:id", limit, controller.getReceipt);
+  router.get("/:id/invoice", limit, controller.getInvoice);
   return router;
 }

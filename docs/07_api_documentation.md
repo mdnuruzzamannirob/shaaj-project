@@ -1512,13 +1512,16 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "total": 105000,
   "events": [
     {
-      "status": "confirmed"
+      "status": "confirmed",
+      "createdAt": "2027-01-02T05:00:00.000Z"
     },
     {
-      "status": "packed"
+      "status": "packed",
+      "createdAt": "2027-01-02T06:00:00.000Z"
     },
     {
-      "status": "dispatched"
+      "status": "dispatched",
+      "createdAt": "2027-01-02T07:00:00.000Z"
     }
   ],
   "tracking": "TEST-104"
@@ -1526,6 +1529,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 - **Validation rules** — Require the customer's session or the scoped guest receipt cookie. A preexisting guest order can exchange its still-valid original cart cookie for a scoped receipt cookie. A receipt cookie grants access only to its own order.
+- **Timeline** — Events are oldest first with ISO 8601 timestamps. Events with the same timestamp are ordered by event ID. Responses use `Cache-Control: no-store`.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -1587,6 +1591,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "lines": [
     {
       "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Cotton shirt",
+      "sku": "SH-COTTON-M",
       "quantity": 1,
       "unitPrice": 100000
     }
@@ -1605,7 +1611,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Only confirmed or fulfilled orders owned by caller.
+- **Validation rules** — Use the same ownership checks and legacy guest cookie exchange as [API-034](#api-034). Checkout orders in `confirmed`, `packed`, `dispatched`, or `delivered` status are eligible. A missing or incomplete snapshot returns `404`.
+- **Invoice data** — JSON for rendering and printing. The API uses the stored order address, SKU, product name, unit prices and totals in paisa. Historical lines can have a null name or SKU. Responses use `Cache-Control: no-store`.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -4775,13 +4782,15 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "total": 105000,
   "events": [
     {
-      "status": "pending"
+      "status": "pending",
+      "createdAt": "2027-01-02T05:00:00.000Z"
     }
   ]
 }
 ```
 
-- **Validation rules** — Restrict access to permitted records.
+- **Validation rules** — Require the `orders.read` grant. Return checkout orders and their stored shipping address. The address is null when a legacy snapshot is unavailable.
+- **Timeline** — Events are oldest first with ISO 8601 timestamps. Events with the same timestamp are ordered by event ID. Responses use `Cache-Control: no-store`.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -7552,6 +7561,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "lines": [
     {
       "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "name": "Cotton shirt",
+      "sku": "SH-COTTON-M",
       "quantity": 1,
       "unitPrice": 100000
     }
@@ -7570,7 +7581,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Confirmed or fulfilled orders only.
+- **Validation rules** — Require a staff session with `orders.read`. Checkout orders in `confirmed`, `packed`, `dispatched`, or `delivered` status are eligible. A missing or incomplete snapshot returns `404`.
+- **Invoice data** — JSON for rendering and printing. The API uses the stored order address, SKU, product name, unit prices and totals in paisa. Historical lines can have a null name or SKU. Responses use `Cache-Control: no-store`.
 - **Idempotent?** Yes, read only.
 
 **Errors**
