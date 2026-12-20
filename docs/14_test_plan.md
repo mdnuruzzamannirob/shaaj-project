@@ -61,7 +61,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-023 | F-07 | A consenting customer with an inactive cart | The recovery job runs twice | One reminder is queued for its configured window | High | Not run | — |
 | TC-024 | F-07 | A recovered garment is now repriced | The shopper restores the cart | The new price is shown and requires confirmation | High | Not run | — |
 | TC-025 | F-08 | An eligible address | I select delivery | The total includes the quoted fee | High | Not run | — |
-| TC-026 | F-08 | A changed price | I submit the old quote | The store requests confirmation of the new total | High | Not run | — |
+| TC-026 | F-08 | A changed price | I submit the old quote | The store requests confirmation of the new total | High | Pass (service integration) | PostgreSQL rejects changed prices, delivery fees, unavailable stock and expired quotes; order HTTP coverage follows T-068 |
 | TC-027 | F-09 | A completed submission | I retry with the same key | The original order returns | High | Not run | — |
 | TC-028 | F-09 | A dispatched order | I request cancellation | The order stays dispatched | High | Not run | — |
 | TC-029 | F-09 | A flagged COD order | An operator tries to pack it | Packing is refused until review approval | High | Not run | — |
