@@ -22,3 +22,10 @@ Thumbs.db
 
 # Generated Prisma client
 /apps/api/src/generated/prisma/
+
+# Empty local workflow placeholders
+/.github/workflows/admin-deploy.yml
+/.github/workflows/api-deploy.yml
+/.github/workflows/api-docs.yml
+/.github/workflows/security.yml
+/.github/workflows/web-deploy.yml
