@@ -96,7 +96,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-066 | Add coupon entry and total summary | M-4 | F-08 | 1–2 days | Pending | Coupon and totals API implemented ([API-031](07_api_documentation.md#api-031)); storefront entry and summary UI pending |
 | T-067 | Test stale quote rejection | M-4 | F-08 | 1–2 days | Pending | Transactional quote validation tested in PostgreSQL; order route wiring follows T-068 |
 | T-068 | Create order, snapshots and holds together | M-4 | F-09 | 1–2 days | Pending | Done ([COD order placement](07_api_documentation.md#api-032)); online providers and risk rules follow their tasks |
-| T-069 | Protect guest receipts and account history | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-069 | Protect guest receipts and account history | M-4 | F-09 | 1–2 days | Pending | Done ([API-033–034](07_api_documentation.md#api-033)) |
 | T-070 | Render invoice and order timeline | M-4 | F-09 | 1–2 days | Pending | To Do |
 | T-071 | Cancel orders and release holds once | M-4 | F-09 | 1–2 days | Pending | To Do |
 | T-072 | Implement COD collection records | M-4 | F-10 | 1–2 days | Pending | To Do |
