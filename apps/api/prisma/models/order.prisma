@@ -7,6 +7,7 @@ model Order {
   lines     OrderLine[]
   events    OrderEvent[]
   shipments Shipment[]
+  redemption Redemption?
 
   @@index([status, expiresAt, id])
   @@map("orders")

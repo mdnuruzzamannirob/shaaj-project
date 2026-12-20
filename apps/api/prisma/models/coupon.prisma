@@ -8,6 +8,20 @@ model Coupon {
   endsAt    DateTime @map("ends_at") @db.Timestamptz
 
   quotes    Quote[]
+  redemptions Redemption[]
 
   @@map("coupons")
+}
+
+model Redemption {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  couponId  String   @map("coupon_id") @db.Uuid
+  orderId   String   @unique @map("order_id") @db.Uuid
+  status    String
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([couponId])
+  @@map("redemptions")
 }
