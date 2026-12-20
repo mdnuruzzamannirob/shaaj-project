@@ -4,6 +4,7 @@ import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import type { CartOwner } from "../../cart/cart-owner.ts";
 import { QuoteError, requireFreshCheckoutQuote } from "../../checkout/services/checkout.service.ts";
 import { reserveOrderStock } from "../../inventory/services/stock-reservation.service.ts";
+import { createCodCollection } from "../../payments/repositories/payments.repository.ts";
 import { localizedProductText } from "../../products/localized-product-text.ts";
 import { findPlacedOrder, readOrderLineMetadata, recordPlacedOrder, writeOrderSnapshot } from "../repositories/orders.repository.ts";
 import type { PlaceOrderInput } from "../schemas/create-order.schema.ts";
@@ -53,6 +54,7 @@ export async function placeOrder(
     });
     const warehouses = await tx.warehouse.findMany({ where: { active: true }, select: { id: true } });
     await reserveOrderStock(tx, order.id, warehouses.map((warehouse) => warehouse.id), null);
+    await createCodCollection(tx, order.id, quote.total);
     await recordPlacedOrder(tx, order.id, quote.cartId, quote.couponId);
 
     const result = {

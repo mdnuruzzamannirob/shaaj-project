@@ -1437,7 +1437,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending and an active stock hold. bKash and SSLCommerz remain disabled pending their provider tasks.
+- **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve, record the pending COD collection in BDT and commit eligible coupon usage together. COD starts confirmed with risk status pending and an active stock hold. bKash and SSLCommerz remain disabled pending their provider tasks.
 - **Idempotent?** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order. Guest placement and replay issue an HttpOnly receipt cookie scoped to that order for 30 days.
 
 **Errors**
@@ -1510,6 +1510,13 @@ Examples use synthetic data. All successful operations below return 200. IDs are
     }
   ],
   "total": 105000,
+  "payment": {
+    "id": "bdff4fa0-d776-4511-b6c4-d29075afaad6",
+    "provider": "cod",
+    "status": "pending",
+    "amount": 105000,
+    "currency": "BDT"
+  },
   "events": [
     {
       "status": "confirmed",
@@ -1530,6 +1537,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Validation rules** — Require the customer's session or the scoped guest receipt cookie. A preexisting guest order can exchange its still-valid original cart cookie for a scoped receipt cookie. A receipt cookie grants access only to its own order.
 - **Timeline** — Events are oldest first with ISO 8601 timestamps. Events with the same timestamp are ordered by event ID. Responses use `Cache-Control: no-store`.
+- **Collection** — The `payment` field contains the COD collection for this order or null when no record exists. A pending amount is due. Cancellation voids a pending record. Amounts are integer paisa and use a decimal string if they exceed JSON safe integer range.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -1562,7 +1570,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require storefront origin, CSRF proof and the same shopper ownership as [API-034](#api-034). The reason is required and limited to 500 characters. The current endpoint accepts confirmed or packed COD checkout orders with no active carrier booking. Cancellation records one event and releases active stock holds and any committed coupon redemption in the same transaction. Active bookings, dispatched orders and online payment methods return 409. Booking void and online refund review require their respective integrations.
+- **Validation rules** — Require storefront origin, CSRF proof and the same shopper ownership as [API-034](#api-034). The reason is required and limited to 500 characters. The current endpoint accepts confirmed or packed COD checkout orders with no active carrier booking and a pending collection. Cancellation records one event, voids the pending collection and releases active stock holds and any committed coupon redemption in the same transaction. Active bookings, dispatched orders, online payment methods and collections already under review or verified return 409. Booking void and online refund review require their respective integrations.
 - **Idempotent?** Yes. Replay the same Idempotency-Key and reason for 24 hours. A changed reason for the same key returns 409.
 
 **Errors**
@@ -4780,6 +4788,13 @@ Examples use synthetic data. All successful operations below return 200. IDs are
     "phone": "+8801700000000"
   },
   "total": 105000,
+  "payment": {
+    "id": "bdff4fa0-d776-4511-b6c4-d29075afaad6",
+    "provider": "cod",
+    "status": "pending",
+    "amount": 105000,
+    "currency": "BDT"
+  },
   "events": [
     {
       "status": "pending",
@@ -4791,6 +4806,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Validation rules** — Require the `orders.read` grant. Return checkout orders and their stored shipping address. The address is null when a legacy snapshot is unavailable.
 - **Timeline** — Events are oldest first with ISO 8601 timestamps. Events with the same timestamp are ordered by event ID. Responses use `Cache-Control: no-store`.
+- **Collection** — The `payment` field matches [API-034](#api-034). Staff see it under the same `orders.read` grant as the order total.
 - **Idempotent?** Yes, read only.
 
 **Errors**

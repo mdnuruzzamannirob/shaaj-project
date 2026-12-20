@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
+import { codCollection } from "../../payments/repositories/payments.repository.ts";
 
 const summary = { id: true, number: true, status: true, total: true } as const;
 
@@ -30,6 +31,7 @@ export function findOwnedOrderReceipt(prisma: PrismaClient, id: string, ownershi
       ...summary, scopedGuestReceipt: true, guestHash: true,
       lines,
       events: timeline,
+      payments: codCollection,
       shipments: {
         where: { tracking: { not: null } }, select: { tracking: true },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 1,
@@ -41,7 +43,7 @@ export function findOwnedOrderReceipt(prisma: PrismaClient, id: string, ownershi
 export function findStaffOrderDetail(prisma: PrismaClient, id: string) {
   return prisma.order.findFirst({
     where: { id, quoteId: { not: null } },
-    select: { ...summary, address: true, lines, events: timeline },
+    select: { ...summary, address: true, lines, events: timeline, payments: codCollection },
   });
 }
 

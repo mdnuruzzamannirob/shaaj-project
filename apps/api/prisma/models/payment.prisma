@@ -1,0 +1,17 @@
+model Payment {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  orderId     String    @map("order_id") @db.Uuid
+  provider    String
+  reference   String?
+  amount      BigInt
+  currency    String
+  status      String
+  verifiedAt  DateTime? @map("verified_at") @db.Timestamptz
+  collectedAt DateTime? @map("collected_at") @db.Timestamptz
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([provider, reference])
+  @@index([orderId])
+  @@map("payments")
+}
