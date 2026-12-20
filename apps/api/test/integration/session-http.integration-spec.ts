@@ -10,6 +10,8 @@ import { postShipmentCostIssues } from "../../src/modules/finance/services/inven
 import { reserveOrderStock } from "../../src/modules/inventory/services/stock-reservation.service.ts";
 import { createApp } from "../../src/app.ts";
 import { loadCheckoutPolicy } from "../../src/config/checkout.config.ts";
+import { guestProofHash } from "../../src/modules/cart/cart-merge.service.ts";
+import { requireFreshCheckoutQuote } from "../../src/modules/checkout/services/checkout.service.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { mutateStaffAccess } from "../../src/modules/roles/roles.service.ts";
 import { seedLocations } from "../../src/modules/locations/locations.service.ts";
@@ -24,6 +26,9 @@ const prisma = createPrismaClient(connectionString);
 const webOrigin = "https://store.example.test";
 const adminOrigin = "https://staff.example.test";
 const password = "a synthetic session test passphrase";
+const checkoutPolicy = loadCheckoutPolicy({
+  CHECKOUT_TAX_RATE_BP: "200", CHECKOUT_TAX_ROUNDING: "half-up", CHECKOUT_COD_MAX_PAISA: "150000",
+})!;
 
 let server: Server;
 let authUrl: string;
@@ -78,7 +83,7 @@ beforeEach(async () => {
       imageObjects.set(key, content);
     },
     publicUrl: (key) => `https://media.example.test/${key}`,
-  }, loadCheckoutPolicy({ CHECKOUT_TAX_RATE_BP: "200", CHECKOUT_TAX_ROUNDING: "half-up", CHECKOUT_COD_MAX_PAISA: "150000" }));
+  }, checkoutPolicy);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   authUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/auth`;
@@ -2833,12 +2838,27 @@ test("checkout quote prices only the owned basket and snapshots eligible deliver
   expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(0);
   expect((await guest.request(quotePath, "POST", { ...input, address: { ...address, street: "Road 5" } }, true, key)).response.status).toBe(409);
 
+  const owner = { guestHash: guestProofHash(guest.jar.get("shaaj_guest_cart")!) };
+  const checkQuote = () => prisma.$transaction((tx) => requireFreshCheckoutQuote(tx, owner, quote.id, checkoutPolicy));
+  await expect(checkQuote()).resolves.toMatchObject({ quote: { id: quote.id, total: 108_000n } });
+  await expect(prisma.$transaction((tx) => requireFreshCheckoutQuote(
+    tx, { guestHash: guestProofHash(randomUUID()) }, quote.id, checkoutPolicy,
+  ))).rejects.toMatchObject({ status: 403 });
+  await prisma.price.update({ where: { variantId }, data: { sale: 51_000n } });
+  await expect(checkQuote()).rejects.toMatchObject({ status: 409 });
+  await prisma.price.update({ where: { variantId }, data: { sale: 50_000n } });
+  await prisma.shippingMethod.update({ where: { id: method.id }, data: { fee: 7000n } });
+  await expect(checkQuote()).rejects.toMatchObject({ status: 409 });
+  await prisma.shippingMethod.update({ where: { id: method.id }, data: { fee: 6000n } });
   await prisma.stock.update({ where: { id: stock.id }, data: { reserved: 3 } });
+  await expect(checkQuote()).rejects.toMatchObject({ status: 409 });
   expect((await guest.request(quotePath, "POST", input, true, randomUUID())).response.status).toBe(409);
   await prisma.stock.update({ where: { id: stock.id }, data: { reserved: 0 } });
   await prisma.zone.update({ where: { id: zone.id }, data: { active: false } });
   expect((await guest.request(quotePath, "POST", input, true, randomUUID())).response.status).toBe(409);
   await prisma.zone.update({ where: { id: zone.id }, data: { active: true } });
+  await prisma.quote.update({ where: { id: quote.id }, data: { expiresAt: new Date(0) } });
+  await expect(checkQuote()).rejects.toMatchObject({ status: 409 });
   expect((await guest.request(itemPath, "PUT", { quantity: 3 })).response.status).toBe(200);
   expect((await guest.request(quotePath, "POST", input, true, randomUUID())).response.status).toBe(409);
 
@@ -2908,4 +2928,7 @@ test("checkout quote prices only the owned basket and snapshots eligible deliver
   await prisma.coupon.update({ where: { id: coupon.id }, data: { endsAt: new Date() } });
   const expired = await account.request(quotePath, "POST", discountedInput, true, randomUUID());
   expect(await expired.response.json()).toMatchObject({ discount: 0, coupon: { code, applied: false } });
+  await expect(prisma.$transaction((tx) => requireFreshCheckoutQuote(
+    tx, { customerId: user.customer!.id }, withCoupon.id, checkoutPolicy,
+  ))).rejects.toMatchObject({ status: 409 });
 });
