@@ -38,6 +38,7 @@ export function findOrderToCancel(transaction: Prisma.TransactionClient, id: str
     where: { ...access, id },
     select: {
       status: true, paymentMethod: true,
+      payments: { where: { provider: "cod" }, take: 1, select: { status: true } },
       shipments: {
         where: { OR: [{ status: { not: "cancelled" } }, { costIssues: { some: {} } }] },
         take: 1,

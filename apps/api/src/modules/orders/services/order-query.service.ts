@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { readAccessSession } from "../../auth/services/token.service.ts";
 import { guestCookieName, guestProofHash, guestProofPattern } from "../../cart/cart-merge.service.ts";
 import { inlineAddress } from "../../checkout/schemas/checkout-address.schema.ts";
+import { paymentResponse } from "../../payments/dto/payment-response.dto.ts";
 import { orderLines, orderSummary, orderTimeline } from "../mappers/order.mapper.ts";
 import { findOwnedOrderReceipt, findStaffOrderDetail, listOrderHistoryRecords } from "../repositories/order-history.repository.ts";
 import { guestReceiptCookie, verifyGuestReceipt } from "./guest-receipt.service.ts";
@@ -41,6 +42,7 @@ export async function readOrderReceipt(prisma: PrismaClient, id: string, ownersh
       ...orderSummary(order),
       lines: orderLines(order.lines),
       events: orderTimeline(order.events),
+      payment: paymentResponse(order.payments[0]),
       tracking: order.shipments[0]?.tracking ?? null,
     },
   };
@@ -54,5 +56,6 @@ export async function readStaffOrderDetail(prisma: PrismaClient, id: string) {
     address: inlineAddress.safeParse(order.address).data ?? null,
     lines: orderLines(order.lines),
     events: orderTimeline(order.events),
+    payment: paymentResponse(order.payments[0]),
   };
 }

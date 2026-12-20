@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
 import { releaseActiveStockHolds } from "../../inventory/repositories/stock-reservation.repository.ts";
+import { voidPendingCodCollection } from "../../payments/repositories/payments.repository.ts";
 import { canCancelCodOrder } from "../policies/order-cancellation.policy.ts";
 import {
   findCancellationRetry, findOrderToCancel, lockCheckoutOrder, recordCancellationRetry, recordOrderCancellation,
@@ -35,6 +36,7 @@ export function cancelOrder(prisma: PrismaClient, id: string, key: string, reaso
     if (!canCancelCodOrder(order)) throw new OrderCancellationError(409);
 
     await releaseActiveStockHolds(transaction, id, "released");
+    await voidPendingCodCollection(transaction, id);
     await recordOrderCancellation(transaction, id, reason);
     if ("staffId" in actor) await recordStaffMutation(transaction, actor.staffId, "order.cancel", `orders/${id}`);
     const result = { id, status: "cancelled" };
