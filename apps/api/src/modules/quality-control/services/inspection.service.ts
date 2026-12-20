@@ -1,7 +1,8 @@
 import type { z } from "zod";
-import type { PrismaClient } from "../../../generated/prisma/client.ts";
-import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
+import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { approvedReturnClaims, lockActiveLot } from "../../inventory/repositories/stock-lot.repository.ts";
+import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
+import { findInspectionRecord, listInspectionRecords, withQuarantineBalance } from "../repositories/inspections.repository.ts";
 import type { createInspectionInput } from "../schemas/create-inspection.schema.ts";
 import type { cancelInspectionInput, completeInspectionInput } from "../schemas/record-inspection-result.schema.ts";
 
@@ -90,4 +91,18 @@ export async function recordInspectionResult(
     });
     return { id, status: "completed", sellableAdded: accepted, damagedAdded: rejected };
   });
+}
+
+export function readInspectionPage(prisma: PrismaClient, where: Prisma.InspectionWhereInput, page: number, limit: number) {
+  return prisma.$transaction(async (transaction) => {
+    const [total, rows] = await listInspectionRecords(transaction, where, page, limit);
+    return { total, page, limit, items: await withQuarantineBalance(transaction, rows) };
+  }, { isolationLevel: "RepeatableRead" });
+}
+
+export function readInspection(prisma: PrismaClient, id: string) {
+  return prisma.$transaction(async (transaction) => {
+    const row = await findInspectionRecord(transaction, id);
+    return row ? (await withQuarantineBalance(transaction, [row]))[0] : undefined;
+  }, { isolationLevel: "RepeatableRead" });
 }

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.ts";
-import { CatalogWriteError } from "../products/catalog-write-error.ts";
+import { CatalogWriteError } from "../catalog/catalog-write-error.ts";
 import type { bannerInput } from "./schemas/banner.schema.ts";
 
 export async function writeBanner(transaction: Prisma.TransactionClient, data: z.infer<typeof bannerInput>, id?: string) {

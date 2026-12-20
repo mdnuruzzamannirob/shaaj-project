@@ -1,5 +1,10 @@
-import type { SessionConfig } from "../modules/auth/session.routes.ts";
 import type { AccountKind } from "../modules/auth/services/token.service.ts";
+
+export interface SessionConfig {
+  origins: ReadonlyMap<string, AccountKind>;
+  key: Uint8Array;
+  secureCookies: boolean;
+}
 
 export function loadSessionConfig(env: NodeJS.ProcessEnv): SessionConfig | undefined {
   if (!env.JWT_ACCESS_SECRET) return;

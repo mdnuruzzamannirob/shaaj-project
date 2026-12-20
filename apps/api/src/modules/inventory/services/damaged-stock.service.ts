@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
+import { appendFinancialEvent } from "../../finance/repositories/financial-event.repository.ts";
 import { ProcurementWriteError, writeProcurement } from "../../procurement/procurement-write.ts";
 import { approvedReturnClaims, lockActiveLot } from "../repositories/stock-lot.repository.ts";
 import type { damagedStockActionInput } from "../schemas/dispose-damaged-stock.schema.ts";
@@ -41,7 +42,7 @@ export async function recordDamagedStockAction(
         },
       });
     } else {
-      await transaction.financialEvent.create({
+      await appendFinancialEvent(transaction, {
         data: {
           damageId: event.id, kind: "stock_loss", amount: loss,
           direction: "debit", recognizedAt: now, eventKey: `damage:${event.id}:loss`,

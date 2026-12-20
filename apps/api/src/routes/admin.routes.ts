@@ -1,0 +1,108 @@
+import express from "express";
+import { requireStaffPermission } from "../common/middleware/permissions.middleware.ts";
+import type { PrismaClient } from "../generated/prisma/client.ts";
+import type { ImageStorage } from "../infrastructure/storage/interfaces/storage-provider.interface.ts";
+import { createAttributesRouter } from "../modules/attributes/attributes.routes.ts";
+import { createAuditRouter } from "../modules/audit/audit.routes.ts";
+import { type SessionConfig } from "../modules/auth/session.routes.ts";
+import { createAdminBannersRouter } from "../modules/banners/admin-banners.routes.ts";
+import { createAdminCategoriesRouter } from "../modules/categories/admin-categories.routes.ts";
+import { createAdminCollectionsRouter } from "../modules/collections/admin-collections.routes.ts";
+import { createAdminCouponsRouter } from "../modules/coupons/admin-coupons.routes.ts";
+import { createFinanceRouter } from "../modules/finance/finance.routes.ts";
+import { listBackupRuns } from "../modules/health/admin-backup-runs.controller.ts";
+import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "../modules/inventory/admin-inventory.routes.ts";
+import { createAdminLookbooksRouter } from "../modules/lookbooks/admin-lookbooks.routes.ts";
+import { createMediaRouter } from "../modules/media/media.routes.ts";
+import { createPermissionsRouter } from "../modules/permissions/permissions.routes.ts";
+import { createPricingRouter } from "../modules/pricing/pricing.routes.ts";
+import { createCatalogRouter } from "../modules/products/admin-products.routes.ts";
+import { createPurchaseReturnsRouter } from "../modules/purchase-returns/purchase-returns.routes.ts";
+import { createPurchasesRouter } from "../modules/purchases/purchases.routes.ts";
+import { createQualityControlRouter } from "../modules/quality-control/quality-control.routes.ts";
+import { createRolesRouter } from "../modules/roles/roles.routes.ts";
+import { createAdminSettingsRouter } from "../modules/settings/admin-settings.routes.ts";
+import { createShippingAdminRouter } from "../modules/shipping/admin-shipping.routes.ts";
+import { createAdminSizeGuidesRouter } from "../modules/size-guides/admin-size-guides.routes.ts";
+import { createSupplierPayablesRouter } from "../modules/supplier-payables/supplier-payables.routes.ts";
+import { createSuppliersRouter } from "../modules/suppliers/suppliers.routes.ts";
+import { createStaffRouter } from "../modules/users/admin-users.routes.ts";
+import { createVariantsRouter } from "../modules/variants/variants.routes.ts";
+
+export function mountAdminRoutes(
+  app: express.Express,
+  prisma: PrismaClient,
+  sessionConfig: SessionConfig,
+  imageStorage?: ImageStorage,
+): void {
+  app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
+  app.options(
+    [
+      "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",
+      "/api/v1/admin/purchase-returns", "/api/v1/admin/purchase-returns/:id/actions",
+      "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",
+      "/api/v1/admin/quality-control/inspections/:id/cancel",
+      "/api/v1/admin/inventory/damaged-stock/actions",
+      "/api/v1/admin/inventory/adjustments", "/api/v1/admin/inventory/transfers",
+      "/api/v1/admin/inventory", "/api/v1/admin/inventory/:id", "/api/v1/admin/warehouses", "/api/v1/admin/warehouses/:id",
+      "/api/v1/admin/purchases", "/api/v1/admin/purchases/:id", "/api/v1/admin/purchases/:id/confirm", "/api/v1/admin/purchases/:id/receipts",
+      "/api/v1/admin/supplier-payables/invoices", "/api/v1/admin/supplier-payables/payments",
+      "/api/v1/admin/suppliers", "/api/v1/admin/suppliers/:id",
+      "/api/v1/admin/roles", "/api/v1/admin/roles/:id", "/api/v1/admin/users/:id",
+      "/api/v1/admin/settings", "/api/v1/admin/settings/:id",
+      "/api/v1/admin/size-guides", "/api/v1/admin/size-guides/:id",
+      "/api/v1/admin/coupons", "/api/v1/admin/coupons/:id",
+      "/api/v1/admin/pricing", "/api/v1/admin/pricing/:id",
+      "/api/v1/admin/lookbooks", "/api/v1/admin/lookbooks/:id",
+      "/api/v1/admin/banners", "/api/v1/admin/banners/:id",
+      "/api/v1/admin/media", "/api/v1/admin/media/:id",
+      "/api/v1/admin/collections", "/api/v1/admin/collections/:id",
+      "/api/v1/admin/attributes", "/api/v1/admin/attributes/:id", "/api/v1/admin/variants", "/api/v1/admin/variants/:id",
+      "/api/v1/admin/categories", "/api/v1/admin/categories/:id", "/api/v1/admin/products", "/api/v1/admin/products/:id",
+    ],
+    (request, response) => {
+      const origin = request.get("origin");
+      if (!origin || sessionConfig.origins.get(origin) !== "STAFF") {
+        response.sendStatus(403);
+        return;
+      }
+      response.vary("Origin");
+      response.set("Access-Control-Allow-Origin", origin);
+      response.set("Access-Control-Allow-Credentials", "true");
+      response.set("Access-Control-Allow-Methods", "GET, POST, PATCH");
+      response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token, Idempotency-Key");
+      response.sendStatus(204);
+    },
+  );
+  app.use("/api/v1/admin/purchase-returns", createPurchaseReturnsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/quality-control/inspections", createQualityControlRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/movements", createMovementsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/inventory", createInventoryRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/zones", createShippingAdminRouter(prisma, sessionConfig, "zones"));
+  app.use("/api/v1/admin/shipping-methods", createShippingAdminRouter(prisma, sessionConfig, "shipping-methods"));
+  app.use("/api/v1/admin/warehouses", createWarehousesRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/purchases", createPurchasesRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/supplier-payables", createSupplierPayablesRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/suppliers", createSuppliersRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/roles", createRolesRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin", createCatalogRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin", createAdminCategoriesRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin", createAttributesRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin", createVariantsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/permissions", createPermissionsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/users", createStaffRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/settings", createAdminSettingsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/size-guides", createAdminSizeGuidesRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/coupons", createAdminCouponsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/pricing", createPricingRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/lookbooks", createAdminLookbooksRouter(prisma, imageStorage, sessionConfig));
+  app.use("/api/v1/admin/banners", createAdminBannersRouter(prisma, sessionConfig, imageStorage));
+  app.use("/api/v1/admin/media", createMediaRouter(prisma, sessionConfig, imageStorage));
+  app.use("/api/v1/admin/collections", createAdminCollectionsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
+  app.get(
+    "/api/v1/admin/backup-runs",
+    requireStaffPermission(prisma, sessionConfig, "backup.read"),
+    listBackupRuns(prisma),
+  );
+}

@@ -3,6 +3,7 @@ import type { Prisma } from "../../../generated/prisma/client.ts";
 import { lockActiveStock } from "../../inventory/repositories/inventory.repository.ts";
 import { selectFifoSellableLots } from "../../inventory/repositories/stock-lot.repository.ts";
 import { ProcurementWriteError } from "../../procurement/procurement-write.ts";
+import { findShipmentOrder, listShipmentCostIssues, listShipmentHolds, lockShipmentOrder, persistShipmentCostIssues } from "../repositories/inventory-cost.repository.ts";
 
 const id = z.uuid().transform((value) => value.toLowerCase());
 const lineInput = z.strictObject({ lineId: id, quantity: z.int().min(1).max(2_147_483_647) });
@@ -14,12 +15,6 @@ const shipmentCostsInput = z.strictObject({
     .refine((lines) => new Set(lines.map(({ lineId }) => lineId)).size === lines.length),
 });
 
-const issueSelection = {
-  id: true, shipmentId: true, orderLineId: true, lotId: true, quantity: true, unitCost: true,
-  lot: { select: { stock: { select: { warehouseId: true } } } },
-} as const;
-const issueOrder = [{ orderLineId: "asc" }, { id: "asc" }] satisfies Prisma.CostIssueOrderByWithRelationInput[];
-
 export async function postShipmentCostIssues(
   transaction: Prisma.TransactionClient,
   input: z.input<typeof shipmentCostsInput>,
@@ -27,20 +22,13 @@ export async function postShipmentCostIssues(
   const parsed = shipmentCostsInput.safeParse(input);
   if (!parsed.success) throw new ProcurementWriteError(400);
   const { shipmentId, warehouseId, actorId, lines } = parsed.data;
-  const source = await transaction.shipment.findUnique({ where: { id: shipmentId }, select: { orderId: true } });
+  const source = await findShipmentOrder(transaction, shipmentId);
   if (!source) throw new ProcurementWriteError(404);
 
-  const [order] = await transaction.$queryRaw<{ status: string }[]>`
-    SELECT status FROM orders WHERE id = ${source.orderId}::uuid FOR UPDATE
-  `;
-  const [shipment] = await transaction.$queryRaw<{ status: string }[]>`
-    SELECT status FROM shipments WHERE id = ${shipmentId}::uuid AND order_id = ${source.orderId}::uuid FOR UPDATE
-  `;
+  const { order, shipment } = await lockShipmentOrder(transaction, shipmentId, source.orderId);
   if (!order || !shipment) throw new ProcurementWriteError(404);
 
-  const prior = await transaction.costIssue.findMany({
-    where: { shipmentId }, select: issueSelection, orderBy: issueOrder,
-  });
+  const prior = await listShipmentCostIssues(transaction, shipmentId);
   if (prior.length) {
     const totals = new Map<string, number>();
     for (const issue of prior) {
@@ -55,13 +43,7 @@ export async function postShipmentCostIssues(
   if (!["confirmed", "packed"].includes(order.status) || shipment.status !== "packed") throw new ProcurementWriteError(409);
 
   const lineIds = lines.map(({ lineId }) => lineId);
-  const held = await transaction.reservation.findMany({
-    where: {
-      lineId: { in: lineIds }, line: { orderId: source.orderId }, status: "active", stock: { warehouseId },
-    },
-    select: { id: true, quantity: true, lineId: true, stockId: true, line: { select: { variantId: true } } },
-    orderBy: [{ stockId: "asc" }, { id: "asc" }],
-  });
+  const held = await listShipmentHolds(transaction, source.orderId, warehouseId, lineIds);
   if (!held.length) throw new ProcurementWriteError(409);
   const stocks = await lockActiveStock(transaction, [...new Set(held.map(({ stockId }) => stockId))]);
   const taken = new Map<string, number>();
@@ -113,7 +95,6 @@ export async function postShipmentCostIssues(
       where: { id: stockId }, data: { onHand: { decrement: quantity }, reserved: { decrement: quantity } },
     });
   }
-  await transaction.movement.createMany({ data: movements });
-  await transaction.costIssue.createMany({ data: issues });
-  return transaction.costIssue.findMany({ where: { shipmentId }, select: issueSelection, orderBy: issueOrder });
+  await persistShipmentCostIssues(transaction, movements, issues);
+  return listShipmentCostIssues(transaction, shipmentId);
 }

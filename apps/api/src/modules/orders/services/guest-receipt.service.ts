@@ -1,24 +1,20 @@
 import { SignJWT, jwtVerify } from "jose";
-import type { Response } from "express";
-import type { SessionConfig } from "../../auth/session.routes.ts";
+import type { SessionConfig } from "../../../config/jwt.config.ts";
 
 const issuer = "shaaj-api";
 const audience = "shaaj-guest-receipt";
-const maxAge = 30 * 24 * 60 * 60 * 1000;
+export const receiptMaxAge = 30 * 24 * 60 * 60 * 1000;
 export const guestReceiptCookie = "shaaj_guest_receipt";
 
-export async function issueGuestReceipt(response: Response, config: SessionConfig, orderId: string) {
+export async function signGuestReceipt(config: SessionConfig, orderId: string) {
   const proof = await new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(issuer)
     .setAudience(audience)
     .setSubject(orderId)
-    .setExpirationTime(Math.floor((Date.now() + maxAge) / 1000))
+    .setExpirationTime(Math.floor((Date.now() + receiptMaxAge) / 1000))
     .sign(config.key);
-  response.cookie(guestReceiptCookie, proof, {
-    httpOnly: true, secure: config.secureCookies, sameSite: "lax", maxAge,
-    path: `/api/v1/orders/${orderId}`,
-  });
+  return proof;
 }
 
 export async function verifyGuestReceipt(proof: string | undefined, config: SessionConfig, orderId: string) {

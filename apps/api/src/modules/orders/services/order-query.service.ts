@@ -1,39 +1,17 @@
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
-
-const summary = { id: true, number: true, status: true, total: true } as const;
+import { findOwnedOrderReceipt, listOrderHistoryRecords, summary } from "../repositories/order-history.repository.ts";
 
 function summaryResponse(order: Prisma.OrderGetPayload<{ select: typeof summary }>) {
   return { id: order.id, orderNumber: order.number, status: order.status, total: Number(order.total) };
 }
 
 export async function listCustomerOrders(prisma: PrismaClient, customerId: string, page: number, limit: number) {
-  const where = { customerId, quoteId: { not: null } };
-  const [orders, total] = await prisma.$transaction([
-    prisma.order.findMany({
-      where, select: summary, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      skip: (page - 1) * limit, take: limit,
-    }),
-    prisma.order.count({ where }),
-  ], { isolationLevel: "RepeatableRead" });
+  const [orders, total] = await listOrderHistoryRecords(prisma, customerId, page, limit);
   return { items: orders.map(summaryResponse), page, limit, total };
 }
 
 export async function readOrderReceipt(prisma: PrismaClient, id: string, ownership: Prisma.OrderWhereInput[]) {
-  const order = await prisma.order.findFirst({
-    where: { id, quoteId: { not: null }, OR: ownership },
-    select: {
-      ...summary, scopedGuestReceipt: true, guestHash: true,
-      lines: {
-        orderBy: { id: "asc" },
-        select: { variantId: true, quantity: true, unitPrice: true },
-      },
-      events: { select: { status: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
-      shipments: {
-        where: { tracking: { not: null } }, select: { tracking: true },
-        orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 1,
-      },
-    },
-  });
+  const order = await findOwnedOrderReceipt(prisma, id, ownership);
   if (!order) return null;
   return {
     legacyGuest: !order.scopedGuestReceipt && order.guestHash !== null,

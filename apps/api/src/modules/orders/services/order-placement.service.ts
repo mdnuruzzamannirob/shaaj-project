@@ -2,10 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import type { CheckoutPolicy } from "../../../config/checkout.config.ts";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import type { CartOwner } from "../../cart/cart-owner.ts";
-import type { PlaceOrderInput } from "../../checkout/schemas/place-order.schema.ts";
 import { QuoteError, requireFreshCheckoutQuote } from "../../checkout/services/checkout.service.ts";
 import { reserveOrderStock } from "../../inventory/services/stock-reservation.service.ts";
 import { localizedProductText } from "../../products/localized-product-text.ts";
+import { findPlacedOrder, readOrderLineMetadata, recordPlacedOrder, writeOrderSnapshot } from "../repositories/orders.repository.ts";
+import type { PlaceOrderInput } from "../schemas/create-order.schema.ts";
 
 export async function placeOrder(
   prisma: PrismaClient,
@@ -28,15 +29,12 @@ export async function placeOrder(
       return prior.result;
     }
     if (prior) await tx.idempotency.delete({ where });
-    const placed = await tx.order.findFirst({ where: { quoteId: input.quoteId, ...owner }, select: { id: true } });
+    const placed = await findPlacedOrder(tx, input.quoteId, owner);
     if (placed) throw new QuoteError(409);
 
     const { quote, address, breakdown } = await requireFreshCheckoutQuote(tx, owner, input.quoteId, policy);
     if (!breakdown.methods.includes(input.provider) || input.provider !== "cod") throw new QuoteError(409);
-    const variants = await tx.variant.findMany({
-      where: { id: { in: breakdown.lines.map(({ variantId }) => variantId) } },
-      select: { id: true, options: true, product: { select: { names: true } } },
-    });
+    const variants = await readOrderLineMetadata(tx, breakdown.lines.map(({ variantId }) => variantId));
     const metadata = new Map(variants.map((variant) => [variant.id, variant]));
     const lines = breakdown.lines.map(({ variantId, sku, quantity, unitPrice, discount, tax }) => {
       const variant = metadata.get(variantId);
@@ -46,23 +44,16 @@ export async function placeOrder(
       return { variantId, sku, quantity, name, options: variant.options, unitPrice: BigInt(unitPrice), discount: BigInt(discount), tax: BigInt(tax) };
     });
     const id = randomUUID();
-    const order = await tx.order.create({
-      data: {
-        id, number: `SH-${id.toUpperCase()}`, status: "pending", riskStatus: "pending",
-        quoteId: quote.id, ...owner, scopedGuestReceipt: Boolean(owner.guestHash), paymentMethod: input.provider, address,
-        subtotal: BigInt(breakdown.subtotal), discount: BigInt(breakdown.discount),
-        tax: BigInt(breakdown.tax), shipping: BigInt(breakdown.fee), total: quote.total,
-        lines: { create: lines },
-      },
-      select: { id: true, number: true },
+    const order = await writeOrderSnapshot(tx, {
+      id, number: `SH-${id.toUpperCase()}`, status: "pending", riskStatus: "pending",
+      quoteId: quote.id, ...owner, scopedGuestReceipt: Boolean(owner.guestHash), paymentMethod: input.provider, address,
+      subtotal: BigInt(breakdown.subtotal), discount: BigInt(breakdown.discount),
+      tax: BigInt(breakdown.tax), shipping: BigInt(breakdown.fee), total: quote.total,
+      lines: { create: lines },
     });
     const warehouses = await tx.warehouse.findMany({ where: { active: true }, select: { id: true } });
     await reserveOrderStock(tx, order.id, warehouses.map((warehouse) => warehouse.id), null);
-    if (quote.couponId) {
-      await tx.redemption.create({ data: { couponId: quote.couponId, orderId: order.id, status: "committed" } });
-    }
-    await tx.orderEvent.create({ data: { orderId: order.id, status: "confirmed", reason: "Placed with cash on delivery" } });
-    await tx.cart.update({ where: { id: quote.cartId }, data: { status: "converted" } });
+    await recordPlacedOrder(tx, order.id, quote.cartId, quote.couponId);
 
     const result = {
       id: order.id, orderNumber: order.number, status: "confirmed", total: breakdown.total, riskStatus: "pending",

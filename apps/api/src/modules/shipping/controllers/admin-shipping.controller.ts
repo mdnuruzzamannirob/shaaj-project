@@ -1,0 +1,81 @@
+import type { RequestHandler } from "express";
+import { searchablePagination } from "../../../common/schemas/pagination.schema.ts";
+import type { PrismaClient } from "../../../generated/prisma/client.ts";
+import { ProcurementWriteError } from "../../procurement/procurement-write.ts";
+import { methodResponse, zoneResponse } from "../dto/shipping-method-response.dto.ts";
+import { findShippingMethod, listConfiguredShippingMethods } from "../repositories/shipping-methods.repository.ts";
+import { findShippingZone, listConfiguredZones } from "../repositories/shipping-zones.repository.ts";
+import { methodSchema, methodUpdate, shippingId, shippingIdempotencyKey, zoneSchema, zoneUpdate } from "../schemas/create-shipping-zone.schema.ts";
+import { saveShippingConfiguration } from "../services/shipping-rate.service.ts";
+
+const errors = {
+  400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
+  403: { error: { code: "ACCESS_DENIED", message: "Access denied" } },
+  404: { error: { code: "NOT_FOUND", message: "Record unavailable" } },
+  409: { error: { code: "CONFLICT", message: "Refresh before retrying" } },
+};
+
+function contains(q: string) {
+  return { contains: q.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+}
+
+export function createShippingAdminController(prisma: PrismaClient, kind: "zones" | "shipping-methods") {
+  function write(operation: "create" | "update"): RequestHandler {
+    return async (request, response) => {
+      const key = shippingIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+      const id = operation === "update" ? shippingId.safeParse(request.params.id) : undefined;
+      const schema = kind === "zones" ? (operation === "create" ? zoneSchema : zoneUpdate)
+        : (operation === "create" ? methodSchema : methodUpdate);
+      const input = schema.safeParse(request.body);
+      if (!key.success || (id && !id.success) || !input.success) {
+        response.status(400).json(errors[400]);
+        return;
+      }
+      try {
+        const saved = await saveShippingConfiguration(
+          prisma, response.locals.staffActor, key.data, kind, operation, input.data, id?.data,
+        );
+        response.json(saved);
+      } catch (error) {
+        if (!(error instanceof ProcurementWriteError)) throw error;
+        response.status(error.status).json(errors[error.status]);
+      }
+    };
+  }
+
+  const listConfigured: RequestHandler = async (request, response) => {
+    const parsed = searchablePagination.safeParse(request.query);
+    if (!parsed.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const { q, page, limit } = parsed.data;
+    const where = q ? { name: contains(q) } : {};
+    if (kind === "zones") {
+      const [total, rows] = await listConfiguredZones(prisma, where, page, limit);
+      response.json({ items: rows.map(zoneResponse), page, limit, total });
+    } else {
+      const [total, rows] = await listConfiguredShippingMethods(prisma, where, page, limit);
+      response.json({ items: rows.map(methodResponse), page, limit, total });
+    }
+  };
+
+  const getConfigured: RequestHandler = async (request, response) => {
+    const id = shippingId.safeParse(request.params.id);
+    if (!id.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    if (kind === "zones") {
+      const zone = await findShippingZone(prisma, id.data);
+      if (zone) response.json(zoneResponse(zone));
+      else response.status(404).json(errors[404]);
+    } else {
+      const method = await findShippingMethod(prisma, id.data);
+      if (method) response.json(methodResponse(method));
+      else response.status(404).json(errors[404]);
+    }
+  };
+
+  return { listConfigured, getConfigured, write };
+}

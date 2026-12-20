@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import { searchablePagination } from "../../common/schemas/pagination.schema.ts";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
+import { listBackupRunRecords } from "../../infrastructure/backup/backup-run.repository.ts";
 
 const dateFilter = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
 const dateLength = 10;
@@ -44,16 +45,7 @@ export function listBackupRuns(prisma: PrismaClient): RequestHandler {
       startedAt: { gte: start, lt: exclusiveEnd, lte: dateOnlyEnd ? undefined : end },
     };
     try {
-      const [total, items] = await prisma.$transaction([
-        prisma.backupRun.count({ where }),
-        prisma.backupRun.findMany({
-          where,
-          select: { id: true, kind: true, status: true, completedAt: true },
-          orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-          skip: (page - 1) * limit,
-          take: limit,
-        }),
-      ]);
+      const [total, items] = await listBackupRunRecords(prisma, where, page, limit);
       response.json({ items, page, limit, total });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientInitializationError) {

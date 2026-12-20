@@ -1,9 +1,9 @@
 import { parseCookie } from "cookie";
 import type { RequestHandler } from "express";
+import type { SessionConfig } from "../../config/jwt.config.ts";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
-import type { SessionConfig } from "../../modules/auth/session.routes.ts";
-import { hasValidCsrfProof } from "./csrf.middleware.ts";
 import { readAccessSession } from "../../modules/auth/services/token.service.ts";
+import { hasValidCsrfProof } from "./csrf.middleware.ts";
 
 export const accessDenied = { error: { code: "ACCESS_DENIED", message: "Access denied" } };
 
