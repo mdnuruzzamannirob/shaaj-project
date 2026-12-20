@@ -85,3 +85,4 @@ The table records implementation and representative verification for each delive
 - The DGHS default URL now points to the verified v0.5.1 release. The seed still accepts verified earlier offline data.
 - A generated name for the supplier-payment allocation index differed from the applied migration. An additive rename preserves the constraint while aligning it with Prisma. The integration runner now checks migration drift directly.
 - The backup-run filter and response mapper now use their scaffolded schema and DTO files. The search query uses its scaffolded validator. T-036's remaining popularity option now ranks by delivered quantity for matching variants.
+- Failed Redis readiness probes now follow the API's generic error reporting without printing the dependency address.
