@@ -4,7 +4,7 @@ import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { ImageStorage } from "../infrastructure/storage/interfaces/storage-provider.interface.ts";
 import { createAttributesRouter } from "../modules/attributes/attributes.routes.ts";
 import { createAuditRouter } from "../modules/audit/audit.routes.ts";
-import { type SessionConfig } from "../modules/auth/session.routes.ts";
+import type { SessionConfig } from "../config/jwt.config.ts";
 import { createAdminBannersRouter } from "../modules/banners/admin-banners.routes.ts";
 import { createAdminCategoriesRouter } from "../modules/categories/admin-categories.routes.ts";
 import { createAdminCollectionsRouter } from "../modules/collections/admin-collections.routes.ts";

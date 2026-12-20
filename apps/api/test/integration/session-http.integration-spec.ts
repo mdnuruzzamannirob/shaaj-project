@@ -2716,7 +2716,8 @@ test("guest cart proof isolates baskets and item edits reprice without reservati
 test("sign-in merges a guest cart once and merge retries preserve ownership", async () => {
   const token = randomUUID();
   const email = `merge-${token}@example.test`;
-  await prisma.user.create({ data: { email, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(), passwordHash: await hashPassword(password), customer: { create: { name: "Merge customer", phone: "+8801700000000", locale: "en", preferences: {} } } } });
+  const customerUserId = "7c4ebae8-d3c1-42dd-a6d0-2f6272b4ca70";
+  await prisma.user.create({ data: { id: customerUserId, email, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(), passwordHash: await hashPassword(password), customer: { create: { name: "Merge customer", phone: "+8801700000000", locale: "en", preferences: {} } } } });
   const media = await prisma.media.create({ data: { objectKey: `merge/${token}`, mime: "image/webp", bytes: 10, altText: "Merge fixture", variants: [] } });
   const product = await prisma.product.create({
     data: { slug: `merge-${token}`, status: "published", publishedAt: new Date(Date.now() - 60_000), names: { en: "Merge fixture" }, descriptions: {}, details: {}, media: { create: { mediaId: media.id, position: 1 } }, variants: { create: { sku: `MERGE-${token.toUpperCase()}`, options: { size: "M", color: "Blue" }, price: { create: { regular: 1000n } } } } },
@@ -2736,6 +2737,23 @@ test("sign-in merges a guest cart once and merge retries preserve ownership", as
   expect((await guest.request(path, "PUT", { quantity: 401 })).response.status).toBe(200);
   const proof = guest.jar.get("shaaj_guest_cart");
   expect(proof).toBeDefined();
+  // Fail only this fixture's next session insert, after the merge has run.
+  await prisma.$executeRaw`
+    ALTER TABLE sessions ADD CONSTRAINT fixture_reject_merge_session
+    CHECK (user_id <> '7c4ebae8-d3c1-42dd-a6d0-2f6272b4ca70'::uuid) NOT VALID
+  `;
+  try {
+    const failed = await guest.request("login", "POST", { email, password });
+    expect(failed.response.status).toBe(500);
+    expect(guest.jar.get("shaaj_guest_cart")).toBe(proof);
+    expect(await prisma.cartMerge.count({ where: { customer: { userId: customerUserId } } })).toBe(0);
+    const cart = await guest.request("/api/v1/cart", "GET");
+    expect(cart.response.status).toBe(200);
+    expect(await cart.response.json()).toMatchObject({ lines: [{ quantity: 401 }] });
+  } finally {
+    await prisma.$executeRaw`ALTER TABLE sessions DROP CONSTRAINT fixture_reject_merge_session`;
+  }
+
   const competing = browser(webOrigin);
   await competing.getCsrf();
   competing.jar.set("shaaj_guest_cart", proof!);

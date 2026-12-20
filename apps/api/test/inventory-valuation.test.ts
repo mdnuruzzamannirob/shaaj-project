@@ -4,7 +4,7 @@ import type { PrismaClient } from "../src/generated/prisma/client.ts";
 import { inventoryValuation } from "../src/modules/finance/services/inventory-valuation.service.ts";
 import express from "express";
 import { createFinanceRouter } from "../src/modules/finance/finance.routes.ts";
-import type { SessionConfig } from "../src/modules/auth/session.routes.ts";
+import type { SessionConfig } from "../src/config/jwt.config.ts";
 
 test("valuation sums each warehouse and preserves exact integer amounts", async () => {
   const asOf = new Date("2027-01-02T12:00:00Z");

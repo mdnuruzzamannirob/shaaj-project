@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { PrismaClient } from "../../../generated/prisma/client.ts";
+import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
+
+import { findSessionProfile } from "../repositories/session.repository.ts";
+import { readAccessSession, type AccountKind } from "./token.service.ts";
 
 const refreshLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -7,7 +10,7 @@ function hashProof(proof: string): string {
   return createHash("sha256").update(proof).digest("hex");
 }
 
-export async function createSession(prisma: PrismaClient, userId: string) {
+export async function createSession(prisma: Prisma.TransactionClient, userId: string) {
   const refresh = randomBytes(32).toString("base64url");
   const session = await prisma.session.create({
     data: {
@@ -64,4 +67,20 @@ export async function revokeSession(prisma: PrismaClient, sessionId: string, use
     where: { id: sessionId, userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+}
+
+export async function getAccountSessionProfile(
+  prisma: PrismaClient, key: Uint8Array, access: string, kind: AccountKind,
+) {
+  const session = await readAccessSession(prisma, key, access, kind);
+  if (!session) return null;
+
+  const user = await findSessionProfile(prisma, session.userId, kind);
+  const name = kind === "STAFF" ? user?.displayName : user?.customer?.name;
+  if (!user || !name || (kind === "STAFF" && user.roles.length === 0)) return null;
+
+  const permissions = kind === "STAFF"
+    ? [...new Set(user.roles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.code)))].sort()
+    : [];
+  return { id: user.id, name, permissions };
 }

@@ -1,12 +1,13 @@
 import express from "express";
 import { publicReadCors } from "../bootstrap/cors.setup.ts";
 import type { CheckoutPolicy } from "../config/checkout.config.ts";
+import type { SessionConfig } from "../config/jwt.config.ts";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { ImageStorage } from "../infrastructure/storage/interfaces/storage-provider.interface.ts";
 import { createAddressesRouter } from "../modules/addresses/addresses.routes.ts";
 import { createAuthRouter } from "../modules/auth/auth.routes.ts";
 import type { VerificationDelivery } from "../modules/auth/services/email-verification.service.ts";
-import { createSessionRouter, type SessionConfig } from "../modules/auth/session.routes.ts";
+import { createSessionRouter } from "../modules/auth/session.routes.ts";
 import { createBannersRouter } from "../modules/banners/banners.routes.ts";
 import { createCartRouter } from "../modules/cart/cart.routes.ts";
 import { createCheckoutRouter } from "../modules/checkout/checkout.routes.ts";
