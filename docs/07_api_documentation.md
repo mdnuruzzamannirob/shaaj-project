@@ -1372,7 +1372,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
     "street": "Road 4",
     "phone": "+8801700000000"
   },
-  "methodId": "11db933b-f87d-4a12-b0b6-16febb171810"
+  "methodId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "couponCode": "WELCOME"
 }
 ```
 
@@ -1385,6 +1386,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "tax": 0,
   "fee": 5000,
   "total": 105000,
+  "coupon": { "code": "WELCOME", "applied": false },
   "expiresAt": "2027-01-01T00:15:00Z",
   "methods": [
     "cod"
@@ -1392,7 +1394,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Send a shopper CSRF proof and the customer origin. Provide exactly one of inline `address` or an owned shipping `addressId`. Discover eligible methods at `GET /shipping-methods?locationId=…` and send the selected `methodId`. The API checks current sellable stock and active SKU prices, snapshots the address and breakdown, and adds the selected delivery fee once. Quotes do not reserve stock. COD is available within the configured maximum. Coupon support follows T-066.
+- **Validation rules** — Send a shopper CSRF proof and the customer origin. Provide exactly one of inline `address` or an owned shipping `addressId`. Discover eligible methods at `GET /shipping-methods?locationId=…` and send the selected `methodId`. The API checks current sellable stock and active SKU prices, snapshots the address and breakdown, and adds the selected delivery fee once. Quotes do not reserve stock. COD is available within the configured maximum. Optional `couponCode` is normalized and checked against the active window, eligible subtotal and committed usage. The optional `coupon` result reports whether it applied. Ineligible codes leave the discount at zero. Sale lines are excluded from the coupon base unless `CHECKOUT_ALLOW_COUPON_ON_SALE=true`. Coupon and tax amounts use the configured rounding. Tax applies after discount. Quotes do not consume a coupon use.
 - **Idempotent?** Yes, supply `Idempotency-Key`. For 24 hours, replay returns the original quote including its original expiry. Use a fresh key to obtain a new quote.
 
 **Errors**
