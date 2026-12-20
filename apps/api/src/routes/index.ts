@@ -19,6 +19,7 @@ import { createLocationsRouter } from "../modules/locations/locations.routes.ts"
 import { createLookbooksRouter } from "../modules/lookbooks/lookbooks.routes.ts";
 import { createCustomerOrdersRouter } from "../modules/orders/customer-orders.routes.ts";
 import { createOrdersRouter } from "../modules/orders/orders.routes.ts";
+import { createPaymentWebhooksRouter } from "../modules/payments/payment-webhooks.routes.ts";
 import { createPaymentsRouter } from "../modules/payments/payments.routes.ts";
 import { createPrivacyRouter } from "../modules/privacy/privacy.routes.ts";
 import { createProductsRouter } from "../modules/products/products.routes.ts";
@@ -40,6 +41,7 @@ export function mountRoutes(
   bkash?: BkashProvider,
 ): void {
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
+  if (prisma && bkash) app.use("/api/v1/payments", createPaymentWebhooksRouter(prisma, bkash));
   if (prisma) {
     const browser = publicReadCors(sessionConfig);
     app.use("/api/v1/shipping-methods", browser, createShippingMethodsRouter(prisma));
