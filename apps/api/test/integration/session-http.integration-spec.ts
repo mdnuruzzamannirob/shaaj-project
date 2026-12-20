@@ -139,6 +139,37 @@ function browser(origin: string) {
   };
 }
 
+test("browser origins can preflight account writes and read the public catalog", async () => {
+  for (const action of ["register", "resend", "verify"]) {
+    const url = `${authUrl}/${action}`;
+    const options = await fetch(url, {
+      method: "OPTIONS",
+      headers: { Origin: webOrigin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "Content-Type" },
+    });
+    expect(options.status).toBe(204);
+    expect(options.headers.get("Access-Control-Allow-Origin")).toBe(webOrigin);
+    expect(options.headers.get("Access-Control-Allow-Headers")).toBe("Content-Type");
+
+    const allowed = await browser(webOrigin).request(action, "POST", {});
+    expect(allowed.response.status).toBe(400);
+    expect(allowed.response.headers.get("Access-Control-Allow-Origin")).toBe(webOrigin);
+    const denied = await browser("https://other.example.test").request(action, "POST", {});
+    expect(denied.response.status).toBe(403);
+    expect(denied.response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  }
+
+  const search = await browser(webOrigin).request("/api/v1/search", "GET");
+  expect(search.response.status).toBe(200);
+  expect(search.response.headers.get("Access-Control-Allow-Origin")).toBe(webOrigin);
+  expect(search.response.headers.get("Access-Control-Allow-Credentials")).toBe("true");
+  expect(search.response.headers.get("Vary")).toContain("Origin");
+
+  const other = await browser("https://other.example.test").request("/api/v1/search", "GET");
+  expect(other.response.status).toBe(200);
+  expect(other.response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  expect(other.response.headers.get("Vary")).toContain("Origin");
+});
+
 test("customer login, CSRF-protected rotation and logout use scoped cookies", async () => {
   const client = browser(webOrigin);
   const { response: untrusted } = await browser("https://other.example.test").request("csrf", "GET");
@@ -2516,6 +2547,60 @@ test("catalog listings browse current sales and paginate the most recently publi
   const wrongSort = await fetch(root);
   expect(wrongSort.status).toBe(400);
   await wrongSort.json();
+});
+
+test("best sellers rank delivered checkout units for matching visible variants", async () => {
+  const token = randomUUID();
+  const method = await prisma.shippingMethod.create({
+    data: { name: "Catalog fixture shipping", carrier: "Manual", active: true, fee: 0n,
+      zone: { create: { name: "Catalog fixture zone", active: true } } },
+  });
+  const cart = await prisma.cart.create({
+    data: { status: "converted", guestHash: token, guestExpiresAt: new Date(Date.now() + 60_000), lastActivityAt: new Date() },
+  });
+  const media = await prisma.media.create({
+    data: { objectKey: `catalog/best-sellers/${token}`, mime: "image/webp", bytes: 10, altText: "Ranking", variants: [] },
+  });
+  const patterns = [
+    { key: "first", size: "M", units: 8, status: "delivered", published: true },
+    { key: "second", size: "M", units: 3, status: "delivered", published: true },
+    { key: "confirmed", size: "M", units: 99, status: "confirmed", published: true },
+    { key: "hidden", size: "M", units: 99, status: "delivered", published: false },
+    { key: "large", size: "L", units: 50, status: "delivered", published: true },
+  ];
+  for (const { key, size, units, status, published } of patterns) {
+    const product = await prisma.product.create({
+      data: {
+        slug: `audit-bestseller-${key}`, names: { en: "AuditRanking" }, descriptions: {}, details: {},
+        status: published ? "published" : "draft", publishedAt: published ? new Date() : null,
+        media: { create: { mediaId: media.id, position: 1 } },
+        variants: { create: { sku: `AUDIT-RANK-${key.toUpperCase()}`, options: { size, color: "Black" },
+          price: { create: { regular: 1000n } } } },
+      },
+      include: { variants: true },
+    });
+    const total = 1000n * BigInt(units);
+    const quote = await prisma.quote.create({
+      data: { cartId: cart.id, methodId: method.id, address: {}, breakdown: {}, total, expiresAt: new Date() },
+    });
+    await prisma.order.create({
+      data: {
+        number: `AUDIT-RANK-${key}`, status, quoteId: quote.id, guestHash: token, paymentMethod: "cod",
+        riskStatus: "pending", address: {}, subtotal: total, discount: 0n, tax: 0n, shipping: 0n, total,
+        lines: { create: { variantId: product.variants[0].id, quantity: units, unitPrice: 1000n } },
+      },
+    });
+  }
+  const path = "/api/v1/search?q=AuditRanking&size=M";
+  const ranked = await browser(webOrigin).request(`${path}&listing=best-sellers`, "GET");
+  expect(ranked.response.status).toBe(200);
+  const best = await ranked.response.json();
+  expect(best.total).toBe(2);
+  expect(best.items.map(({ slug }: { slug: string }) => slug)).toEqual(["audit-bestseller-first", "audit-bestseller-second"]);
+  const sorted = await browser(webOrigin).request(`${path}&sort=sales`, "GET");
+  expect((await sorted.response.json()).items.map(({ slug }: { slug: string }) => slug)).toEqual([
+    "audit-bestseller-first", "audit-bestseller-second", "audit-bestseller-confirmed",
+  ]);
 });
 
 test("delivery zones enforce coverage uniqueness and expose eligible location rates", async () => {
