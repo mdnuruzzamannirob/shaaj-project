@@ -46,6 +46,8 @@ model ShippingMethod {
   active    Boolean
   zone      Zone     @relation(fields: [zoneId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  quotes    Quote[]
+
   @@index([zoneId])
   @@map("shipping_methods")
 }

@@ -10,6 +10,8 @@ model Cart {
   lines          CartLine[]
   merge          CartMerge?
 
+  quotes    Quote[]
+
   @@index([customerId])
   @@map("carts")
 }
