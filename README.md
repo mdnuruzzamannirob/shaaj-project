@@ -89,7 +89,7 @@ Grant `backup.read` to an existing operations role by running `corepack pnpm --f
 
 ### Bangladesh address locations
 
-After applying migrations, run `corepack pnpm --filter @shaaj/api seed:locations` with `DATABASE_URL` set. The command imports the verified [DGHS geocode snapshot](https://fhir.dghs.gov.bd/core/CodeSystem-bd-geocodes.html) dated 15 October 2026 using its recorded SHA-256 hash. Pass a path to the same JSON snapshot as an argument to seed offline.
+After applying migrations, run `corepack pnpm --filter @shaaj/api seed:locations` with `DATABASE_URL` set. The command imports the verified [DGHS geocode snapshot v0.5.1](https://fhir.dghs.gov.bd/core/0.5.1/CodeSystem-bd-geocodes.html) published 20 December 2026 using its recorded SHA-256 hash. Pass a path to the same JSON snapshot as an argument to seed offline.
 
 The snapshot contains 8 divisions, 64 districts and 595 upazila/thana codes. Districts are linked to divisions and upazila/thana codes are linked to districts. City corporation segments stay in the official codes. Address geography and courier delivery coverage use separate records.
 

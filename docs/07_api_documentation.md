@@ -337,6 +337,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 - **Validation rules** — Require name, email, password and a Bangladesh mobile number. Accept the local or international phone format and store it as `+8801XXXXXXXXX`. Trim and lowercase email. Apply the password policy in DOC-12. Return the same acknowledgement on duplicate registration. A new account starts pending email verification. When the verification key is configured, the API persists the single-use proof digest and a delivery event in the account transaction.
+- **Browser requests** — Configured customer origin and JSON preflight.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -344,6 +345,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Origin is not the configured customer origin |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
 | 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
 
@@ -370,6 +372,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 - **Validation rules** — Consume an unexpired verification token once and activate the pending customer. Proofs expire after 24 hours. Invalid, expired and consumed proofs return the same error.
+- **Browser requests** — Configured customer origin and JSON preflight.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -377,6 +380,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Origin is not the configured customer origin |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
 | 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
 
@@ -968,8 +972,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — All selected options and effective price bounds must match the same active priced SKU. Category uses a slug. Price bounds are integer paisa. Supported sort values are newest, price-asc and price-desc. Availability matches the same SKU as the other filters. Use `available=true` when a matching SKU has more sellable on-hand than reserved units in at least one active warehouse. Use `available=false` to match SKUs without free units in active warehouses.
-- **Listings** — Use `listing=sale` for products with an active matching SKU whose discounted price is in effect. Sale windows include the start and exclude the end. The response price is the lowest matching sale price. Use `listing=new-arrivals` to page through visible products in descending publication order, with slug as the tie-breaker. New arrivals uses `sort=newest` and has no age cutoff.
+- **Validation rules** — All selected options and effective price bounds must match the same active priced SKU. Category uses a slug. Price bounds are integer paisa. Supported sort values are `newest`, `price-asc`, `price-desc` and `sales`. Availability matches the same SKU as the other filters. Use `available=true` when a matching SKU has more sellable on-hand than reserved units in at least one active warehouse. Use `available=false` to match SKUs without free units in active warehouses.
+- **Listings** — Use `listing=sale` for products with an active matching SKU whose discounted price is in effect. Sale windows include the start and exclude the end. The response price is the lowest matching sale price. Use `listing=new-arrivals` to page through visible products in descending publication order, with slug as the tie-breaker. New arrivals uses `sort=newest` and has no age cutoff. Use `listing=best-sellers` to show products with delivered sales for matching SKUs. `sort=sales` orders by delivered quantity, then publication date and slug. Checkout-backed delivered orders contribute units; confirmed and other unfinished orders are excluded.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -7600,6 +7604,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 - **Validation rules** — Return the same acknowledgement for unknown addresses, verified customers and requests inside the 60-second resend interval. When a replacement is issued for a pending customer, invalidate older proofs.
+- **Browser requests** — Configured customer origin and JSON preflight.
 - **Idempotent?** No, proofs are single use where applicable.
 
 **Errors**
@@ -7607,6 +7612,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 403 | ACCESS_DENIED | Access denied | Origin is not the configured customer origin |
 | 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
 | 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API needs a database and verification key |
 

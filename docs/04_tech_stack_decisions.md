@@ -27,7 +27,7 @@ Version pins and framework-specific adapters are pending a working installation.
 | Database | PostgreSQL | Pending | Atomic stock and payment changes | Document-only storage complicates cross-record checks |
 | ORM | Prisma and Prisma Migrate | Pending | Typed access with reviewed migrations | Manual schema synchronization risks drift |
 | API | REST, Zod, OpenAPI document assembly, Swagger UI, openapi-to-postmanv2 | Pending | Generate one OpenAPI document for Swagger UI and Postman | Separate handwritten collections can drift |
-| Authentication | Passport.js, JWT, HttpOnly cookies, RBAC, proposed Argon2id | Pending | Rotate sessions and limit staff actions | Persistent browser storage exposes tokens to scripts |
+| Authentication | Express session middleware, JOSE JWT, HttpOnly cookies, RBAC and Argon2id | Implemented for registration and session APIs | Rotate refresh proofs, recheck active sessions and limit staff actions | Persistent browser storage exposes tokens to scripts |
 | Jobs | Redis, BullMQ, Node.js event emitter and scheduler service | Pending | Retry committed outbox events | In-memory delivery alone loses pending work |
 | Search | PostgreSQL full-text search initially | Pending | Search the published catalog directly | Defer Meilisearch until queries justify another index |
 | Payments | COD, bKash, SSLCommerz | Pending | Support local collection paths | Stripe remains conditional on eligibility |

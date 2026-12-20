@@ -21,6 +21,7 @@
 | 13 | [13_deployment_guide.md](13_deployment_guide.md) | Finish | Before staging | Draft |
 | 14 | [14_test_plan.md](14_test_plan.md) | Finish | Before feature sign-off | Draft |
 | 15 | [15_changelog_and_license.md](15_changelog_and_license.md) | Finish | Each release | Draft |
+| 16 | [16_backend_delivery_audit.md](16_backend_delivery_audit.md) | Build | Delivered backend audit | Recorded |
 
 [Architecture decisions](adr/README.md)
 
@@ -34,7 +35,7 @@ Review security during design and prepare tests alongside each requirement.
 
 - Dates use YYYY-MM-DD. APIs return UTC timestamps. Store reports use Asia/Dhaka.
 - F identifies a feature, R a requirement, P a page, T a task, TC a test and ADR a decision.
-- Design contracts describe intended behavior. Implementation and deployment are pending. Keep real credentials outside the repository.
+- Design contracts describe intended behavior. The backend audit tracks delivered implementation and remaining verification. Keep real credentials outside the repository.
 
 ## Glossary
 
