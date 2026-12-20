@@ -4,6 +4,7 @@ import type { CheckoutPolicy } from "../config/checkout.config.ts";
 import type { SessionConfig } from "../config/jwt.config.ts";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { ImageStorage } from "../infrastructure/storage/interfaces/storage-provider.interface.ts";
+import type { BkashProvider } from "../integrations/payment/bkash/bkash.provider.ts";
 import { createAddressesRouter } from "../modules/addresses/addresses.routes.ts";
 import { createAuthRouter } from "../modules/auth/auth.routes.ts";
 import type { VerificationDelivery } from "../modules/auth/services/email-verification.service.ts";
@@ -18,6 +19,7 @@ import { createLocationsRouter } from "../modules/locations/locations.routes.ts"
 import { createLookbooksRouter } from "../modules/lookbooks/lookbooks.routes.ts";
 import { createCustomerOrdersRouter } from "../modules/orders/customer-orders.routes.ts";
 import { createOrdersRouter } from "../modules/orders/orders.routes.ts";
+import { createPaymentsRouter } from "../modules/payments/payments.routes.ts";
 import { createPrivacyRouter } from "../modules/privacy/privacy.routes.ts";
 import { createProductsRouter } from "../modules/products/products.routes.ts";
 import { createSearchRouter } from "../modules/search/search.routes.ts";
@@ -35,6 +37,7 @@ export function mountRoutes(
   readinessConfig?: ReadinessConfig,
   imageStorage?: ImageStorage,
   checkoutPolicy?: CheckoutPolicy,
+  bkash?: BkashProvider,
 ): void {
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
   if (prisma) {
@@ -53,6 +56,7 @@ export function mountRoutes(
     app.use("/api/v1/cart", createCartRouter(prisma, sessionConfig));
     app.use("/api/v1/checkout", createCheckoutRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/orders", createOrdersRouter(prisma, sessionConfig, checkoutPolicy));
+    app.use("/api/v1/payments", createPaymentsRouter(prisma, sessionConfig, bkash));
     mountAdminRoutes(app, prisma, sessionConfig, imageStorage);
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));

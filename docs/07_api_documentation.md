@@ -1437,7 +1437,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve, record the pending COD collection in BDT and commit eligible coupon usage together. COD starts confirmed with risk status pending and an active stock hold. bKash and SSLCommerz remain disabled pending their provider tasks.
+- **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending, an active stock hold and a pending BDT collection. When bKash sandbox is explicitly enabled, a bKash order starts in `awaiting_payment` with a timed stock hold. SSLCommerz remains pending.
 - **Idempotent?** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order. Guest placement and replay issue an HttpOnly receipt cookie scoped to that order for 30 days.
 
 **Errors**
@@ -1651,13 +1651,13 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "url": "https://example.com/test",
+  "url": "https://sandbox.payment.bkash.com/?paymentId=SANDBOX-EXAMPLE",
   "expiresAt": "2027-01-01T00:15:00Z"
 }
 ```
 
-- **Validation rules** — Use stored BDT total for an owned unpaid order with live hold. Enabled values are bkash and sslcommerz.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports bKash Tokenized Checkout v2 in sandbox mode. Use the stored order total in BDT and require an awaiting-payment order with a live stock hold. Opening the hosted page leaves the order awaiting payment. The response expiry is the order hold deadline. Payment confirmation depends on the next verification task.
+- **Idempotent?** Yes, supply Idempotency-Key. Replay the same key while the order and hold are eligible. A concurrent initiation in progress or a different key for an existing attempt returns 409. An uncertain Create Payment result enters review before any new attempt.
 
 **Errors**
 
@@ -1665,7 +1665,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+| 409 | CONFLICT | Refresh before retrying | No eligible owned hold, initiation in progress or existing attempt with a different key |
+| 503 | UNAVAILABLE | Sandbox payment is unavailable | Provider unavailable, disabled, or response could not be validated |
 
 ### API-038
 

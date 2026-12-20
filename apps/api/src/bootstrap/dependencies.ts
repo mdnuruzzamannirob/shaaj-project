@@ -1,6 +1,7 @@
 import { createApp } from "../app.ts";
 import { loadCheckoutPolicy } from "../config/checkout.config.ts";
 import { loadSessionConfig } from "../config/jwt.config.ts";
+import { loadBkashSandbox } from "../config/payment.config.ts";
 import { createPrismaClient } from "../infrastructure/database/prisma.service.ts";
 import { createAccountMailer } from "../infrastructure/mail/mail.service.ts";
 import { loadImageStorage } from "../infrastructure/storage/providers/s3-compatible.provider.ts";
@@ -19,10 +20,16 @@ export function createHttpDependencies(env: NodeJS.ProcessEnv) {
   }
   const verificationDelivery = verificationKey ? { key: verificationKey, send: sendVerification } : undefined;
 
-  const app = createApp(prisma, verificationDelivery, loadSessionConfig(env), {
-    token: env.READINESS_TOKEN,
-    databaseUrl,
-    redisUrl: env.REDIS_URL,
-  }, loadImageStorage(env), loadCheckoutPolicy(env));
+  const checkoutPolicy = loadCheckoutPolicy(env);
+  const bkash = loadBkashSandbox(env);
+  const app = createApp(
+    prisma,
+    verificationDelivery,
+    loadSessionConfig(env),
+    { token: env.READINESS_TOKEN, databaseUrl, redisUrl: env.REDIS_URL },
+    loadImageStorage(env),
+    checkoutPolicy && { ...checkoutPolicy, bkashHoldSeconds: bkash?.holdSeconds },
+    bkash?.provider,
+  );
   return { app, prisma };
 }

@@ -163,4 +163,6 @@ T-071 API integration covers storefront CSRF, shopper proof, the `orders.transit
 
 T-072 API integration covers COD due on checkout, absence of duplicate records after replay, persisted BDT amount and scope, and voiding an uncollected payment on cancellation. Live payment verification and statement matching remain pending.
 
+T-073 API integration uses a simulated bKash v2 transport and isolated PostgreSQL. It covers session initiation from an owned order, amount and currency, same-key replay, a concurrent request and an invalid provider amount. The stock worker test verifies expiry of an online hold and voiding its pending payment. The provider sandbox smoke test and Execute/Query acceptance remain pending.
+
 The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.

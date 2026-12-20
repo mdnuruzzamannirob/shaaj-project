@@ -34,7 +34,10 @@ export async function placeOrder(
     if (placed) throw new QuoteError(409);
 
     const { quote, address, breakdown } = await requireFreshCheckoutQuote(tx, owner, input.quoteId, policy);
-    if (!breakdown.methods.includes(input.provider) || input.provider !== "cod") throw new QuoteError(409);
+    if (!breakdown.methods.includes(input.provider)) throw new QuoteError(409);
+    const cod = input.provider === "cod";
+    const holdSeconds = input.provider === "bkash" ? policy.bkashHoldSeconds : undefined;
+    if (!cod && !holdSeconds) throw new QuoteError(409);
     const variants = await readOrderLineMetadata(tx, breakdown.lines.map(({ variantId }) => variantId));
     const metadata = new Map(variants.map((variant) => [variant.id, variant]));
     const lines = breakdown.lines.map(({ variantId, sku, quantity, unitPrice, discount, tax }) => {
@@ -53,12 +56,18 @@ export async function placeOrder(
       lines: { create: lines },
     });
     const warehouses = await tx.warehouse.findMany({ where: { active: true }, select: { id: true } });
-    await reserveOrderStock(tx, order.id, warehouses.map((warehouse) => warehouse.id), null);
-    await createCodCollection(tx, order.id, quote.total);
-    await recordPlacedOrder(tx, order.id, quote.cartId, quote.couponId);
+    const warehouseIds = warehouses.map((warehouse) => warehouse.id);
+    if (holdSeconds) {
+      await reserveOrderStock(tx, order.id, warehouseIds, holdSeconds);
+    } else {
+      await reserveOrderStock(tx, order.id, warehouseIds, null);
+      await createCodCollection(tx, order.id, quote.total);
+    }
+    const status = cod ? "confirmed" : "awaiting_payment";
+    await recordPlacedOrder(tx, order.id, quote.cartId, quote.couponId, status);
 
     const result = {
-      id: order.id, orderNumber: order.number, status: "confirmed", total: breakdown.total, riskStatus: "pending",
+      id: order.id, orderNumber: order.number, status, total: breakdown.total, riskStatus: "pending",
     };
     await tx.idempotency.create({
       data: { scope, key, requestHash, result, expiresAt: new Date(at.getTime() + 86_400_000) },

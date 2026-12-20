@@ -78,7 +78,9 @@ test("the worker process expires an unpaid hold and leaves a confirmed order alo
     await prisma.$transaction((transaction) => reserveOrderStock(transaction, order.id, warehouseIds, duration));
   }
   await prisma.order.update({
-    where: { id: unpaid.id }, data: { expiresAt: new Date(Date.now() - 60_000) },
+    where: { id: unpaid.id },
+    data: { status: "awaiting_payment", expiresAt: new Date(Date.now() - 60_000),
+      payments: { create: { provider: "bkash", amount: 100n, currency: "BDT", status: "pending" } } },
   });
   await prisma.order.update({
     where: { id: paid.id }, data: { status: "confirmed", expiresAt: new Date(Date.now() - 60_000) },
@@ -95,6 +97,8 @@ test("the worker process expires an unpaid hold and leaves a confirmed order alo
     }), { timeout: 7_000 }).toEqual({ status: "expired" });
     expect(await prisma.order.findUnique({ where: { id: paid.id }, select: { status: true } }))
       .toEqual({ status: "confirmed" });
+    expect(await prisma.payment.findFirst({ where: { orderId: unpaid.id }, select: { status: true } }))
+      .toEqual({ status: "void" });
     expect(await prisma.stock.findUnique({ where: { id: balances[0].id }, select: { onHand: true, reserved: true } }))
       .toEqual({ onHand: 2, reserved: 1 });
   } finally {
