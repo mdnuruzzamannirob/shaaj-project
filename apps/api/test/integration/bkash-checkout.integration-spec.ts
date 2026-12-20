@@ -11,14 +11,16 @@ import { createBkashProvider } from "../../src/integrations/payment/bkash/bkash.
 const connectionString = process.env.TEST_DATABASE_URL;
 if (!connectionString || new URL(connectionString).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("bKash sandbox opens one hosted session per live owned hold using the frozen BDT total", async () => {
+test("bKash sandbox opens and independently verifies payment against the frozen BDT total", async () => {
   const prisma = createPrismaClient(connectionString);
   const token = randomUUID();
   const origin = "https://checkout.example.test";
-  const callbackUrl = "https://callback.example.test/bkash";
-  const hostedUrl = "https://sandbox.payment.bkash.com/?paymentId=fixture-payment";
+  const callbackPath = "/payments/bkash/callback";
+  const callbackUrl = `https://callback.example.test/api/v1${callbackPath}`;
   const calls: string[] = [];
-  let mismatch = false;
+  const invoices = new Map<string, string>();
+  let mismatchOnCreate = false;
+  let mismatchOnVerify = false;
   const bkash = createBkashProvider({
     username: "fixture-user", password: "fixture-password", appKey: "fixture-key", appSecret: "fixture-secret", callbackUrl,
   }, async (input, init) => {
@@ -34,15 +36,27 @@ test("bKash sandbox opens one hosted session per live owned hold using the froze
       expect(body).toEqual({ app_key: "fixture-key", app_secret: "fixture-secret" });
       return Response.json({ id_token: "fixture-token", refresh_token: "fixture-refresh", expires_in: "3600" });
     }
-    expect(url.pathname).toBe("/v2/tokenized-checkout/payment/create");
     expect(headers.get("authorization")).toBe("fixture-token");
     expect(headers.get("x-app-key")).toBe("fixture-key");
+    if (url.pathname.endsWith("/payment/execute") || url.pathname.endsWith("/query/payment")) {
+      expect(invoices.has(body.paymentId)).toBe(true);
+      if (!mismatchOnVerify && url.pathname.endsWith("/payment/execute")) return new Response(null, { status: 504 });
+      return Response.json({
+        paymentId: body.paymentId, merchantInvoice: invoices.get(body.paymentId), amount: mismatchOnVerify ? "27.47" : "27.46",
+        trxId: `trx-${body.paymentId}`, transactionStatus: "Completed", intent: "sale", currency: "BDT",
+      });
+    }
+    expect(url.pathname).toBe("/v2/tokenized-checkout/payment/create");
     expect(body).toEqual({
       payerReference: expect.any(String), callbackURL: callbackUrl, amount: "27.46", currency: "BDT",
       intent: "sale", merchantInvoiceNumber: expect.any(String),
     });
+    const paymentId = `fixture-${body.payerReference}`;
+    invoices.set(paymentId, body.merchantInvoiceNumber);
     return Response.json({
-      paymentId: "fixture-payment", bkashURL: hostedUrl, amount: mismatch ? "27.47" : "27.46", currency: "BDT",
+      paymentId, bkashURL: `https://sandbox.payment.bkash.com/?paymentId=${paymentId}`,
+      successCallbackURL: `${callbackUrl}?paymentID=${paymentId}&status=success&signature=fixture-signature`,
+      amount: mismatchOnCreate ? "27.47" : "27.46", currency: "BDT",
       merchantInvoiceNumber: body.merchantInvoiceNumber, transactionStatus: "Initiated",
     });
   });
@@ -96,7 +110,7 @@ test("bKash sandbox opens one hosted session per live owned hold using the froze
     });
     const variantId = product.variants[0].id;
     const warehouse = await prisma.warehouse.create({ data: { code: `BKASH-${token}`, name: "bKash fixture", active: true } });
-    const stock = await prisma.stock.create({ data: { variantId, warehouseId: warehouse.id, onHand: 2 } });
+    const stock = await prisma.stock.create({ data: { variantId, warehouseId: warehouse.id, onHand: 3 } });
     const address = { locationId: location.id, recipient: "Asha", street: "Road 4", phone: "+8801700000000" };
     async function place(client: ReturnType<typeof guest>) {
       await client.initialize();
@@ -116,6 +130,8 @@ test("bKash sandbox opens one hosted session per live owned hold using the froze
     const stranger = guest();
     const request = await place(shopper);
     const differentOrder = await place(stranger);
+    const disputedBuyer = guest();
+    const disputedOrder = await place(disputedBuyer);
     const key = randomUUID();
     const init = "/payments/init";
     expect((await shopper.request(init, "POST", request, key, false)).status).toBe(403);
@@ -127,6 +143,8 @@ test("bKash sandbox opens one hosted session per live owned hold using the froze
     expect(concurrent.some(({ status }) => status === 200)).toBe(true);
     expect(concurrent.every(({ status }) => status === 200 || status === 409)).toBe(true);
     const opened = await concurrent.find(({ status }) => status === 200)!.json();
+    const reference = `fixture-${request.orderId}`;
+    const hostedUrl = `https://sandbox.payment.bkash.com/?paymentId=${reference}`;
     expect(opened).toEqual({ id: expect.any(String), url: hostedUrl, expiresAt: expect.any(String) });
     const replay = await shopper.request(init, "POST", request, key);
     expect(await replay.json()).toEqual(opened);
@@ -135,17 +153,43 @@ test("bKash sandbox opens one hosted session per live owned hold using the froze
     expect(await prisma.payment.findMany({
       where: { orderId: request.orderId },
       select: { id: true, amount: true, status: true, reference: true, verifiedAt: true, collectedAt: true },
-    })).toEqual([{ id: opened.id, amount: 2746n, status: "pending", reference: "fixture-payment", verifiedAt: null, collectedAt: null }]);
+    })).toEqual([{ id: opened.id, amount: 2746n, status: "pending", reference, verifiedAt: null, collectedAt: null }]);
 
-    mismatch = true;
+    mismatchOnCreate = true;
     expect((await stranger.request(init, "POST", differentOrder, randomUUID())).status).toBe(503);
     expect((await prisma.payment.findFirstOrThrow({ where: { orderId: differentOrder.orderId } })).status).toBe("review");
     expect((await stranger.request(init, "POST", differentOrder, randomUUID())).status).toBe(409);
     expect(calls).toHaveLength(3);
 
-    await prisma.order.update({ where: { id: request.orderId }, data: { status: "expired", expiresAt: null } });
+    const callback = (paymentId: string, signature = "fixture-signature", status = "success") =>
+      fetch(`${base}${callbackPath}?${new URLSearchParams({ paymentID: paymentId, signature, status })}`);
+    expect((await callback(reference, "invalid")).status).toBe(403);
+    expect((await callback(reference, "fixture-signature", "cancel")).status).toBe(200);
+    expect(calls).toHaveLength(3);
+    expect((await callback(reference)).status).toBe(200);
+    expect(calls.slice(3)).toEqual(["/v2/tokenized-checkout/payment/execute", "/v2/tokenized-checkout/query/payment"]);
+    expect((await callback(reference)).status).toBe(200);
+    expect(calls).toHaveLength(5);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: opened.id } }))
+      .toMatchObject({ status: "paid", transactionReference: `trx-${reference}`, verifiedAt: expect.any(Date) });
+    const receipt = await shopper.request(`/orders/${request.orderId}`, "GET");
+    expect(await receipt.json()).toMatchObject({
+      status: "confirmed", payment: { id: opened.id, provider: "bkash", status: "paid", amount: 2746 },
+    });
+    expect(await prisma.orderEvent.count({ where: { orderId: request.orderId, status: "confirmed" } })).toBe(1);
+    expect(await prisma.reservation.findMany({
+      where: { line: { orderId: request.orderId } }, select: { status: true, expiresAt: true },
+    })).toEqual([{ status: "active", expiresAt: null }]);
     expect((await shopper.request(init, "POST", request, key)).status).toBe(409);
-    expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(2);
+
+    mismatchOnCreate = false;
+    expect((await disputedBuyer.request(init, "POST", disputedOrder, randomUUID())).status).toBe(200);
+    mismatchOnVerify = true;
+    expect((await callback(`fixture-${disputedOrder.orderId}`)).status).toBe(409);
+    expect(await prisma.payment.findFirstOrThrow({ where: { orderId: disputedOrder.orderId } }))
+      .toMatchObject({ status: "review", reviewReason: "verification_mismatch", verifiedAt: null });
+    expect(await prisma.orderEvent.count({ where: { orderId: disputedOrder.orderId, status: "confirmed" } })).toBe(0);
+    expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(3);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();

@@ -15,8 +15,8 @@ export function voidPendingCodCollection(transaction: Prisma.TransactionClient, 
   });
 }
 
-export const codCollection = {
-  where: { provider: "cod" },
+export const orderPaymentSummary = {
+  orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   select: { id: true, provider: true, status: true, amount: true, currency: true },
   take: 1,
 } satisfies Prisma.Order$paymentsArgs;
@@ -51,11 +51,12 @@ export function removeUnsentBkashCheckout(transaction: Prisma.TransactionClient,
 
 export function saveBkashCheckout(
   transaction: Prisma.TransactionClient, id: string, status: "pending" | "review",
-  session?: { reference: string; url: string },
+  session?: { reference: string; url: string; callbackProof: string },
 ) {
   return transaction.payment.update({
     where: { id, status: "initializing" },
-    data: { status, reference: session?.reference, checkoutUrl: status === "pending" ? session?.url : null },
+    data: { status, reference: session?.reference, callbackProof: session?.callbackProof,
+      checkoutUrl: status === "pending" ? session?.url : null },
     select: { id: true },
   });
 }
