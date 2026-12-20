@@ -98,7 +98,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-068 | Create order, snapshots and holds together | M-4 | F-09 | 1–2 days | Pending | Done ([COD order placement](07_api_documentation.md#api-032)); online providers and risk rules follow their tasks |
 | T-069 | Protect guest receipts and account history | M-4 | F-09 | 1–2 days | Pending | Done ([API-033–034](07_api_documentation.md#api-033)) |
 | T-070 | Render invoice and order timeline | M-4 | F-09 | 1–2 days | Pending | Backend done ([shopper invoice](07_api_documentation.md#api-036), [staff detail](07_api_documentation.md#api-120) and [staff invoice](07_api_documentation.md#api-195)); storefront and admin rendering pending |
-| T-071 | Cancel orders and release holds once | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-071 | Cancel orders and release holds once | M-4 | F-09 | 1–2 days | Pending | COD backend done ([shopper](07_api_documentation.md#api-035) and [staff](07_api_documentation.md#api-181)); cancellation UI and carrier booking void pending, paid cancellation acceptance follows T-127 |
 | T-072 | Implement COD collection records | M-4 | F-10 | 1–2 days | Pending | To Do |
 | T-073 | Open bKash sandbox session | M-4 | F-10 | 1–2 days | Pending | To Do |
 | T-074 | Verify bKash attempt against stored total | M-4 | F-10 | 1–2 days | Pending | To Do |

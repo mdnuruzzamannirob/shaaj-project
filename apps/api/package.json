@@ -24,6 +24,7 @@
     "seed:inventory": "node --env-file-if-exists=.env prisma/seeds/inventory.seed.ts",
     "seed:finance": "node --env-file-if-exists=.env prisma/seeds/finance.seed.ts",
     "seed:orders": "node --env-file-if-exists=.env prisma/seeds/orders.seed.ts",
+    "seed:order-transitions": "node --env-file-if-exists=.env prisma/seeds/order-transitions.seed.ts",
     "seed:shipping": "node --env-file-if-exists=.env prisma/seeds/shipping.seed.ts",
     "seed:procurement": "node --env-file-if-exists=.env prisma/seeds/procurement.seed.ts",
     "seed:catalog": "node --env-file-if-exists=.env prisma/seeds/catalog.seed.ts"

@@ -30,13 +30,14 @@ export function createOrdersRouter(prisma: PrismaClient, config: SessionConfig, 
     }
     next();
   });
-  router.options("/", (_request, response) => {
+  router.options(["/", "/:id/cancel"], (_request, response) => {
     response.set("Access-Control-Allow-Methods", "POST");
     response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token, Idempotency-Key");
     response.sendStatus(204);
   });
   const limit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
   router.post("/", limit, express.json({ limit: "4kb" }), controller.place);
+  router.post("/:id/cancel", limit, express.json({ limit: "4kb" }), controller.cancel);
   router.get("/:id", limit, controller.getReceipt);
   router.get("/:id/invoice", limit, controller.getInvoice);
   return router;

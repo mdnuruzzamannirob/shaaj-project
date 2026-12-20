@@ -27,6 +27,7 @@ const auditReasons = {
   "lookbook.update": "Lookbook changed",
   "coupon.create": "Coupon created",
   "coupon.update": "Coupon changed",
+  "order.cancel": "Order cancelled before carrier handover",
   "supplier.create": "Supplier created",
   "supplier.update": "Supplier changed",
   "purchase.create": "Purchase draft created",

@@ -8,9 +8,11 @@ import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { CartError, ownerFor } from "../../cart/cart-owner.ts";
 import { QuoteError } from "../../checkout/services/checkout.service.ts";
 import { StockReservationError } from "../../inventory/services/stock-reservation.service.ts";
+import { cancelOrderInput, orderIdempotencyKey } from "../schemas/cancel-order.schema.ts";
 import { placeOrderInput } from "../schemas/create-order.schema.ts";
 import { orderIdSchema, orderPagination } from "../schemas/filter-orders.schema.ts";
 import { guestReceiptCookie, receiptMaxAge, signGuestReceipt } from "../services/guest-receipt.service.ts";
+import { cancelOrder, OrderCancellationError } from "../services/order-cancellation.service.ts";
 import { readOrderInvoice } from "../services/order-invoice.service.ts";
 import { placeOrder } from "../services/order-placement.service.ts";
 import { listCustomerOrders, readOrderReceipt, readShopperOrderOwnership } from "../services/order-query.service.ts";
@@ -61,8 +63,6 @@ const errors = {
 
 const orderResultId = z.object({ id: orderIdSchema });
 
-const keySchema = z.string().trim().min(1).max(100);
-
 async function issueGuestReceipt(response: Response, config: SessionConfig, orderId: string) {
   const proof = await signGuestReceipt(config, orderId);
   response.cookie(guestReceiptCookie, proof, {
@@ -77,7 +77,7 @@ export function createOrdersController(prisma: PrismaClient, config: SessionConf
       response.status(403).json(errors[403]);
       return;
     }
-    const key = keySchema.safeParse(request.get("Idempotency-Key"));
+    const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
     const input = placeOrderInput.safeParse(request.body);
     if (!key.success || !input.success) {
       response.status(400).json(errors[400]);
@@ -130,5 +130,32 @@ export function createOrdersController(prisma: PrismaClient, config: SessionConf
     response.json(result.body);
   };
 
-  return { place, getReceipt: readOwnedOrder(readOrderReceipt), getInvoice: readOwnedOrder(readOrderInvoice) };
+  const cancel: RequestHandler = async (request, response) => {
+    if (!hasValidCsrfProof(request, "CUSTOMER", config.key)) {
+      response.status(403).json(errors[403]);
+      return;
+    }
+    const id = orderIdSchema.safeParse(request.params.id);
+    const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    const input = cancelOrderInput.safeParse(request.body);
+    if (!id.success || !key.success || !input.success) {
+      response.status(400).json(errors[400]);
+      return;
+    }
+    const cookies = parseCookie(request.get("cookie") ?? "");
+    const ownership = await readShopperOrderOwnership(prisma, config, id.data, cookies);
+    if (!ownership.length) {
+      response.status(403).json(errors[403]);
+      return;
+    }
+    try {
+      await cancelOrder(prisma, id.data, key.data, input.data.reason, { ownership });
+      response.json({ message: "Request accepted" });
+    } catch (error) {
+      if (!(error instanceof OrderCancellationError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  };
+
+  return { place, cancel, getReceipt: readOwnedOrder(readOrderReceipt), getInvoice: readOwnedOrder(readOrderInvoice) };
 }

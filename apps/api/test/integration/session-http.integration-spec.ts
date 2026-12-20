@@ -3265,3 +3265,123 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   });
   expect((await reader.request(staffInvoicePath, "GET")).response.status).toBe(404);
 });
+
+test("shopper and staff cancel COD orders once and preserve holds after dispatch or booking", async () => {
+  const token = randomUUID();
+  const location = await prisma.location.create({ data: { code: "92", level: "division", name: "Cancellation division" } });
+  const method = await prisma.shippingMethod.create({
+    data: {
+      carrier: "Manual", name: "Cancellation fixture", fee: 0n, active: true,
+      zone: { create: { name: "Cancellation zone", active: true, locations: { create: { locationId: location.id } } } },
+    },
+  });
+  const media = await prisma.media.create({
+    data: { objectKey: `cancel/${token}`, mime: "image/webp", bytes: 10, altText: "Shirt", variants: [] },
+  });
+  const product = await prisma.product.create({
+    data: {
+      slug: `cancel-${token}`, status: "published", publishedAt: new Date(), names: { en: "Shirt" },
+      descriptions: {}, details: {}, media: { create: { mediaId: media.id, position: 1 } },
+      variants: { create: { sku: `CANCEL-${token.toUpperCase()}`, options: { size: "M", color: "Blue" },
+        price: { create: { regular: 20_000n } } } },
+    },
+    select: { variants: { select: { id: true } } },
+  });
+  const variantId = product.variants[0].id;
+  const warehouse = await prisma.warehouse.create({ data: { code: `CANCEL-${token}`, name: "Cancellation warehouse", active: true } });
+  const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId, onHand: 3 } });
+  const coupon = await prisma.coupon.create({
+    data: { code: `CANCEL-${token.toUpperCase()}`, maxUses: 1, rules: { percent: 10 },
+      startsAt: new Date(Date.now() - 5000), endsAt: new Date(Date.now() + 60_000) },
+  });
+  const address = { locationId: location.id, recipient: "Asha", street: "Road 4", phone: "+8801700000000" };
+  async function place(client: ReturnType<typeof browser>, couponCode?: string) {
+    await client.getCsrf();
+    expect((await client.request(`/api/v1/cart/items/${variantId}`, "PUT", { quantity: 1 })).response.status).toBe(200);
+    const quote = await client.request("/api/v1/checkout/quotes", "POST",
+      { address, methodId: method.id, couponCode }, true, randomUUID());
+    expect(quote.response.status).toBe(200);
+    const placement = await client.request("/api/v1/orders", "POST",
+      { quoteId: (await quote.response.json()).id, provider: "cod" }, true, randomUUID());
+    expect(placement.response.status).toBe(200);
+    return (await placement.response.json()).id as string;
+  }
+
+  const guest = browser(webOrigin);
+  const shopperId = await place(guest, coupon.code);
+  const cancelPath = `/api/v1/orders/${shopperId}/cancel`;
+  const preflight = await fetch(new URL(cancelPath, authUrl), {
+    method: "OPTIONS",
+    headers: {
+      Origin: webOrigin, "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "Content-Type, X-CSRF-Token, Idempotency-Key",
+    },
+  });
+  expect(preflight.status).toBe(204);
+  expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(webOrigin);
+  const body = { reason: "Wrong size" };
+  const key = randomUUID();
+  expect((await guest.request(cancelPath, "POST", body, false, key)).response.status).toBe(403);
+  expect((await guest.request(cancelPath, "POST", body)).response.status).toBe(400);
+  const stranger = browser(webOrigin);
+  await stranger.getCsrf();
+  expect((await stranger.request(cancelPath, "POST", body, true, key)).response.status).toBe(403);
+  guest.jar.delete("shaaj_guest_cart");
+  const cancellations = await Promise.all([1, 2].map(() => guest.request(cancelPath, "POST", body, true, key)));
+  for (const { response } of cancellations) {
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ message: "Request accepted" });
+  }
+  expect((await guest.request(cancelPath, "POST", { reason: "Changed my mind" }, true, key)).response.status).toBe(409);
+  expect((await guest.request(cancelPath, "POST", body, true, randomUUID())).response.status).toBe(409);
+  expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 3, reserved: 0 });
+  expect(await prisma.reservation.findMany({ where: { line: { orderId: shopperId } }, select: { status: true } }))
+    .toEqual([{ status: "released" }]);
+  expect(await prisma.redemption.findUnique({ where: { orderId: shopperId } })).toMatchObject({ status: "released" });
+  expect(await prisma.orderEvent.count({ where: { orderId: shopperId, status: "cancelled", reason: body.reason } })).toBe(1);
+
+  const buyerEmail = `cancel-${token}@example.test`;
+  await prisma.user.create({
+    data: {
+      email: buyerEmail, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(), passwordHash: await hashPassword(password),
+      customer: { create: { name: "Cancellation buyer", phone: address.phone, locale: "en", preferences: {} } },
+    },
+  });
+  const customer = browser(webOrigin);
+  await customer.getCsrf();
+  expect((await customer.request("login", "POST", { email: buyerEmail, password })).response.status).toBe(200);
+  const dispatchedId = await place(customer, coupon.code);
+  expect(await prisma.redemption.findUnique({ where: { orderId: dispatchedId } })).toMatchObject({ status: "committed" });
+  await prisma.order.update({ where: { id: dispatchedId }, data: { status: "dispatched" } });
+  const dispatchedPath = `/api/v1/orders/${dispatchedId}/cancel`;
+  expect((await customer.request(dispatchedPath, "POST", body, true, randomUUID())).response.status).toBe(409);
+  expect((await prisma.order.findUniqueOrThrow({ where: { id: dispatchedId } })).status).toBe("dispatched");
+  expect(await prisma.orderEvent.count({ where: { orderId: dispatchedId, status: "cancelled" } })).toBe(0);
+
+  const staffOrderId = await place(browser(webOrigin));
+  const staffPath = `/api/v1/admin/orders/${staffOrderId}/actions`;
+  const staffBody = { action: "cancel", reason: "Order duplicate" };
+  const noGrant = await signInStaff(bootstrapStaff());
+  expect((await noGrant.request(staffPath, "POST", staffBody, true, randomUUID())).response.status).toBe(403);
+  const operatorEmail = bootstrapStaff();
+  const role = await prisma.role.create({ data: { name: `Cancellation operator ${token}` } });
+  const operatorUser = await prisma.user.update({ where: { email: operatorEmail }, data: { roles: { create: { roleId: role.id } } } });
+  execFileSync(process.execPath, ["prisma/seeds/order-transitions.seed.ts"], {
+    encoding: "utf8", env: { ...process.env, DATABASE_URL: connectionString, ORDERS_OPERATOR_ROLE: role.name },
+  });
+  const operator = await signInStaff(operatorEmail);
+  const staffKey = randomUUID();
+  expect((await operator.request(staffPath, "POST", staffBody, false, staffKey)).response.status).toBe(403);
+  const shipment = await prisma.shipment.create({ data: { orderId: staffOrderId, carrier: "Manual", status: "booked" } });
+  await prisma.order.update({ where: { id: staffOrderId }, data: { status: "packed" } });
+  expect((await operator.request(staffPath, "POST", staffBody, true, staffKey)).response.status).toBe(409);
+  expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 3, reserved: 2 });
+  await prisma.shipment.update({ where: { id: shipment.id }, data: { status: "cancelled" } });
+  for (const { response } of await Promise.all([1, 2].map(() => operator.request(staffPath, "POST", staffBody, true, staffKey)))) {
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: staffOrderId, status: "cancelled" });
+  }
+  expect(await prisma.audit.count({ where: { actorId: operatorUser.id, action: "order.cancel", target: `orders/${staffOrderId}` } }))
+    .toBe(1);
+  expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 3, reserved: 1 });
+});

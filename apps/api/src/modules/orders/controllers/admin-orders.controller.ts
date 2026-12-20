@@ -1,6 +1,9 @@
 import type { RequestHandler } from "express";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
+import { orderIdempotencyKey } from "../schemas/cancel-order.schema.ts";
 import { orderIdSchema } from "../schemas/filter-orders.schema.ts";
+import { updateOrderStatusInput } from "../schemas/update-order-status.schema.ts";
+import { cancelOrder, OrderCancellationError } from "../services/order-cancellation.service.ts";
 import { readOrderInvoice } from "../services/order-invoice.service.ts";
 import { readStaffOrderDetail } from "../services/order-query.service.ts";
 
@@ -19,7 +22,28 @@ export function createAdminOrdersController(prisma: PrismaClient) {
     response.json(result);
   };
 
+  const updateStatus: RequestHandler = async (request, response) => {
+    const id = orderIdSchema.safeParse(request.params.id);
+    const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    const input = updateOrderStatusInput.safeParse(request.body);
+    if (!id.success || !key.success || !input.success) {
+      response.status(400).json({ error: { code: "INVALID_INPUT", message: "Check request fields" } });
+      return;
+    }
+    try {
+      const { userId } = response.locals.staffActor as { userId: string };
+      response.json(await cancelOrder(prisma, id.data, key.data, input.data.reason, { staffId: userId }));
+    } catch (error) {
+      if (!(error instanceof OrderCancellationError)) throw error;
+      const body = error.status === 404
+        ? { code: "NOT_FOUND", message: "Record unavailable" }
+        : { code: "CONFLICT", message: "Refresh before retrying" };
+      response.status(error.status).json({ error: body });
+    }
+  };
+
   return {
+    updateStatus,
     getDetail: readOrder((id) => readStaffOrderDetail(prisma, id)),
     getInvoice: readOrder(async (id) => (await readOrderInvoice(prisma, id, "staff"))?.body ?? null),
   };
