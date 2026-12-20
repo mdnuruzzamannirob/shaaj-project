@@ -12,13 +12,21 @@ export function readStockHoldSeconds(value: string | undefined): number {
 
 export class StockReservationError extends Error {}
 
+type Allocation = { lineId: string; stockId: string; quantity: number };
+
+export function reserveOrderStock(
+  transaction: Prisma.TransactionClient, orderId: string, eligibleWarehouseIds: string[], durationSeconds: number,
+): Promise<{ expiresAt: Date; allocations: Allocation[] }>;
+export function reserveOrderStock(
+  transaction: Prisma.TransactionClient, orderId: string, eligibleWarehouseIds: string[], durationSeconds: null,
+): Promise<{ expiresAt: null; allocations: Allocation[] }>;
 export async function reserveOrderStock(
   transaction: Prisma.TransactionClient,
   orderId: string,
   eligibleWarehouseIds: string[],
-  durationSeconds: number,
+  durationSeconds: number | null,
 ) {
-  const duration = holdSeconds.parse(durationSeconds);
+  const duration = durationSeconds === null ? null : holdSeconds.parse(durationSeconds);
   const [order] = await transaction.$queryRaw<{ status: string; expiresAt: Date | null }[]>`
     SELECT status, expires_at AS "expiresAt" FROM orders WHERE id = ${orderId}::uuid FOR UPDATE
   `;
@@ -44,7 +52,7 @@ export async function reserveOrderStock(
     ORDER BY id FOR UPDATE
   `;
 
-  const allocations: { lineId: string; stockId: string; quantity: number }[] = [];
+  const allocations: Allocation[] = [];
   const increments = new Map<string, number>();
   for (const line of lines) {
     let remaining = line.quantity;
@@ -60,13 +68,16 @@ export async function reserveOrderStock(
     if (remaining > 0) throw new StockReservationError("Insufficient available stock");
   }
 
-  const expiresAt = new Date(Date.now() + duration * 1000);
+  const expiresAt = duration === null ? null : new Date(Date.now() + duration * 1000);
   await transaction.reservation.createMany({
     data: allocations.map((allocation) => ({ ...allocation, status: "active", expiresAt })),
   });
   for (const [id, increment] of increments) {
     await transaction.stock.update({ where: { id }, data: { reserved: { increment } } });
   }
-  await transaction.order.update({ where: { id: orderId }, data: { expiresAt } });
+  await transaction.order.update({
+    where: { id: orderId },
+    data: expiresAt ? { expiresAt } : { status: "confirmed" },
+  });
   return { expiresAt, allocations };
 }
