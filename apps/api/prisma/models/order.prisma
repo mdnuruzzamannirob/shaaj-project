@@ -2,6 +2,19 @@ model Order {
   id        String       @id @default(uuid()) @db.Uuid
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
   number    String       @unique
+  quoteId   String?      @unique @map("quote_id") @db.Uuid
+  customerId String?     @map("customer_id") @db.Uuid
+  guestHash String?      @map("guest_hash")
+  paymentMethod String?  @map("payment_method")
+  address   Json?        @db.JsonB
+  subtotal  BigInt?
+  discount  BigInt?
+  tax       BigInt?
+  shipping  BigInt?
+  total     BigInt?
+  riskStatus String?    @map("risk_status")
+  quote     Quote?       @relation(fields: [quoteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer  Customer?    @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   status    String
   expiresAt DateTime?    @map("expires_at") @db.Timestamptz
   lines     OrderLine[]
@@ -10,6 +23,7 @@ model Order {
   redemption Redemption?
 
   @@index([status, expiresAt, id])
+  @@index([customerId])
   @@map("orders")
 }
 
@@ -19,6 +33,12 @@ model OrderLine {
   orderId      String        @map("order_id") @db.Uuid
   variantId    String        @map("variant_id") @db.Uuid
   quantity     Int
+  sku          String?
+  name         String?
+  options      Json?        @db.JsonB
+  unitPrice    BigInt?      @map("unit_price")
+  discount     BigInt?
+  tax          BigInt?
   order        Order         @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   variant      Variant       @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reservations Reservation[]

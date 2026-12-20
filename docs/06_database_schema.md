@@ -1042,6 +1042,7 @@ Guest-to-customer merges are recorded in `cart_merges`, with a unique guest cart
 | quote_id | uuid | No | Required | FK | Unique | References quotes.id |
 | customer_id | uuid | Yes | NULL | FK | Index | References customers.id |
 | guest_hash | text | Yes | NULL | — | — | Digest of guest ownership proof |
+| payment_method | text | No | Required | — | — | Selected collection method |
 | status | text | No | Required | — | — | Placed order and locked totals state |
 | address | jsonb | No | Required | — | — | Fixed destination and recipient |
 | subtotal | bigint | No | Required | — | ≥ 0 | Subtotal in paisa |
@@ -1055,6 +1056,8 @@ Guest-to-customer merges are recorded in `cart_merges`, with a unique guest cart
 | delivered_at | timestamptz | Yes | NULL | — | — | Delivered at |
 
 **Indexes** — Primary key, unique number, unique quote_id, customer_id.
+
+The checkout snapshot and owner are required on orders linked to quotes. Existing stock-only records can omit these fields.
 
 **On delete / update** — Restrict referenced keys.
 
@@ -1075,6 +1078,8 @@ Guest-to-customer merges are recorded in `cart_merges`, with a unique guest cart
 | tax | bigint | No | Required | — | ≥ 0 | Tax in paisa |
 
 **Indexes** — Primary key, order_id, variant_id.
+
+Checkout-created lines store the complete merchandise and price snapshot. Existing stock-only lines can omit snapshot fields.
 
 **On delete / update** — Restrict referenced keys.
 

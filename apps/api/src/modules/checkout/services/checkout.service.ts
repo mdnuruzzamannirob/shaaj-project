@@ -152,6 +152,9 @@ export async function requireFreshCheckoutQuote(
   if (!cart) throw new QuoteError(403);
   const quote = await tx.quote.findFirst({ where: { id: quoteId, cartId: cart.id } });
   if (!quote) throw new QuoteError(403);
+  if (quote.couponId) {
+    await tx.$queryRaw`SELECT id FROM coupons WHERE id = ${quote.couponId}::uuid FOR UPDATE`;
+  }
   const at = new Date();
   if (quote.expiresAt <= at) throw new QuoteError(409);
 

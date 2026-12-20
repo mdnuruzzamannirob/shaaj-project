@@ -1,4 +1,5 @@
 import type { CheckoutPolicy } from "./config/checkout.config.ts";
+import { createOrdersRouter } from "./modules/orders/orders.routes.ts";
 import { createCheckoutRouter } from "./modules/checkout/checkout.routes.ts";
 import { createPurchaseReturnsRouter } from "./modules/purchase-returns/purchase-returns.routes.ts";
 import { createFinanceRouter } from "./modules/finance/finance.routes.ts";
@@ -72,6 +73,7 @@ export function createApp(
   if (prisma && sessionConfig) {
     app.use("/api/v1/cart", createCartRouter(prisma, sessionConfig));
     app.use("/api/v1/checkout", createCheckoutRouter(prisma, sessionConfig, checkoutPolicy));
+    app.use("/api/v1/orders", createOrdersRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
     app.options(
       [

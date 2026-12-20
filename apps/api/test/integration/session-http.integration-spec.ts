@@ -2932,3 +2932,89 @@ test("checkout quote prices only the owned basket and snapshots eligible deliver
     tx, { customerId: user.customer!.id }, withCoupon.id, checkoutPolicy,
   ))).rejects.toMatchObject({ status: 409 });
 });
+
+test("order placement atomically consumes a fresh quote, holds the last unit, and replays once", async () => {
+  const token = randomUUID();
+  const location = await prisma.location.create({ data: { code: "95", level: "division", name: "Order division" } });
+  const zone = await prisma.zone.create({
+    data: { name: "Order zone", active: true, locations: { create: { locationId: location.id } } },
+  });
+  const method = await prisma.shippingMethod.create({
+    data: { zoneId: zone.id, carrier: "Manual", name: "Standard", fee: 5000n, active: true },
+  });
+  const media = await prisma.media.create({
+    data: { objectKey: `orders/${token}`, mime: "image/webp", bytes: 10, altText: "Order shirt", variants: [] },
+  });
+  const product = await prisma.product.create({
+    data: {
+      slug: `order-${token}`, status: "published", publishedAt: new Date(), names: { en: "Order shirt" },
+      descriptions: {}, details: {}, media: { create: { mediaId: media.id, position: 1 } },
+      variants: { create: {
+        sku: `ORDER-${token.toUpperCase()}`, options: { size: "M", color: "Blue" }, price: { create: { regular: 20_000n } },
+      } },
+    },
+    include: { variants: true },
+  });
+  const variantId = product.variants[0].id;
+  const warehouse = await prisma.warehouse.create({ data: { code: `ORDER-${token}`, name: "Order warehouse", active: true } });
+  const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId, onHand: 1 } });
+  const address = { locationId: location.id, recipient: "Asha", street: "Road 4", phone: "+8801700000000" };
+  const path = "/api/v1/orders";
+  async function quoteForGuest(couponCode?: string) {
+    const client = browser(webOrigin);
+    await client.getCsrf();
+    expect((await client.request(`/api/v1/cart/items/${variantId}`, "PUT", { quantity: 1 })).response.status).toBe(200);
+    const { response } = await client.request("/api/v1/checkout/quotes", "POST",
+      { address, methodId: method.id, couponCode }, true, randomUUID());
+    expect(response.status).toBe(200);
+    const quote = await response.json();
+    return { client, input: { quoteId: quote.id as string, provider: "cod" }, key: randomUUID() };
+  }
+
+  const [first, second] = await Promise.all([quoteForGuest(), quoteForGuest()]);
+  expect((await second.client.request(path, "POST", first.input, true, randomUUID())).response.status).toBe(403);
+  expect((await first.client.request(path, "POST", { ...first.input, provider: "bkash" }, true, randomUUID())).response.status).toBe(409);
+  expect((await first.client.request(path, "POST", first.input, false, first.key)).response.status).toBe(403);
+  await prisma.price.update({ where: { variantId }, data: { regular: 21_000n } });
+  expect((await first.client.request(path, "POST", first.input, true, first.key)).response.status).toBe(409);
+  expect(await prisma.order.count({ where: { quoteId: first.input.quoteId } })).toBe(0);
+  await prisma.price.update({ where: { variantId }, data: { regular: 20_000n } });
+
+  const contenders = [first, second];
+  const results = await Promise.all(contenders.map(async ({ client, input, key }) =>
+    (await client.request(path, "POST", input, true, key)).response));
+  expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+  const winnerIndex = results.findIndex(({ status }) => status === 200);
+  const winner = contenders[winnerIndex];
+  const order = await results[winnerIndex].json();
+  expect(order).toMatchObject({ status: "confirmed", total: 25_400, riskStatus: "pending" });
+  const replay = await winner.client.request(path, "POST", winner.input, true, winner.key);
+  expect(await replay.response.json()).toEqual(order);
+  expect((await winner.client.request(path, "POST", winner.input, true, randomUUID())).response.status).toBe(409);
+  expect(await prisma.order.count({ where: { quoteId: { in: contenders.map(({ input }) => input.quoteId) } } })).toBe(1);
+  expect(await prisma.order.findUniqueOrThrow({
+    where: { id: order.id }, include: { lines: { include: { reservations: true } }, events: true, quote: { include: { cart: true } } },
+  })).toMatchObject({
+    paymentMethod: "cod", address, expiresAt: null, total: 25_400n,
+    quote: { cart: { status: "converted" } },
+    lines: [{ variantId, sku: product.variants[0].sku, name: "Order shirt", unitPrice: 20_000n, tax: 400n,
+      options: { size: "M", color: "Blue" }, reservations: [{ stockId: stock.id, status: "active", quantity: 1, expiresAt: null }],
+    }],
+    events: [{ status: "confirmed" }],
+  });
+  expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(1);
+
+  await prisma.stock.update({ where: { id: stock.id }, data: { onHand: 3 } });
+  const coupon = await prisma.coupon.create({
+    data: {
+      code: `ORDER-${token.toUpperCase()}`, maxUses: 1, rules: { percent: 10 },
+      startsAt: new Date(Date.now() - 5000), endsAt: new Date(Date.now() + 60_000),
+    },
+  });
+  const discounted = await Promise.all([quoteForGuest(coupon.code), quoteForGuest(coupon.code)]);
+  const couponResults = await Promise.all(discounted.map(async ({ client, input, key }) =>
+    (await client.request(path, "POST", input, true, key)).response));
+  expect(couponResults.map(({ status }) => status).sort()).toEqual([200, 409]);
+  expect(await prisma.redemption.count({ where: { couponId: coupon.id, status: "committed" } })).toBe(1);
+  expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(2);
+});
