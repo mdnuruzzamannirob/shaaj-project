@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
+import type { Prisma } from "../../generated/prisma/client.ts";
 
 export const guestCookieName = "shaaj_guest_cart";
 export const guestProofPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -48,8 +48,8 @@ export async function mergeGuestCartTx(tx: Prisma.TransactionClient, customerId:
   return target.id;
 }
 
-export async function mergeGuestOnLogin(prisma: PrismaClient, userId: string, proof: string) {
-  const customer = await prisma.customer.findUnique({ where: { userId }, select: { id: true } });
+export async function mergeGuestOnLogin(tx: Prisma.TransactionClient, userId: string, proof: string) {
+  const customer = await tx.customer.findUnique({ where: { userId }, select: { id: true } });
   if (!customer) throw new CartMergeError(403);
-  return prisma.$transaction((tx) => mergeGuestCartTx(tx, customer.id, proof));
+  return mergeGuestCartTx(tx, customer.id, proof);
 }

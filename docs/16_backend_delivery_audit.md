@@ -71,7 +71,7 @@ The table records implementation and representative verification for each delive
 | T-060 | [Inventory valuation](../apps/api/src/modules/finance/services/inventory-valuation.service.ts) | [Valuation integration](../apps/api/test/integration/inventory-valuation.integration-spec.ts) covers warehouse, condition and outstanding shipment cost. |
 | T-061 | [Shipping zone service](../apps/api/src/modules/shipping/services/shipping-zone.service.ts) | HTTP checks cover closest coverage, inactive zones, rate changes and address validation. Live rates require configuration. |
 | T-062 | [Cart service](../apps/api/src/modules/cart/cart.service.ts) and guest ownership | HTTP checks cover isolated proofs, expiry, current pricing and item changes without reservations. |
-| T-063 | [Cart merge](../apps/api/src/modules/cart/cart-merge.service.ts) | HTTP checks cover login merge, explicit retry, ownership and exactly-once totals. |
+| T-063 | [Cart merge](../apps/api/src/modules/cart/cart-merge.service.ts) | HTTP checks cover login merge, explicit retry, ownership, exactly-once totals and rollback if session creation fails. |
 | T-064 | [Wishlist service](../apps/api/src/modules/wishlist/wishlist.service.ts) | HTTP checks cover ownership, visibility, stable paging and replay. Size selector UI pending. |
 | T-065 | [Quote service](../apps/api/src/modules/checkout/services/checkout.service.ts) | HTTP checks verify basket, stock, approved policy configuration, owned addresses and the allowed delivery fee. Quote UI pending. |
 | T-066 | [Quote totals](../apps/api/src/modules/pricing/quote-totals.service.ts) and coupon eligibility | HTTP checks cover allocation, expiry, caps and sale stacking configuration. Coupon entry and summary UI pending. |
