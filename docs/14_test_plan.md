@@ -161,4 +161,6 @@ T-070 API integration covers legacy guest invoice access, the `orders.read` gran
 
 T-071 API integration covers storefront CSRF, shopper proof, the `orders.transition` grant, concurrent retries, stock and coupon release, rejection while a booking is active, and one staff audit entry. Carrier booking void and paid cancellation acceptance remain pending.
 
+T-072 API integration covers COD due on checkout, absence of duplicate records after replay, persisted BDT amount and scope, and voiding an uncollected payment on cancellation. Live payment verification and statement matching remain pending.
+
 The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.

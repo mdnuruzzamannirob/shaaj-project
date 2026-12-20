@@ -1146,6 +1146,8 @@ Checkout-created lines store the complete merchandise and price snapshot. Existi
 
 **Indexes** — Primary key, order_id, unique (provider, reference).
 
+COD uses the order ID as the internal reference and BDT as the currency, so one order has one COD collection. Checkout records the frozen order total with status `pending`. Cancellation changes a pending collection to `void`. The historical backfill leaves verification and collection timestamps empty. All future payment-state writers lock the order before updating collection state.
+
 **On delete / update** — Restrict referenced keys.
 
 ### Table: settlements

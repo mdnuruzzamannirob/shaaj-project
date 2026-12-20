@@ -3096,7 +3096,8 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   expect((await winner.client.request(path, "POST", winner.input, true, randomUUID())).response.status).toBe(409);
   expect(await prisma.order.count({ where: { quoteId: { in: contenders.map(({ input }) => input.quoteId) } } })).toBe(1);
   expect(await prisma.order.findUniqueOrThrow({
-    where: { id: order.id }, include: { lines: { include: { reservations: true } }, events: true, quote: { include: { cart: true } } },
+    where: { id: order.id },
+    include: { lines: { include: { reservations: true } }, events: true, quote: { include: { cart: true } }, payments: true },
   })).toMatchObject({
     paymentMethod: "cod", address, expiresAt: null, total: 25_400n,
     quote: { cart: { status: "converted" } },
@@ -3104,6 +3105,8 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
       options: { size: "M", color: "Blue" }, reservations: [{ stockId: stock.id, status: "active", quantity: 1, expiresAt: null }],
     }],
     events: [{ status: "confirmed" }],
+    payments: [{ provider: "cod", reference: order.id, amount: 25_400n, currency: "BDT",
+      status: "pending", verifiedAt: null, collectedAt: null }],
   });
   expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(1);
 
@@ -3148,10 +3151,14 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   const guestReceipt = await winner.client.request(receiptPath, "GET");
   expect(guestReceipt.response.status).toBe(200);
   expect(guestReceipt.response.headers.get("Cache-Control")).toBe("no-store");
+  const payment = await prisma.payment.findUniqueOrThrow({
+    where: { provider_reference: { provider: "cod", reference: order.id } },
+  });
   expect(await guestReceipt.response.json()).toEqual({
     id: order.id, orderNumber: order.orderNumber, status: "confirmed", total: 25_400,
     lines: [{ variantId, quantity: 1, unitPrice: 20_000 }],
     events: [{ status: "confirmed", createdAt: expect.any(String) }], tracking: null,
+    payment: { id: payment.id, provider: "cod", status: "pending", amount: 25_400, currency: "BDT" },
   });
   expect((await stranger.request(`${path}/${randomUUID()}`, "GET")).response.status).toBe(404);
   const history = "/api/v1/me/orders";
@@ -3338,6 +3345,11 @@ test("shopper and staff cancel COD orders once and preserve holds after dispatch
   expect(await prisma.reservation.findMany({ where: { line: { orderId: shopperId } }, select: { status: true } }))
     .toEqual([{ status: "released" }]);
   expect(await prisma.redemption.findUnique({ where: { orderId: shopperId } })).toMatchObject({ status: "released" });
+  expect(await prisma.payment.findMany({
+    where: { orderId: shopperId }, select: { status: true, amount: true, verifiedAt: true, collectedAt: true },
+  })).toEqual([{ status: "void", amount: 18_360n, verifiedAt: null, collectedAt: null }]);
+  const cancelled = await guest.request(`/api/v1/orders/${shopperId}`, "GET");
+  expect(await cancelled.response.json()).toMatchObject({ payment: { status: "void", amount: 18_360 } });
   expect(await prisma.orderEvent.count({ where: { orderId: shopperId, status: "cancelled", reason: body.reason } })).toBe(1);
 
   const buyerEmail = `cancel-${token}@example.test`;
@@ -3356,6 +3368,7 @@ test("shopper and staff cancel COD orders once and preserve holds after dispatch
   const dispatchedPath = `/api/v1/orders/${dispatchedId}/cancel`;
   expect((await customer.request(dispatchedPath, "POST", body, true, randomUUID())).response.status).toBe(409);
   expect((await prisma.order.findUniqueOrThrow({ where: { id: dispatchedId } })).status).toBe("dispatched");
+  expect(await prisma.payment.findFirst({ where: { orderId: dispatchedId } })).toMatchObject({ status: "pending" });
   expect(await prisma.orderEvent.count({ where: { orderId: dispatchedId, status: "cancelled" } })).toBe(0);
 
   const staffOrderId = await place(browser(webOrigin));
@@ -3377,11 +3390,17 @@ test("shopper and staff cancel COD orders once and preserve holds after dispatch
   expect((await operator.request(staffPath, "POST", staffBody, true, staffKey)).response.status).toBe(409);
   expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 3, reserved: 2 });
   await prisma.shipment.update({ where: { id: shipment.id }, data: { status: "cancelled" } });
+  const staffPayment = { provider_reference: { provider: "cod", reference: staffOrderId } };
+  await prisma.payment.update({ where: staffPayment, data: { status: "review" } });
+  expect((await operator.request(staffPath, "POST", staffBody, true, staffKey)).response.status).toBe(409);
+  expect((await prisma.payment.findUniqueOrThrow({ where: staffPayment })).status).toBe("review");
+  await prisma.payment.update({ where: staffPayment, data: { status: "pending" } });
   for (const { response } of await Promise.all([1, 2].map(() => operator.request(staffPath, "POST", staffBody, true, staffKey)))) {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ id: staffOrderId, status: "cancelled" });
   }
   expect(await prisma.audit.count({ where: { actorId: operatorUser.id, action: "order.cancel", target: `orders/${staffOrderId}` } }))
     .toBe(1);
+  expect((await prisma.payment.findUniqueOrThrow({ where: staffPayment })).status).toBe("void");
   expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 3, reserved: 1 });
 });
