@@ -2,12 +2,12 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import type { SessionConfig } from "../../config/jwt.config.ts";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
-import type { BkashProvider } from "../../integrations/payment/bkash/bkash.provider.ts";
 import { createPaymentsController } from "./controllers/payments.controller.ts";
+import type { PaymentGateways } from "./services/payments.service.ts";
 
-export function createPaymentsRouter(prisma: PrismaClient, config: SessionConfig, bkash?: BkashProvider) {
+export function createPaymentsRouter(prisma: PrismaClient, config: SessionConfig, gateways: PaymentGateways) {
   const router = express.Router();
-  const controller = createPaymentsController(prisma, config, bkash);
+  const controller = createPaymentsController(prisma, config, gateways);
   router.use("/init", (request, response, next) => {
     response.set("Cache-Control", "no-store");
     response.vary("Origin");

@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { CheckoutPolicy } from "../../../config/checkout.config.ts";
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
+import { isSslcommerzAmount } from "../../../integrations/payment/sslcommerz/sslcommerz.types.ts";
 import { priceCartLines } from "../../cart/cart-calculator.service.ts";
 import type { CartOwner } from "../../cart/cart-owner.ts";
 import { findCart } from "../../cart/cart.repository.ts";
@@ -73,6 +74,7 @@ async function priceQuote(
   const methods = [];
   if (totals.total <= policy.codMaximum) methods.push("cod");
   if (policy.bkashHoldSeconds && totals.total > 0n) methods.push("bkash");
+  if (policy.sslcommerzHoldSeconds && isSslcommerzAmount(totals.total)) methods.push("sslcommerz");
   if (!methods.length) throw new QuoteError(409);
   const amounts = {
     subtotal: paisa(totals.subtotal), discount: paisa(totals.discounts),

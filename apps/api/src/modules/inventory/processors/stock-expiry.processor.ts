@@ -17,7 +17,7 @@ export async function expireDueStockHolds(prisma: PrismaClient, now = new Date()
         where: { orderId: order.id, status: "committed" }, data: { status: "released" },
       });
       await transaction.payment.updateMany({
-        where: { orderId: order.id, provider: "bkash", status: "pending" }, data: { status: "void" },
+        where: { orderId: order.id, provider: { in: ["bkash", "sslcommerz"] }, status: "pending" }, data: { status: "void" },
       });
       await transaction.order.update({ where: { id: order.id }, data: { status: "expired", expiresAt: null } });
       await transaction.orderEvent.create({
