@@ -63,7 +63,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-025 | F-08 | An eligible address | I select delivery | The total includes the quoted fee | High | Not run | — |
 | TC-026 | F-08 | A changed price | I submit the old quote | The store requests confirmation of the new total | High | Pass (service integration) | PostgreSQL rejects changed prices, delivery fees, unavailable stock and expired quotes; confirmed through the order HTTP endpoint in T-068 |
 | TC-027 | F-09 | A completed submission | I retry with the same key | The original order returns | High | Pass (API integration) | Replays the recorded order and leaves one reservation set in PostgreSQL |
-| TC-028 | F-09 | A dispatched order | I request cancellation | The order stays dispatched | High | Not run | — |
+| TC-028 | F-09 | A dispatched order | I request cancellation | The order stays dispatched | High | Pass (API integration) | The owning customer receives 409, and PostgreSQL retains the order status and hold. |
 | TC-029 | F-09 | A flagged COD order | An operator tries to pack it | Packing is refused until review approval | High | Not run | — |
 | TC-030 | F-09 | A risky paid order is rejected | Finance approves cancellation | One eligible refund is requested and its hold releases | High | Not run | — |
 | TC-031 | F-10 | A matching verified transaction | The callback arrives twice | One payment is recorded | High | Not run | — |
@@ -158,5 +158,7 @@ All high-priority cases must pass. Reconcile inventory count and cost, supplier 
 The table above is the release acceptance checklist. The [backend delivery audit](16_backend_delivery_audit.md) records automated evidence for implemented tasks. Some checklist cases also require storefront, provider or operational verification.
 
 T-070 API integration covers legacy guest invoice access, the `orders.read` grant, timestamp ordering, and pricing and address snapshots after source records change. Pending or cancelled orders and incomplete snapshots do not produce invoices. Storefront and staff rendering remain pending.
+
+T-071 API integration covers storefront CSRF, shopper proof, the `orders.transition` grant, concurrent retries, stock and coupon release, rejection while a booking is active, and one staff audit entry. Carrier booking void and paid cancellation acceptance remain pending.
 
 The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.

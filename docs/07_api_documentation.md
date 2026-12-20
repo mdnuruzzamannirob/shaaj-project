@@ -1562,8 +1562,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Lock order and release once. Queue paid cancellation for refund review.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Require storefront origin, CSRF proof and the same shopper ownership as [API-034](#api-034). The reason is required and limited to 500 characters. The current endpoint accepts confirmed or packed COD checkout orders with no active carrier booking. Cancellation records one event and releases active stock holds and any committed coupon redemption in the same transaction. Active bookings, dispatched orders and online payment methods return 409. Booking void and online refund review require their respective integrations.
+- **Idempotent?** Yes. Replay the same Idempotency-Key and reason for 24 hours. A changed reason for the same key returns 409.
 
 **Errors**
 
@@ -7045,8 +7045,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body**
 ```json
 {
-  "action": "confirm",
-  "reason": "Manual review"
+  "action": "cancel",
+  "reason": "Duplicate order"
 }
 ```
 
@@ -7054,12 +7054,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "status": "confirmed"
+  "status": "cancelled"
 }
 ```
 
-- **Validation rules** — Pack confirmed and risk-cleared orders or cancel before dispatch. A confirmation requires verified online funds or eligible COD.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Require staff origin and CSRF proof. The current action is `cancel` and uses the COD cancellation rules in [API-035](#api-035). A successful staff cancellation records one staff audit event. Packing and confirmation depend on the risk and payment flows.
+- **Idempotent?** Yes. Replay the same Idempotency-Key and reason for 24 hours. A changed reason for the same key returns 409.
 
 **Errors**
 

@@ -2,7 +2,7 @@
 
 **Audit date** 2026-12-20
 
-**Scope** Setup and delivered backend work through T-070.
+**Scope** Setup and delivered backend work through T-071.
 
 ## Architecture baseline
 
@@ -79,6 +79,7 @@ The table records implementation and representative verification for each delive
 | T-068 | [Order placement](../apps/api/src/modules/orders/services/order-placement.service.ts) | HTTP checks cover one COD order per quote, idempotent replay, immutable snapshots and competing submissions. Provider and risk-rule tasks remain separate. |
 | T-069 | [Order history repository](../apps/api/src/modules/orders/repositories/order-history.repository.ts) and receipt authorization | HTTP checks cover guest proof scoping, legacy guest orders, receipt isolation and account history. |
 | T-070 | [Invoice service](../apps/api/src/modules/orders/services/order-invoice.service.ts) and timestamped shopper and staff timelines | PostgreSQL HTTP checks cover customer and guest ownership, legacy guest proof, staff grants, frozen order snapshots, timeline ordering and ineligible orders. Storefront and admin rendering pending. |
+| T-071 | [Order cancellation service](../apps/api/src/modules/orders/services/order-cancellation.service.ts) and inventory hold release | PostgreSQL HTTP checks cover shopper and staff authorization, concurrent same-key replay, coupon and stock release, and rejection after dispatch or while a booking is active. Cancellation UI, carrier void and payment/refund integration remain pending. |
 
 ## Findings corrected in this audit
 
