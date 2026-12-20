@@ -3,6 +3,7 @@ type Rounding = "down" | "half-up";
 type QuoteLine = {
   id: string;
   amount: bigint;
+  discountEligible?: boolean;
 };
 
 type Campaign = {
@@ -57,10 +58,12 @@ export function calculateCampaignQuote(input: {
   }
 
   const subtotal = lines.reduce((sum, line) => sum + line.amount, 0n);
-  const discounts = campaign && campaign.startsAt <= at && at < campaign.endsAt && subtotal >= campaign.minimumSubtotal
-    ? rate(subtotal, campaign.rateBp, rounding)
+  const eligibleLines = lines.filter(({ discountEligible }) => discountEligible !== false);
+  const eligibleSubtotal = eligibleLines.reduce((sum, line) => sum + line.amount, 0n);
+  const discounts = campaign && campaign.startsAt <= at && at < campaign.endsAt && eligibleSubtotal >= campaign.minimumSubtotal
+    ? rate(eligibleSubtotal, campaign.rateBp, rounding)
     : 0n;
-  const discountShares = allocate(discounts, lines);
+  const discountShares = allocate(discounts, eligibleLines);
   const net = lines.map(({ id, amount }) => ({ id, amount: amount - (discountShares.get(id) ?? 0n) }));
   const tax = rate(subtotal - discounts, taxRateBp, rounding);
   const taxShares = allocate(tax, net);
