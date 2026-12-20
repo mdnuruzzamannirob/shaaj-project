@@ -1,10 +1,9 @@
 import { z } from "zod";
 import { addressSchema } from "../../addresses/schemas/address.schema.ts";
-
 import { couponCode } from "../../coupons/schemas/coupon.schema.ts";
 
 const id = z.uuid().transform((value) => value.toLowerCase());
-const inlineAddress = addressSchema.omit({ kind: true, isDefault: true }).extend({ locationId: id });
+export const inlineAddress = addressSchema.omit({ kind: true, isDefault: true }).extend({ locationId: id });
 
 const shared = { methodId: id, couponCode: couponCode.optional() };
 
