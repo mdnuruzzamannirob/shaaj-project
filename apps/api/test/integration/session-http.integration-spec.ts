@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest
 import { postShipmentCostIssues } from "../../src/modules/finance/services/inventory-cost.service.ts";
 import { reserveOrderStock } from "../../src/modules/inventory/services/stock-reservation.service.ts";
 import { createApp } from "../../src/app.ts";
+import { loadCheckoutPolicy } from "../../src/config/checkout.config.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { mutateStaffAccess } from "../../src/modules/roles/roles.service.ts";
 import { seedLocations } from "../../src/modules/locations/locations.service.ts";
@@ -77,7 +78,7 @@ beforeEach(async () => {
       imageObjects.set(key, content);
     },
     publicUrl: (key) => `https://media.example.test/${key}`,
-  });
+  }, loadCheckoutPolicy({ CHECKOUT_TAX_RATE_BP: "200", CHECKOUT_TAX_ROUNDING: "half-up", CHECKOUT_COD_MAX_PAISA: "150000" }));
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   authUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/auth`;
@@ -2765,4 +2766,100 @@ test("wishlist isolates customer favorites, handles retries, and lists visible p
     expect(await response.json()).toEqual({ message: "Request accepted" });
   }
   expect(await prisma.wishlist.count({ where: { productId: { in: [firstProduct.id, secondProduct.id] } } })).toBe(0);
+});
+
+test("checkout quote prices only the owned basket and snapshots eligible delivery", async () => {
+  const token = randomUUID();
+  const division = await prisma.location.create({ data: { code: "97", level: "division", name: "Quote division" } });
+  const district = await prisma.location.create({
+    data: { code: "9701", level: "district", name: "Quote district", parentId: division.id, parentCode: division.code },
+  });
+  const zone = await prisma.zone.create({
+    data: { name: "Quote zone", active: true, locations: { create: { locationId: division.id } } },
+  });
+  const method = await prisma.shippingMethod.create({
+    data: { zoneId: zone.id, carrier: "Manual", name: "Standard", fee: 6000n, active: true },
+  });
+  const media = await prisma.media.create({
+    data: { objectKey: `quote/${token}`, mime: "image/webp", bytes: 10, altText: "Quote shirt", variants: [] },
+  });
+  const product = await prisma.product.create({
+    data: {
+      slug: `quote-${token}`, status: "published", publishedAt: new Date(), names: { en: "Quote shirt" },
+      descriptions: {}, details: {}, media: { create: { mediaId: media.id, position: 1 } },
+      variants: { create: {
+        sku: `QUOTE-${token.toUpperCase()}`, options: { size: "M", color: "Blue" },
+        price: { create: { regular: 55_000n, sale: 50_000n, startsAt: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 60_000) } },
+      } },
+    },
+    include: { variants: true },
+  });
+  const variantId = product.variants[0].id;
+  const warehouse = await prisma.warehouse.create({
+    data: { code: `QUOTE-${token}`, name: "Quote warehouse", active: true },
+  });
+  const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId, onHand: 4 } });
+  const guest = browser(webOrigin);
+  const outsider = browser(webOrigin);
+  const itemPath = `/api/v1/cart/items/${variantId}`;
+  const quotePath = "/api/v1/checkout/quotes";
+  const address = { locationId: district.id, recipient: "Asha", street: "Road 4", phone: "+8801700000000" };
+  const input = { address, methodId: method.id };
+  const key = randomUUID();
+  await guest.getCsrf();
+  await outsider.getCsrf();
+  expect((await outsider.request(quotePath, "POST", input, true, key)).response.status).toBe(403);
+  const item = await guest.request(itemPath, "PUT", { quantity: 2 });
+  expect(item.response.status).toBe(200);
+  const cartId = (await item.response.json()).id;
+  expect((await guest.request(quotePath, "POST", input, false, key)).response.status).toBe(403);
+  expect((await guest.request(quotePath, "POST", input)).response.status).toBe(400);
+  expect((await guest.request(quotePath, "POST", { ...input, methodId: randomUUID() }, true, key)).response.status).toBe(409);
+
+  const [first, retry] = await Promise.all([
+    guest.request(quotePath, "POST", input, true, key),
+    guest.request(quotePath, "POST", input, true, key),
+  ]);
+  expect(first.response.status).toBe(200);
+  expect(first.response.headers.get("Cache-Control")).toBe("no-store");
+  const quote = await first.response.json();
+  expect(quote).toMatchObject({ subtotal: 100_000, tax: 2000, discount: 0, fee: 6000, total: 108_000, methods: ["cod"] });
+  expect(await retry.response.json()).toEqual(quote);
+  expect(await prisma.quote.count({ where: { cartId } })).toBe(1);
+  expect(await prisma.quote.findUniqueOrThrow({ where: { id: quote.id } })).toMatchObject({
+    cartId, address, total: 108_000n,
+    breakdown: { taxPolicy: { rateBp: 200, rounding: "half-up" }, lines: [{ variantId, quantity: 2, unitPrice: 50_000, tax: 2000 }] },
+  });
+  expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(0);
+  expect((await guest.request(quotePath, "POST", { ...input, address: { ...address, street: "Road 5" } }, true, key)).response.status).toBe(409);
+
+  await prisma.stock.update({ where: { id: stock.id }, data: { reserved: 3 } });
+  expect((await guest.request(quotePath, "POST", input, true, randomUUID())).response.status).toBe(409);
+  await prisma.stock.update({ where: { id: stock.id }, data: { reserved: 0 } });
+  await prisma.zone.update({ where: { id: zone.id }, data: { active: false } });
+  expect((await guest.request(quotePath, "POST", input, true, randomUUID())).response.status).toBe(409);
+  await prisma.zone.update({ where: { id: zone.id }, data: { active: true } });
+  expect((await guest.request(itemPath, "PUT", { quantity: 3 })).response.status).toBe(200);
+  expect((await guest.request(quotePath, "POST", input, true, randomUUID())).response.status).toBe(409);
+
+  const email = `quote-${token}@example.test`;
+  const user = await prisma.user.create({
+    data: {
+      email, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(),
+      passwordHash: await hashPassword(password),
+      customer: { create: { name: "Quote customer", phone: address.phone, locale: "en", preferences: {} } },
+    },
+    include: { customer: true },
+  });
+  const saved = await prisma.address.create({ data: { ...address, customerId: user.customer!.id, kind: "shipping" } });
+  const savedInput = { addressId: saved.id, methodId: method.id };
+  expect((await guest.request(quotePath, "POST", savedInput, true, randomUUID())).response.status).toBe(403);
+  const account = browser(webOrigin);
+  await account.getCsrf();
+  expect((await account.request("login", "POST", { email, password })).response.status).toBe(200);
+  await account.getCsrf();
+  expect((await account.request(itemPath, "PUT", { quantity: 1 })).response.status).toBe(200);
+  const savedQuote = await account.request(quotePath, "POST", savedInput, true, randomUUID());
+  expect(savedQuote.response.status).toBe(200);
+  expect(await savedQuote.response.json()).toMatchObject({ subtotal: 50_000, total: 57_000 });
 });

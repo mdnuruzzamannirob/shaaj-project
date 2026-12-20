@@ -34,4 +34,3 @@ export async function findCart(tx: Prisma.TransactionClient, owner: CartOwner) {
   if (owner.guestHash && (!cart || !cart.guestExpiresAt || cart.guestExpiresAt <= new Date())) throw new CartError(403);
   return cart;
 }
-

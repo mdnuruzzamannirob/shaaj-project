@@ -1387,14 +1387,13 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "total": 105000,
   "expiresAt": "2027-01-01T00:15:00Z",
   "methods": [
-    "cod",
-    "bkash"
+    "cod"
   ]
 }
 ```
 
-- **Validation rules** — Validate zone, stock, coupon and active prices. Pass a coupon code only when applying a discount. Coupon is optional.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Send a shopper CSRF proof and the customer origin. Provide exactly one of inline `address` or an owned shipping `addressId`. Discover eligible methods at `GET /shipping-methods?locationId=…` and send the selected `methodId`. The API checks current sellable stock and active SKU prices, snapshots the address and breakdown, and adds the selected delivery fee once. Quotes do not reserve stock. COD is available within the configured maximum. Coupon support follows T-066.
+- **Idempotent?** Yes, supply `Idempotency-Key`. For 24 hours, replay returns the original quote including its original expiry. Use a fresh key to obtain a new quote.
 
 **Errors**
 
@@ -1402,7 +1401,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Price changed or address ineligible |
+| 409 | CONFLICT | Refresh before retrying | Basket empty, insufficient stock, ineligible delivery or payment, or changed retry body |
+| 503 | UNAVAILABLE | Checkout quotes are unavailable | Checkout policy is unconfigured or invalid |
 
 ### API-032
 

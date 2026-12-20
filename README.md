@@ -119,6 +119,10 @@ Grant delivery configuration access with `corepack pnpm --filter @shaaj/api seed
 
 Cart APIs issue a separate HttpOnly guest ownership cookie on first add and require customer-origin CSRF proof for writes. Cart reads show current prices and availability without creating reservations. Customer sign-in combines guest lines once, preserving and flagging quantities that need adjustment; the merge API supports idempotent retries.
 
+### Checkout quotes
+
+Set `CHECKOUT_TAX_RATE_BP` to the approved rate in basis points (including an explicit zero when applicable), `CHECKOUT_TAX_ROUNDING` to `down` or `half-up`, and `CHECKOUT_COD_MAX_PAISA` to the approved positive COD maximum in paisa. Without valid policy settings, quote requests return 503. `CHECKOUT_QUOTE_SECONDS` defaults to 900 and accepts 1–3600 seconds. The quote endpoint checks the current cart and delivery method, returns the price breakdown and expiry, and leaves stock reservations to order placement.
+
 ### Quality-control inspections
 
 Grant an existing inspection role with `corepack pnpm --filter @shaaj/api seed:quality-control` and set `DATABASE_URL` and `QUALITY_CONTROL_ROLE`. Staff can claim and cancel quarantined units, complete a partial inspection and release accepted stock. Rejected units keep their original receipt cost in the damaged lot balance.
