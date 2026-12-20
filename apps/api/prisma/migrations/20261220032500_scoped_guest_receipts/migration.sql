@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "scoped_guest_receipt" BOOLEAN NOT NULL DEFAULT FALSE;

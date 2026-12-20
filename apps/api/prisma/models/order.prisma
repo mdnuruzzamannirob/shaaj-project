@@ -5,6 +5,7 @@ model Order {
   quoteId   String?      @unique @map("quote_id") @db.Uuid
   customerId String?     @map("customer_id") @db.Uuid
   guestHash String?      @map("guest_hash")
+  scopedGuestReceipt Boolean @default(false) @map("scoped_guest_receipt")
   paymentMethod String?  @map("payment_method")
   address   Json?        @db.JsonB
   subtotal  BigInt?
