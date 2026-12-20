@@ -2775,9 +2775,9 @@ test("wishlist isolates customer favorites, handles retries, and lists visible p
 
 test("checkout quote prices only the owned basket and snapshots eligible delivery", async () => {
   const token = randomUUID();
-  const division = await prisma.location.create({ data: { code: "97", level: "division", name: "Quote division" } });
+  const division = await prisma.location.create({ data: { code: "94", level: "division", name: "Quote division" } });
   const district = await prisma.location.create({
-    data: { code: "9701", level: "district", name: "Quote district", parentId: division.id, parentCode: division.code },
+    data: { code: "9401", level: "district", name: "Quote district", parentId: division.id, parentCode: division.code },
   });
   const zone = await prisma.zone.create({
     data: { name: "Quote zone", active: true, locations: { create: { locationId: division.id } } },
