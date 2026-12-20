@@ -49,7 +49,7 @@ export async function placeOrder(
     const order = await tx.order.create({
       data: {
         id, number: `SH-${id.toUpperCase()}`, status: "pending", riskStatus: "pending",
-        quoteId: quote.id, ...owner, paymentMethod: input.provider, address,
+        quoteId: quote.id, ...owner, scopedGuestReceipt: Boolean(owner.guestHash), paymentMethod: input.provider, address,
         subtotal: BigInt(breakdown.subtotal), discount: BigInt(breakdown.discount),
         tax: BigInt(breakdown.tax), shipping: BigInt(breakdown.fee), total: quote.total,
         lines: { create: lines },
