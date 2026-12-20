@@ -2685,3 +2685,84 @@ test("sign-in merges a guest cart once and merge retries preserve ownership", as
   other.jar.set("shaaj_guest_cart", proof!);
   expect((await other.request("/api/v1/cart/merge", "POST", undefined, true, randomUUID())).response.status).toBe(403);
 });
+
+test("wishlist isolates customer favorites, handles retries, and lists visible products", async () => {
+  async function createProduct(name: string, status: string) {
+    const token = randomUUID();
+    const media = await prisma.media.create({
+      data: { objectKey: `wishlist/${token}`, mime: "image/webp", bytes: 10, altText: name, variants: [] },
+    });
+    return prisma.product.create({
+      data: {
+        slug: `wishlist-${token}`, status, publishedAt: new Date(),
+        names: { en: name }, descriptions: {}, details: {},
+        media: { create: { mediaId: media.id, position: 1 } },
+        variants: {
+          create: { sku: `WISH-${token.toUpperCase()}`, options: { size: "M", color: "Blue" }, price: { create: { regular: 1000n } } },
+        },
+      },
+    });
+  }
+  const firstProduct = await createProduct("Favorite shirt", "published");
+  const secondProduct = await createProduct("Favorite jacket", "published");
+  const draft = await createProduct("Draft garment", "draft");
+  const wishlist = "/api/v1/me/wishlist";
+  const firstPath = `${wishlist}/${firstProduct.id}`;
+  const secondPath = `${wishlist}/${secondProduct.id}`;
+  const otherEmail = `wishlist-${randomUUID()}@example.test`;
+  await prisma.user.create({
+    data: {
+      email: otherEmail, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(),
+      passwordHash: await hashPassword(password),
+      customer: { create: { name: "Other Customer", phone: "+8801700000001", locale: "en", preferences: {} } },
+    },
+  });
+
+  expect((await browser(webOrigin).request(wishlist, "GET")).response.status).toBe(403);
+  expect((await browser(adminOrigin).request(wishlist, "GET")).response.status).toBe(403);
+  const owner = browser(webOrigin);
+  const other = browser(webOrigin);
+  for (const [client, email] of [[owner, customerEmail], [other, otherEmail]] as const) {
+    await client.getCsrf();
+    expect((await client.request("login", "POST", { email, password })).response.status).toBe(200);
+    await client.getCsrf();
+  }
+
+  expect((await owner.request(firstPath, "PUT", undefined, false)).response.status).toBe(403);
+  expect((await owner.request(`${wishlist}/${draft.id}`, "PUT")).response.status).toBe(404);
+  expect((await owner.request(`${wishlist}/bad-id`, "PUT")).response.status).toBe(400);
+  expect((await owner.request(`${wishlist}?limit=0`, "GET")).response.status).toBe(400);
+  const duplicates = await Promise.all([owner.request(firstPath, "PUT"), owner.request(firstPath, "PUT")]);
+  for (const { response } of duplicates) {
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ productId: firstProduct.id });
+  }
+  expect(await prisma.wishlist.count({ where: { productId: firstProduct.id } })).toBe(1);
+  expect((await owner.request(secondPath, "PUT")).response.status).toBe(200);
+  expect((await other.request(firstPath, "DELETE")).response.status).toBe(200);
+  const otherList = await other.request(wishlist, "GET");
+  expect(await otherList.response.json()).toEqual({ items: [], page: 1, limit: 20, total: 0 });
+
+  const firstPage = await owner.request(`${wishlist}?limit=1`, "GET");
+  expect(firstPage.response.headers.get("Cache-Control")).toBe("no-store");
+  expect(await firstPage.response.json()).toEqual({
+    items: [{ productId: secondProduct.id, name: "Favorite jacket", slug: secondProduct.slug }],
+    page: 1, limit: 1, total: 2,
+  });
+  const secondPage = await owner.request(`${wishlist}?page=2&limit=1`, "GET");
+  expect(await secondPage.response.json()).toEqual({
+    items: [{ productId: firstProduct.id, name: "Favorite shirt", slug: firstProduct.slug }],
+    page: 2, limit: 1, total: 2,
+  });
+
+  await prisma.product.update({ where: { id: secondProduct.id }, data: { status: "draft" } });
+  expect((await owner.request(secondPath, "PUT")).response.status).toBe(404);
+  expect(await (await owner.request(wishlist, "GET")).response.json()).toMatchObject({ total: 1 });
+  expect((await owner.request(secondPath, "DELETE", undefined, false)).response.status).toBe(403);
+  for (const path of [secondPath, secondPath, firstPath]) {
+    const { response } = await owner.request(path, "DELETE");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ message: "Request accepted" });
+  }
+  expect(await prisma.wishlist.count({ where: { productId: { in: [firstProduct.id, secondProduct.id] } } })).toBe(0);
+});

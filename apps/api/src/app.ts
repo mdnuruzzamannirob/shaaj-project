@@ -31,6 +31,7 @@ import { createPermissionsRouter } from "./modules/permissions/permissions.route
 import { createAdminCollectionsRouter } from "./modules/collections/admin-collections.routes.ts";
 import { createCollectionsRouter } from "./modules/collections/collections.routes.ts";
 import { createCustomersRouter } from "./modules/customers/customers.routes.ts";
+import { createWishlistRouter } from "./modules/wishlist/wishlist.routes.ts";
 import { createProductsRouter } from "./modules/products/products.routes.ts";
 import { createAdminBannersRouter, createBannersRouter } from "./modules/banners/banners.routes.ts";
 import { createCatalogRouter } from "./modules/products/admin-products.routes.ts";
@@ -133,6 +134,7 @@ export function createApp(
     app.use("/api/v1/admin/audit", createAuditRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
     app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));
+    app.use("/api/v1/me/wishlist", createWishlistRouter(prisma, sessionConfig));
     app.use("/api/v1/me", createCustomersRouter(prisma, sessionConfig));
     app.get(
       "/api/v1/admin/backup-runs",

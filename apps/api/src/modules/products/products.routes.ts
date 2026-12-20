@@ -5,14 +5,7 @@ import type { ImageStorage } from "../../infrastructure/storage/interfaces/stora
 import { catalogSlug } from "../categories/schemas/create-category.schema.ts";
 import { publicProduct } from "./services/publication.service.ts";
 import { effectivePrice } from "../pricing/price-calculator.service.ts";
-
-const localized = z.object({ en: z.string().optional(), bn: z.string().optional() });
-type Locale = "en" | "bn";
-
-function text(value: unknown, locale: Locale): string {
-  const result = localized.safeParse(value);
-  return result.data?.[locale] || result.data?.en || result.data?.bn || "";
-}
+import { localizedProductText } from "./localized-product-text.ts";
 
 export function createProductsRouter(prisma: PrismaClient, mediaStorage?: ImageStorage): express.Router {
   const router = express.Router();
@@ -24,7 +17,7 @@ export function createProductsRouter(prisma: PrismaClient, mediaStorage?: ImageS
       return;
     }
     const at = new Date();
-    const locale: Locale = request.acceptsLanguages("en", "bn") === "bn" ? "bn" : "en";
+    const locale = request.acceptsLanguages("en", "bn") === "bn" ? "bn" : "en";
     response.vary("Accept-Language");
 
     const product = await prisma.product.findFirst({
@@ -75,8 +68,8 @@ export function createProductsRouter(prisma: PrismaClient, mediaStorage?: ImageS
       id: product.id,
       slug: product.slug,
       names: product.names,
-      name: text(product.names, locale),
-      description: text(product.descriptions, locale),
+      name: localizedProductText(product.names, locale),
+      description: localizedProductText(product.descriptions, locale),
       details: product.details,
       options: {
         size: [...new Set(options.map(({ size }) => size))],
@@ -85,7 +78,7 @@ export function createProductsRouter(prisma: PrismaClient, mediaStorage?: ImageS
       variants,
       images: mediaStorage ? product.media.map(({ media }) => mediaStorage.publicUrl(media.objectKey)) : [],
       guide: product.sizeGuide,
-      related: candidates.map((candidate) => ({ ...candidate, name: text(candidate.names, locale) })),
+      related: candidates.map((candidate) => ({ ...candidate, name: localizedProductText(candidate.names, locale) })),
       price: variants.length ? Math.min(...variants.map(({ price }) => price)) : null,
       averageRating: null,
     });

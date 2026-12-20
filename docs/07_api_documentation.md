@@ -1270,7 +1270,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Auth / Role** — Session · Customer
 - **Path parameters** — None
-- **Query parameters** — page, limit
+- **Query parameters** — `page` (1–100,000, default 1), `limit` (1–100, default 20).
 
 **Request body** — None.
 
@@ -1290,7 +1290,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Owner only.
+- **Validation rules** — Owner only. Returns storefront-visible saved products newest first. Product names follow `Accept-Language` (`en` or `bn`).
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -1317,7 +1317,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — ID identifies a published product.
+- **Validation rules** — ID is the UUID of a storefront-visible product. Send the customer origin and `X-CSRF-Token`.
 - **Idempotent?** Yes, same target state.
 
 **Errors**
@@ -1327,7 +1327,6 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-030
 
@@ -1346,7 +1345,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Delete only the owned link.
+- **Validation rules** — ID is the product UUID. Deletes the caller’s link if present and returns 200 when the link is already absent. Send the customer origin and `X-CSRF-Token`.
 - **Idempotent?** Yes, same target state.
 
 **Errors**
@@ -1355,7 +1354,6 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
 
 ### API-031
 
