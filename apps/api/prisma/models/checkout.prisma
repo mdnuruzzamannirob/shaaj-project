@@ -1,0 +1,19 @@
+model Quote {
+  id        String         @id @default(uuid()) @db.Uuid
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  cartId    String         @map("cart_id") @db.Uuid
+  methodId  String         @map("method_id") @db.Uuid
+  couponId  String?        @map("coupon_id") @db.Uuid
+  address   Json           @db.JsonB
+  breakdown Json          @db.JsonB
+  total     BigInt
+  expiresAt DateTime       @map("expires_at") @db.Timestamptz
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  method    ShippingMethod @relation(fields: [methodId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  coupon    Coupon?        @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([cartId])
+  @@index([methodId])
+  @@index([couponId])
+  @@map("quotes")
+}

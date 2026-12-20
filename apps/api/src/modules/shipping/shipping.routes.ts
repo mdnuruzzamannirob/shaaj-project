@@ -7,6 +7,8 @@ import type { SessionConfig } from "../auth/session.routes.ts";
 import { activeLocationScope } from "../locations/locations.service.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
 
+import { eligibleShippingZone } from "./services/eligible-shipping-zone.ts";
+
 const id = z.uuid().transform((value) => value.toLowerCase());
 const text = z.string().trim().min(1).max(120);
 const key = z.string().trim().min(1).max(100);
@@ -41,16 +43,9 @@ export function createShippingMethodsRouter(prisma: PrismaClient): express.Route
     if (!query.success) { response.status(400).json(errors[400]); return; }
     const { locationId, page, limit } = query.data;
     const result = await prisma.$transaction(async (tx) => {
-      const location = await tx.location.findFirst({
-        where: { ...activeLocationScope(), id: locationId },
-        select: { id: true, parentId: true, parent: { select: { parentId: true } } },
-      });
-      if (!location) return { items: [], total: 0 };
-      const ancestry = [location.id, location.parentId, location.parent?.parentId].filter((value): value is string => Boolean(value));
-      const mappings = await tx.zoneLocation.findMany({ where: { locationId: { in: ancestry } }, select: { locationId: true, zoneId: true, zone: { select: { active: true } } } });
-      const closest = ancestry.map((item) => mappings.find((mapping) => mapping.locationId === item)).find(Boolean);
-      if (!closest?.zone.active) return { items: [], total: 0 };
-      const where = { zoneId: closest.zoneId, active: true };
+      const zoneId = await eligibleShippingZone(tx, locationId);
+      if (!zoneId) return { items: [], total: 0 };
+      const where = { zoneId, active: true };
       const [total, items] = await Promise.all([
         tx.shippingMethod.count({ where }),
         tx.shippingMethod.findMany({ where, select: methodSelect, orderBy: [{ name: "asc" }, { id: "asc" }], skip: (page - 1) * limit, take: limit }),

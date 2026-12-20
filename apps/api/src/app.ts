@@ -1,3 +1,5 @@
+import type { CheckoutPolicy } from "./config/checkout.config.ts";
+import { createCheckoutRouter } from "./modules/checkout/checkout.routes.ts";
 import { createPurchaseReturnsRouter } from "./modules/purchase-returns/purchase-returns.routes.ts";
 import { createFinanceRouter } from "./modules/finance/finance.routes.ts";
 import { createShippingAdminRouter, createShippingMethodsRouter } from "./modules/shipping/shipping.routes.ts";
@@ -50,6 +52,7 @@ export function createApp(
   sessionConfig?: SessionConfig,
   readinessConfig?: ReadinessConfig,
   imageStorage?: ImageStorage,
+  checkoutPolicy?: CheckoutPolicy,
 ): express.Express {
   const app = express();
   app.disable("x-powered-by");
@@ -68,6 +71,7 @@ export function createApp(
   }
   if (prisma && sessionConfig) {
     app.use("/api/v1/cart", createCartRouter(prisma, sessionConfig));
+    app.use("/api/v1/checkout", createCheckoutRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
     app.options(
       [

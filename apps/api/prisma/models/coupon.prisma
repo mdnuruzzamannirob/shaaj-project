@@ -7,5 +7,7 @@ model Coupon {
   startsAt  DateTime @map("starts_at") @db.Timestamptz
   endsAt    DateTime @map("ends_at") @db.Timestamptz
 
+  quotes    Quote[]
+
   @@map("coupons")
 }

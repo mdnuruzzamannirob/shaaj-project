@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { parseCookie } from "cookie";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
@@ -6,13 +6,10 @@ import { z } from "zod";
 import { hasValidCsrfProof } from "../../common/middleware/csrf.middleware.ts";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
 import type { SessionConfig } from "../auth/session.routes.ts";
-import { readAccessSession } from "../auth/services/token.service.ts";
-import { effectivePrice } from "../pricing/price-calculator.service.ts";
 import { publicProduct } from "../products/services/publication.service.ts";
-import { CartMergeError, guestProofHash, mergeGuestCartTx } from "./cart-merge.service.ts";
-
-const proofName = "shaaj_guest_cart";
-const proofPattern = /^[A-Za-z0-9_-]{43}$/;
+import { CartMergeError, guestCookieName as proofName, guestProofHash, mergeGuestCartTx } from "./cart-merge.service.ts";
+import { CartError, findCart, ownerFor } from "./cart-owner.ts";
+import { priceCartLines } from "./cart-pricing.ts";
 const guestLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const invalid = { error: { code: "INVALID_INPUT", message: "Check request fields" } };
 const denied = { error: { code: "ACCESS_DENIED", message: "Access denied" } };
@@ -20,8 +17,6 @@ const missing = { error: { code: "NOT_FOUND", message: "Record unavailable" } };
 const conflict = { error: { code: "CONFLICT", message: "Refresh before retrying" } };
 const idSchema = z.uuid().transform((value) => value.toLowerCase());
 const quantitySchema = z.strictObject({ quantity: z.int().min(1).max(999) });
-const hash = (proof: string) => createHash("sha256").update(proof).digest("hex");
-type Owner = { customerId: string; guestHash?: never } | { guestHash: string; customerId?: never };
 
 function clearInvalidGuest(request: express.Request, response: express.Response, config: SessionConfig) {
   const cookies = parseCookie(request.get("cookie") ?? "");
@@ -30,59 +25,19 @@ function clearInvalidGuest(request: express.Request, response: express.Response,
   }
 }
 
-async function ownerFor(request: express.Request, prisma: PrismaClient, config: SessionConfig): Promise<Owner | null> {
-  const cookies = parseCookie(request.get("cookie") ?? "");
-  if (cookies.shaaj_customer_access) {
-    const session = await readAccessSession(prisma, config.key, cookies.shaaj_customer_access, "CUSTOMER");
-    if (!session) throw new CartError(403);
-    const customer = await prisma.customer.findUnique({ where: { userId: session.userId }, select: { id: true } });
-    if (!customer) throw new CartError(403);
-    return { customerId: customer.id };
-  }
-  const proof = cookies[proofName];
-  if (proof !== undefined) {
-    if (!proofPattern.test(proof)) throw new CartError(403);
-    return { guestHash: hash(proof) };
-  }
-  return null;
-}
-
-class CartError extends Error {
-  readonly status: 403 | 404 | 409;
-  constructor(status: 403 | 404 | 409) { super("Cart request rejected"); this.status = status; }
-}
-
-async function findCart(tx: Prisma.TransactionClient, owner: Owner) {
-  const cart = await tx.cart.findFirst({ where: { ...owner, status: "open" }, select: { id: true, guestExpiresAt: true } });
-  if (owner.guestHash && (!cart || !cart.guestExpiresAt || cart.guestExpiresAt <= new Date())) throw new CartError(403);
-  return cart;
-}
-
 async function cartResponse(tx: Prisma.TransactionClient, cartId: string | null) {
   if (!cartId) return { id: null, lines: [], subtotal: 0 };
-  const cart = await tx.cart.findUniqueOrThrow({
-    where: { id: cartId },
-    select: { id: true, lines: { select: { variantId: true, quantity: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
-  });
-  const at = new Date();
-  const variants = await tx.variant.findMany({
-    where: { id: { in: cart.lines.map((line) => line.variantId) }, active: true, price: { isNot: null }, product: publicProduct(at) },
-    select: { id: true, price: { select: { regular: true, sale: true, startsAt: true, endsAt: true } }, stock: { where: { warehouse: { active: true } }, select: { onHand: true, reserved: true } } },
-  });
-  const byId = new Map(variants.map((variant) => [variant.id, variant]));
+  const priced = await priceCartLines(tx, cartId, new Date());
   let subtotal = 0n;
-  const lines = cart.lines.map((line) => {
-    const variant = byId.get(line.variantId);
-    const available = variant ? variant.stock.reduce((sum, stock) => sum + stock.onHand - stock.reserved, 0) : 0;
-    const price = variant?.price ? effectivePrice(variant.price, at) : null;
+  const lines = priced.map(({ variantId, quantity, unitPrice: price, available }) => {
     const unitPrice = price === null ? null : Number(price);
     if (unitPrice !== null && !Number.isSafeInteger(unitPrice)) throw new RangeError("Cart price exceeds safe integer range");
-    if (price !== null) subtotal += price * BigInt(line.quantity);
-    return { ...line, unitPrice, available: price !== null && line.quantity <= 999 && available >= line.quantity };
+    if (price !== null) subtotal += price * BigInt(quantity);
+    return { variantId, quantity, unitPrice, available };
   });
   const total = Number(subtotal);
   if (!Number.isSafeInteger(total)) throw new RangeError("Cart subtotal exceeds safe integer range");
-  return { id: cart.id, lines, subtotal: total };
+  return { id: cartId, lines, subtotal: total };
 }
 
 export function createCartRouter(prisma: PrismaClient, config: SessionConfig): express.Router {
@@ -158,7 +113,7 @@ export function createCartRouter(prisma: PrismaClient, config: SessionConfig): e
     try {
       let owner = await ownerFor(request, prisma, config);
       const proof = owner ? null : randomBytes(32).toString("base64url");
-      if (!owner && proof) owner = { guestHash: hash(proof) };
+      if (!owner && proof) owner = { guestHash: guestProofHash(proof) };
       if (!owner) throw new CartError(403);
       const selected = owner;
       const result = await prisma.$transaction(async (tx) => {
