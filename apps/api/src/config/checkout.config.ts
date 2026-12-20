@@ -21,4 +21,7 @@ export function loadCheckoutPolicy(env: NodeJS.ProcessEnv) {
   };
 }
 
-export type CheckoutPolicy = NonNullable<ReturnType<typeof loadCheckoutPolicy>> & { bkashHoldSeconds?: number };
+export type CheckoutPolicy = NonNullable<ReturnType<typeof loadCheckoutPolicy>> & {
+  bkashHoldSeconds?: number;
+  sslcommerzHoldSeconds?: number;
+};

@@ -21,41 +21,46 @@ export const orderPaymentSummary = {
   take: 1,
 } satisfies Prisma.Order$paymentsArgs;
 
-export function findCheckoutForPayment(transaction: Prisma.TransactionClient, id: string, owner: CartOwner, now: Date) {
+export function findCheckoutForPayment(
+  transaction: Prisma.TransactionClient, id: string, provider: string, owner: CartOwner, now: Date,
+) {
   return transaction.order.findFirst({
     where: {
-      id, quoteId: { not: null }, ...owner, paymentMethod: "bkash", status: "awaiting_payment", expiresAt: { gt: now },
+      id, quoteId: { not: null }, ...owner, paymentMethod: provider, status: "awaiting_payment", expiresAt: { gt: now },
       ...(owner.guestHash ? { quote: { cart: { guestExpiresAt: { gt: now } } } } : {}),
       lines: { some: { reservations: { some: { status: "active" } } } },
     },
     select: {
       id: true, number: true, total: true, expiresAt: true,
+      lines: { select: { quantity: true } },
       payments: {
-        where: { provider: "bkash" }, take: 1, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        where: { provider }, take: 1, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         select: { id: true, initKey: true, checkoutUrl: true, status: true },
       },
     },
   });
 }
 
-export function beginBkashCheckout(transaction: Prisma.TransactionClient, orderId: string, amount: bigint, initKey: string) {
+export function beginHostedCheckout(
+  transaction: Prisma.TransactionClient, data: Omit<Prisma.PaymentUncheckedCreateInput, "currency" | "status">,
+) {
   return transaction.payment.create({
-    data: { orderId, provider: "bkash", amount, currency: "BDT", status: "initializing", initKey },
+    data: { ...data, currency: "BDT", status: "initializing" },
     select: { id: true },
   });
 }
 
-export function removeUnsentBkashCheckout(transaction: Prisma.TransactionClient, id: string) {
-  return transaction.payment.deleteMany({ where: { id, status: "initializing", reference: null } });
+export function removeUnsentCheckout(transaction: Prisma.TransactionClient, id: string) {
+  return transaction.payment.deleteMany({ where: { id, status: "initializing" } });
 }
 
-export function saveBkashCheckout(
+export function saveHostedCheckout(
   transaction: Prisma.TransactionClient, id: string, status: "pending" | "review",
-  session?: { reference: string; url: string; callbackProof: string },
+  session?: { reference: string; url: string; callbackProof?: string; gatewaySessionKey?: string },
 ) {
   return transaction.payment.update({
     where: { id, status: "initializing" },
-    data: { status, reference: session?.reference, callbackProof: session?.callbackProof,
+    data: { status, reference: session?.reference, callbackProof: session?.callbackProof, gatewaySessionKey: session?.gatewaySessionKey,
       checkoutUrl: status === "pending" ? session?.url : null },
     select: { id: true },
   });

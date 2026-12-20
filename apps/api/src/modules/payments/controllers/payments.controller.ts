@@ -3,11 +3,10 @@ import type { RequestHandler } from "express";
 import { hasValidCsrfProof } from "../../../common/middleware/csrf.middleware.ts";
 import type { SessionConfig } from "../../../config/jwt.config.ts";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
-import type { BkashProvider } from "../../../integrations/payment/bkash/bkash.provider.ts";
 import { CartError, ownerFor } from "../../cart/cart-owner.ts";
 import { orderIdempotencyKey } from "../../orders/schemas/cancel-order.schema.ts";
 import { initiatePaymentInput } from "../schemas/initiate-payment.schema.ts";
-import { openBkashSession, PaymentInitError } from "../services/payments.service.ts";
+import { openPaymentSession, PaymentInitError, type PaymentGateways } from "../services/payments.service.ts";
 
 const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
@@ -16,7 +15,7 @@ const errors = {
   503: { error: { code: "UNAVAILABLE", message: "Sandbox payment is unavailable" } },
 };
 
-export function createPaymentsController(prisma: PrismaClient, config: SessionConfig, bkash?: BkashProvider) {
+export function createPaymentsController(prisma: PrismaClient, config: SessionConfig, gateways: PaymentGateways) {
   const initiate: RequestHandler = async (request, response) => {
     if (!hasValidCsrfProof(request, "CUSTOMER", config.key)) {
       response.status(403).json(errors[403]);
@@ -34,11 +33,7 @@ export function createPaymentsController(prisma: PrismaClient, config: SessionCo
         response.status(403).json(errors[403]);
         return;
       }
-      if (!bkash) {
-        response.status(503).json(errors[503]);
-        return;
-      }
-      response.json(await openBkashSession(prisma, bkash, owner, input.data.orderId, key.data));
+      response.json(await openPaymentSession(prisma, gateways, owner, input.data, key.data));
     } catch (error) {
       if (error instanceof CartError) {
         response.status(403).json(errors[403]);

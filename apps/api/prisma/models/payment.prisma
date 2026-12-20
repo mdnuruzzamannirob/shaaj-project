@@ -11,6 +11,7 @@ model Payment {
   collectedAt DateTime? @map("collected_at") @db.Timestamptz
   initKey     String?   @map("init_key")
   checkoutUrl String?   @map("checkout_url")
+  gatewaySessionKey String? @map("gateway_session_key")
   callbackProof String? @map("callback_proof")
   executionStartedAt DateTime? @map("execution_started_at") @db.Timestamptz
   transactionReference String? @map("transaction_reference")

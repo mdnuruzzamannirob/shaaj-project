@@ -36,7 +36,8 @@ export async function placeOrder(
     const { quote, address, breakdown } = await requireFreshCheckoutQuote(tx, owner, input.quoteId, policy);
     if (!breakdown.methods.includes(input.provider)) throw new QuoteError(409);
     const cod = input.provider === "cod";
-    const holdSeconds = input.provider === "bkash" ? policy.bkashHoldSeconds : undefined;
+    const holdSeconds = input.provider === "bkash" ? policy.bkashHoldSeconds
+      : input.provider === "sslcommerz" ? policy.sslcommerzHoldSeconds : undefined;
     if (!cod && !holdSeconds) throw new QuoteError(409);
     const variants = await readOrderLineMetadata(tx, breakdown.lines.map(({ variantId }) => variantId));
     const metadata = new Map(variants.map((variant) => [variant.id, variant]));
