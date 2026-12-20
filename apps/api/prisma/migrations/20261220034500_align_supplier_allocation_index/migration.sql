@@ -1,0 +1,2 @@
+ALTER INDEX "supplier_payment_allocations_payment_entry_id_receipt_entry_id_"
+  RENAME TO "supplier_payment_allocations_payment_entry_id_receipt_entry_key";
