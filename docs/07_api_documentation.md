@@ -1437,7 +1437,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending, an active stock hold and a pending BDT collection. When bKash sandbox is explicitly enabled, a bKash order starts in `awaiting_payment` with a timed stock hold. SSLCommerz remains pending.
+- **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending, an active stock hold and a pending BDT collection. Enabled bKash and SSLCommerz sandbox orders start in `awaiting_payment` with a timed stock hold. SSLCommerz is offered for totals from 10.00 to 500,000.00 BDT.
 - **Idempotent?** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order. Guest placement and replay issue an HttpOnly receipt cookie scoped to that order for 30 days.
 
 **Errors**
@@ -1647,6 +1647,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
+For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `address`, `city`, a four-digit `postcode`, and a Bangladeshi mobile `phone`. The API sends billing data to the provider and retains a digest for retry comparison.
+
 **Success response (200)**
 ```json
 {
@@ -1656,8 +1658,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports bKash Tokenized Checkout v2 in sandbox mode. Use the stored order total in BDT and require an awaiting-payment order with a live stock hold. Opening the hosted page leaves the order awaiting payment. The response expiry is the order hold deadline. Confirmation follows the bKash callback rules in [API-039](#api-039).
-- **Idempotent?** Yes, supply Idempotency-Key. Replay the same key while the order and hold are eligible. A concurrent initiation in progress or a different key for an existing attempt returns 409. An uncertain Create Payment result enters review before any new attempt.
+- **Validation rules** — Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports explicitly enabled bKash v2 and SSLCommerz v4 sandbox gateways. Use the stored BDT total and require a matching awaiting-payment order with a live stock hold. The response expiry is the order hold deadline. bKash confirmation follows [API-039](#api-039), and SSLCommerz IPN confirmation requires its verification task.
+- **Idempotent?** Yes, supply Idempotency-Key. Replay the same key and billing details while the order and hold are eligible. A concurrent initiation or a changed key or SSLCommerz billing payload returns 409. An uncertain session outcome enters review.
 
 **Errors**
 

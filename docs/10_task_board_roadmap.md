@@ -102,7 +102,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-072 | Implement COD collection records | M-4 | F-10 | 1–2 days | Pending | Backend done (one pending collection per COD order, void on cancellation, [receipt status](07_api_documentation.md#api-034)); verified collections and reconciliation follow T-078 and T-106 |
 | T-073 | Open bKash sandbox session | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-037](07_api_documentation.md#api-037)); provider sandbox smoke test needs bKash sandbox credentials and HTTPS callback URL |
 | T-074 | Verify bKash attempt against stored total | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-039](07_api_documentation.md#api-039)); provider acceptance pending sandbox credentials and callback access |
-| T-075 | Open SSLCommerz sandbox session | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-075 | Open SSLCommerz sandbox session | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-037](07_api_documentation.md#api-037)); billing UI and provider sandbox acceptance pending |
 | T-076 | Verify IPN independently | M-4 | F-10 | 1–2 days | Pending | To Do |
 | T-077 | Test duplicate and late callback handling | M-4 | F-10 | 1–2 days | Pending | To Do |
 | T-078 | Record verified online settlement and COD collection status | M-4 | F-10 | 1–2 days | Pending | To Do |

@@ -2,7 +2,7 @@
 
 **Audit date** 2026-12-20
 
-**Scope** Setup and delivered backend work through the T-074 backend implementation.
+**Scope** Setup and delivered backend work through the T-075 backend implementation.
 
 ## Architecture baseline
 
@@ -83,6 +83,7 @@ The table records implementation and representative verification for each delive
 | T-072 | [Payments repository](../apps/api/src/modules/payments/repositories/payments.repository.ts) and [COD migration](../apps/api/prisma/migrations/20261221013000_record_cod_collections/migration.sql) | PostgreSQL HTTP checks cover one pending collection after checkout replay, frozen amount, void on cancellation and preservation after a rejected cancellation. A pre-migration fixture verifies historical backfill and uniqueness. Verified collection and courier reconciliation remain pending. |
 | T-073 | [bKash v2 adapter](../apps/api/src/integrations/payment/bkash/bkash.provider.ts) and [checkout initiation](../apps/api/src/modules/payments/services/payments.service.ts) | [Integration fixtures](../apps/api/test/integration/bkash-checkout.integration-spec.ts) cover a timed hold, owner and CSRF checks, the stored BDT amount, concurrent initiation, replay and mismatched amount. Provider sandbox acceptance requires runtime credentials and a callback URL. |
 | T-074 | [bKash verification service](../apps/api/src/modules/payments/services/payment-verification.service.ts) | The controlled provider transport verifies callback proof, Execute timeout with Query fallback, exact amount checks, replay, order confirmation and continued reservation. Sandbox acceptance remains pending. |
+| T-075 | [SSLCommerz v4 adapter](../apps/api/src/integrations/payment/sslcommerz/sslcommerz.provider.ts) | [Integration fixtures](../apps/api/test/integration/sslcommerz-checkout.integration-spec.ts) cover BDT amount, explicit billing fields, merchant reference, stored session key and same-key replay. Billing UI, independent IPN verification and provider acceptance remain pending. |
 
 ## Findings corrected in this audit
 

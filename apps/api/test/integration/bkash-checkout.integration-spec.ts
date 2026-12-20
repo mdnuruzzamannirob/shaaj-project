@@ -65,7 +65,7 @@ test("bKash sandbox opens and independently verifies payment against the frozen 
   })!;
   const app = createApp(prisma, undefined, {
     origins: new Map([[origin, "CUSTOMER"]]), key: randomBytes(32), secureCookies: false,
-  }, undefined, undefined, { ...policy, bkashHoldSeconds: 600 }, bkash);
+  }, undefined, undefined, { ...policy, bkashHoldSeconds: 600 }, { bkash });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;

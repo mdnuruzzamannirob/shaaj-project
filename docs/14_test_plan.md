@@ -165,4 +165,6 @@ T-072 API integration covers COD due on checkout, absence of duplicate records a
 
 T-073 and T-074 API integration uses a simulated bKash v2 transport and isolated PostgreSQL. It covers session initiation from an owned order, same-key replay, callback proof, Execute timeout with Query fallback, exact BDT verification and mismatched amount handling. The stock worker test verifies expiry of an online hold and voiding its pending payment. Provider sandbox acceptance remains pending.
 
+T-075 API integration uses a simulated SSLCommerz v4 transport and isolated PostgreSQL. It verifies quote eligibility, billing validation, checkout initiation from the stored BDT total and concurrent replay without a duplicate session. Provider acceptance and independent IPN verification remain pending.
+
 The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.
