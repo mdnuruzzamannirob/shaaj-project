@@ -1,10 +1,10 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
+import { customerAccountCors } from "../../bootstrap/cors.setup.ts";
+import type { SessionConfig } from "../../config/jwt.config.ts";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { createAuthController } from "./auth.controller.ts";
-import {
-  type VerificationDelivery
-} from "./services/email-verification.service.ts";
+import type { VerificationDelivery } from "./services/email-verification.service.ts";
 
 function limitAuthAttempts() {
   return rateLimit({
@@ -16,7 +16,7 @@ function limitAuthAttempts() {
   });
 }
 
-export function createAuthRouter(prisma?: PrismaClient, delivery?: VerificationDelivery): express.Router {
+export function createAuthRouter(prisma?: PrismaClient, delivery?: VerificationDelivery, session?: SessionConfig): express.Router {
   const router = express.Router();
   const json = express.json({ limit: "8kb" });
 
@@ -26,11 +26,13 @@ export function createAuthRouter(prisma?: PrismaClient, delivery?: VerificationD
     next();
   });
 
-  router.post("/register", limitAuthAttempts(), json, controller.register);
+  const browser = customerAccountCors(session);
+  router.options(["/register", "/resend", "/verify"], browser);
+  router.post("/register", browser, limitAuthAttempts(), json, controller.register);
 
-  router.post("/resend", limitAuthAttempts(), json, controller.resendVerification);
+  router.post("/resend", browser, limitAuthAttempts(), json, controller.resendVerification);
 
-  router.post("/verify", limitAuthAttempts(), json, controller.verifyEmail);
+  router.post("/verify", browser, limitAuthAttempts(), json, controller.verifyEmail);
 
   return router;
 }

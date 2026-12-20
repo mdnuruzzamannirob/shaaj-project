@@ -1,4 +1,5 @@
 import express from "express";
+import { publicReadCors } from "../bootstrap/cors.setup.ts";
 import type { CheckoutPolicy } from "../config/checkout.config.ts";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { ImageStorage } from "../infrastructure/storage/interfaces/storage-provider.interface.ts";
@@ -36,15 +37,16 @@ export function mountRoutes(
 ): void {
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
   if (prisma) {
-    app.use("/api/v1/shipping-methods", createShippingMethodsRouter(prisma));
-    app.use("/api/v1/settings", createSettingsRouter(prisma));
-    app.use("/api/v1/locations", createLocationsRouter(prisma));
-    app.use("/api/v1/size-guides", createSizeGuidesRouter(prisma));
-    app.use("/api/v1/collections", createCollectionsRouter(prisma));
-    app.use("/api/v1/products", createProductsRouter(prisma, imageStorage));
-    app.use("/api/v1/search", createSearchRouter(prisma));
-    app.use("/api/v1/banners", createBannersRouter(prisma, imageStorage));
-    app.use("/api/v1/lookbooks", createLookbooksRouter(prisma, imageStorage));
+    const browser = publicReadCors(sessionConfig);
+    app.use("/api/v1/shipping-methods", browser, createShippingMethodsRouter(prisma));
+    app.use("/api/v1/settings", browser, createSettingsRouter(prisma));
+    app.use("/api/v1/locations", browser, createLocationsRouter(prisma));
+    app.use("/api/v1/size-guides", browser, createSizeGuidesRouter(prisma));
+    app.use("/api/v1/collections", browser, createCollectionsRouter(prisma));
+    app.use("/api/v1/products", browser, createProductsRouter(prisma, imageStorage));
+    app.use("/api/v1/search", browser, createSearchRouter(prisma));
+    app.use("/api/v1/banners", browser, createBannersRouter(prisma, imageStorage));
+    app.use("/api/v1/lookbooks", browser, createLookbooksRouter(prisma, imageStorage));
   }
   if (prisma && sessionConfig) {
     app.use("/api/v1/cart", createCartRouter(prisma, sessionConfig));
@@ -58,5 +60,5 @@ export function mountRoutes(
     app.use("/api/v1/me/orders", createCustomerOrdersRouter(prisma, sessionConfig));
     app.use("/api/v1/me", createCustomersRouter(prisma, sessionConfig));
   }
-  app.use("/api/v1/auth", createAuthRouter(prisma, verificationDelivery));
+  app.use("/api/v1/auth", createAuthRouter(prisma, verificationDelivery, sessionConfig));
 }
