@@ -1537,7 +1537,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 - **Validation rules** — Require the customer's session or the scoped guest receipt cookie. A preexisting guest order can exchange its still-valid original cart cookie for a scoped receipt cookie. A receipt cookie grants access only to its own order.
 - **Timeline** — Events are oldest first with ISO 8601 timestamps. Events with the same timestamp are ordered by event ID. Responses use `Cache-Control: no-store`.
-- **Collection** — The `payment` field contains the COD collection for this order or null when no record exists. A pending amount is due. Cancellation voids a pending record. Amounts are integer paisa and use a decimal string if they exceed JSON safe integer range.
+- **Payment** — The `payment` field contains the latest payment for this order or null when no record exists. A pending COD amount is due. Cancellation voids a pending COD record. Amounts are integer paisa and use a decimal string if they exceed JSON safe integer range.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -1656,7 +1656,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports bKash Tokenized Checkout v2 in sandbox mode. Use the stored order total in BDT and require an awaiting-payment order with a live stock hold. Opening the hosted page leaves the order awaiting payment. The response expiry is the order hold deadline. Payment confirmation depends on the next verification task.
+- **Validation rules** — Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports bKash Tokenized Checkout v2 in sandbox mode. Use the stored order total in BDT and require an awaiting-payment order with a live stock hold. Opening the hosted page leaves the order awaiting payment. The response expiry is the order hold deadline. Confirmation follows the bKash callback rules in [API-039](#api-039).
 - **Idempotent?** Yes, supply Idempotency-Key. Replay the same key while the order and hold are eligible. A concurrent initiation in progress or a different key for an existing attempt returns 409. An uncertain Create Payment result enters review before any new attempt.
 
 **Errors**
@@ -1702,6 +1702,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ### API-039
 
 **`POST /payments/{provider}/callback`** — Verify incoming payment.
+
+**Implemented for bKash sandbox** — bKash v2 uses the hosted browser redirect `GET /payments/bkash/callback` with `paymentID`, `status`, and `signature` query parameters. A success redirect must match the saved success callback proof from Create Payment. Failure and cancellation redirects leave the order awaiting payment until its hold expires. The API uses authenticated Execute Payment once, then Query Payment for uncertain outcomes, and compares a completed response with the stored payment reference, order invoice, exact BDT total and transaction reference. A matching active hold becomes a confirmed order in the same transaction. A mismatch requires review and returns 409. A matching late capture goes to review without rebuilding the hold. An unavailable or incomplete verification returns 503. The shopper can read the result on the owned receipt in [API-034](#api-034).
 
 - **Auth / Role** — Verified provider · Provider
 - **Path parameters** — provider

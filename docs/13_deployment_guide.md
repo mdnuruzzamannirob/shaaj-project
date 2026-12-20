@@ -53,6 +53,8 @@
 | PAYMENT_MODE | Server runtime or secret store | Yes |
 | BKASH_APP_KEY, BKASH_APP_SECRET, BKASH_USERNAME, BKASH_PASSWORD | Server runtime or secret store | Yes |
 | BKASH_ENABLED, BKASH_CALLBACK_URL, STOCK_HOLD_SECONDS | Server runtime | Sandbox opt-in, HTTPS callback and hold duration |
+
+Point `BKASH_CALLBACK_URL` at the HTTPS public API path `/api/v1/payments/bkash/callback`. Sandbox attempts created before callback proof was recorded must expire before testing with a newly created attempt.
 | SSLCOMMERZ_STORE_ID, SSLCOMMERZ_STORE_PASSWORD | Server runtime or secret store | Yes |
 | COURIER_CREDENTIALS | Server runtime or secret store | Yes |
 | S3_ENDPOINT, S3_BUCKET | Server runtime or secret store | Yes |
