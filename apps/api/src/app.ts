@@ -1,4 +1,5 @@
 import type { CheckoutPolicy } from "./config/checkout.config.ts";
+import { createCustomerOrdersRouter } from "./modules/orders/customer-orders.routes.ts";
 import { createOrdersRouter } from "./modules/orders/orders.routes.ts";
 import { createCheckoutRouter } from "./modules/checkout/checkout.routes.ts";
 import { createPurchaseReturnsRouter } from "./modules/purchase-returns/purchase-returns.routes.ts";
@@ -141,6 +142,7 @@ export function createApp(
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
     app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));
     app.use("/api/v1/me/wishlist", createWishlistRouter(prisma, sessionConfig));
+    app.use("/api/v1/me/orders", createCustomerOrdersRouter(prisma, sessionConfig));
     app.use("/api/v1/me", createCustomersRouter(prisma, sessionConfig));
     app.get(
       "/api/v1/admin/backup-runs",

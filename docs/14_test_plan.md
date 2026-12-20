@@ -102,7 +102,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-064 | F-03 | Catalog lifecycle | Create draft, add price and photo, publish, edit and archive | Only published garment visible, existing receipt unchanged | High | Not run | — |
 | TC-065 | F-08 | Order total | Quote two units at 50,000 each, discount 5,000, tax 2,000 and shipping 6,000 | Total is 103,000 paisa | High | Not run | — |
 | TC-066 | F-10 | Expired hold | Expire order, then verify a successful callback | Funds enter review and inventory stays free | High | Not run | — |
-| TC-067 | F-09 | Guest isolation | Open receipt number without its cookie | No customer data returned | High | Not run | — |
+| TC-067 | F-09 | Guest isolation | Open receipt number without its cookie | No customer data returned | High | Pass (API integration) | Missing and unrelated proofs are denied. Account history lists only the caller's orders. |
 | TC-068 | F-11 | Successful COD | Receive SKU into quarantine, accept inspection, order, clear risk, pack, hand over, deliver and reconcile COD | One dispatch cost issue per allocated lot and one matched collection | High | Not run | — |
 | TC-069 | F-12 | Size change | Inspect original M, reserve L and dispatch replacement | M restored once, L dispatched once | High | Not run | — |
 | TC-070 | F-01 | Logout | Replay a revoked refresh token | No new session | High | Not run | — |

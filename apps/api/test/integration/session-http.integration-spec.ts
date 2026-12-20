@@ -2775,9 +2775,9 @@ test("wishlist isolates customer favorites, handles retries, and lists visible p
 
 test("checkout quote prices only the owned basket and snapshots eligible delivery", async () => {
   const token = randomUUID();
-  const division = await prisma.location.create({ data: { code: "97", level: "division", name: "Quote division" } });
+  const division = await prisma.location.create({ data: { code: "94", level: "division", name: "Quote division" } });
   const district = await prisma.location.create({
-    data: { code: "9701", level: "district", name: "Quote district", parentId: division.id, parentCode: division.code },
+    data: { code: "9401", level: "district", name: "Quote district", parentId: division.id, parentCode: division.code },
   });
   const zone = await prisma.zone.create({
     data: { name: "Quote zone", active: true, locations: { create: { locationId: division.id } } },
@@ -3017,4 +3017,66 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   expect(couponResults.map(({ status }) => status).sort()).toEqual([200, 409]);
   expect(await prisma.redemption.count({ where: { couponId: coupon.id, status: "committed" } })).toBe(1);
   expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(2);
+
+  const receiptPath = `${path}/${order.id}`;
+  expect(replay.cookies.find((cookie) => cookie?.name === "shaaj_guest_receipt")).toMatchObject({
+    httpOnly: true, secure: true, path: receiptPath,
+  });
+  const cookie = winner.client.jar.get("shaaj_guest_receipt")!;
+  const stranger = browser(webOrigin);
+  expect((await stranger.request(receiptPath, "GET")).response.status).toBe(403);
+  stranger.jar.set("shaaj_guest_cart", winner.client.jar.get("shaaj_guest_cart")!);
+  expect((await stranger.request(receiptPath, "GET")).response.status).toBe(404);
+  await prisma.order.update({ where: { id: order.id }, data: { scopedGuestReceipt: false } });
+  const legacyReceipt = await stranger.request(receiptPath, "GET");
+  expect(legacyReceipt.response.status).toBe(200);
+  expect(legacyReceipt.cookies.find((entry) => entry?.name === "shaaj_guest_receipt")).toMatchObject({ path: receiptPath });
+  await prisma.order.update({ where: { id: order.id }, data: { scopedGuestReceipt: true } });
+
+  winner.client.jar.delete("shaaj_guest_cart");
+  const guestReceipt = await winner.client.request(receiptPath, "GET");
+  expect(guestReceipt.response.status).toBe(200);
+  expect(guestReceipt.response.headers.get("Cache-Control")).toBe("no-store");
+  expect(await guestReceipt.response.json()).toEqual({
+    id: order.id, orderNumber: order.orderNumber, status: "confirmed", total: 25_400,
+    lines: [{ variantId, quantity: 1, unitPrice: 20_000 }], events: [{ status: "confirmed" }], tracking: null,
+  });
+  expect((await stranger.request(`${path}/${randomUUID()}`, "GET")).response.status).toBe(404);
+  const history = "/api/v1/me/orders";
+  expect((await winner.client.request(history, "GET")).response.status).toBe(403);
+
+  const email = `order-${token}@example.test`;
+  await prisma.user.create({
+    data: {
+      email, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: new Date(), passwordHash: await hashPassword(password),
+      customer: { create: { name: "Order customer", phone: address.phone, locale: "en", preferences: {} } },
+    },
+  });
+  const account = browser(webOrigin);
+  const otherAccount = browser(webOrigin);
+  for (const [client, identity] of [[account, email], [otherAccount, customerEmail]] as const) {
+    await client.getCsrf();
+    expect((await client.request("login", "POST", { email: identity, password })).response.status).toBe(200);
+    await client.getCsrf();
+  }
+  expect((await account.request(`/api/v1/cart/items/${variantId}`, "PUT", { quantity: 1 })).response.status).toBe(200);
+  const customerQuote = await account.request("/api/v1/checkout/quotes", "POST", { address, methodId: method.id }, true, randomUUID());
+  expect(customerQuote.response.status).toBe(200);
+  const customerPlacement = await account.request(path, "POST", {
+    quoteId: (await customerQuote.response.json()).id, provider: "cod",
+  }, true, randomUUID());
+  expect(customerPlacement.response.status).toBe(200);
+  const customerOrder = await customerPlacement.response.json();
+  const customerReceiptPath = `${path}/${customerOrder.id}`;
+  expect((await account.request(customerReceiptPath, "GET")).response.status).toBe(200);
+  expect((await otherAccount.request(customerReceiptPath, "GET")).response.status).toBe(404);
+  expect((await otherAccount.request(receiptPath, "GET")).response.status).toBe(404);
+  winner.client.jar.set("shaaj_guest_receipt", cookie);
+  expect((await winner.client.request(customerReceiptPath, "GET")).response.status).toBe(403);
+  const page = await account.request(`${history}?limit=1`, "GET");
+  expect(await page.response.json()).toEqual({
+    items: [{ id: customerOrder.id, orderNumber: customerOrder.orderNumber, status: "confirmed", total: 25_400 }],
+    page: 1, limit: 1, total: 1,
+  });
+  expect(await (await otherAccount.request(history, "GET")).response.json()).toEqual({ items: [], page: 1, limit: 20, total: 0 });
 });

@@ -1434,7 +1434,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 - **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending and an active stock hold. bKash and SSLCommerz remain disabled pending their provider tasks.
-- **Idempotent?** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order.
+- **Idempotent?** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order. Guest placement and replay issue an HttpOnly receipt cookie scoped to that order for 30 days.
 
 **Errors**
 
@@ -1472,7 +1472,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Own orders only.
+- **Validation rules** — Returns only the signed-in customer's orders, newest first. `page` defaults to 1 and `limit` defaults to 20 (maximum 100).
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -1521,7 +1521,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require owner session or scoped order cookie.
+- **Validation rules** — Require the customer's session or the scoped guest receipt cookie. A preexisting guest order can exchange its still-valid original cart cookie for a scoped receipt cookie. A receipt cookie grants access only to its own order.
 - **Idempotent?** Yes, read only.
 
 **Errors**
