@@ -91,7 +91,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-061 | Map zones to service areas and delivery rates | M-4 | F-11 | 1–2 days | Pending | Done ([#95](https://github.com/mdnuruzzamannirob/shaaj-project/pull/95); operational coverage and rates require configuration) |
 | T-062 | Implement guest basket proof and item edits | M-4 | F-07 | 1–2 days | Pending | Done ([#96](https://github.com/mdnuruzzamannirob/shaaj-project/pull/96); sign-in merge follows T-063) |
 | T-063 | Merge lines during sign-in once | M-4 | F-07 | 1–2 days | Pending | Done ([#97](https://github.com/mdnuruzzamannirob/shaaj-project/pull/97)) |
-| T-064 | Build wishlist and size selector | M-4 | F-07 | 1–2 days | Pending | To Do |
+| T-064 | Build wishlist and size selector | M-4 | F-07 | 1–2 days | Pending | Wishlist API implemented ([API-028–030](07_api_documentation.md#api-028)); storefront size selector UI pending |
 | T-065 | Price a basket and show eligible delivery | M-4 | F-08 | 1–2 days | Pending | To Do |
 | T-066 | Add coupon entry and total summary | M-4 | F-08 | 1–2 days | Pending | To Do |
 | T-067 | Test stale quote rejection | M-4 | F-08 | 1–2 days | Pending | To Do |
