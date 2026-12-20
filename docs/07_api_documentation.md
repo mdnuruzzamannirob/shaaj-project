@@ -1418,7 +1418,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```json
 {
   "quoteId": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "provider": "bkash"
+  "provider": "cod"
 }
 ```
 
@@ -1427,14 +1427,14 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "orderNumber": "SH-104",
-  "status": "awaiting_payment",
+  "status": "confirmed",
   "total": 105000,
   "riskStatus": "pending"
 }
 ```
 
-- **Validation rules** — Require owned unexpired quote. Reprice and reserve atomically. COD starts confirmed; evaluate risk on placement and require review clearance before packing. Accepted provider values are cod, bkash and sslcommerz when enabled.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending and an active stock hold. bKash and SSLCommerz remain disabled pending their provider tasks.
+- **Idempotent?** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order.
 
 **Errors**
 
@@ -1442,7 +1442,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Quote expired, stock changed or order state advanced |
+| 409 | CONFLICT | Refresh before retrying | Quote expired, prices or stock changed, order state advanced, or provider unavailable |
+| 503 | UNAVAILABLE | Order placement is unavailable | Checkout policy is unconfigured or invalid |
 
 ### API-033
 
