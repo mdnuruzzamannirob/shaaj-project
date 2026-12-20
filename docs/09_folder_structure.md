@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-20 |
 
 ## 1. Repository Layout
 
@@ -79,11 +79,12 @@ shaaj/
 | --- | --- | --- |
 | apps/web | Locale routes, account pages and checkout | Use the shared API client. Never trust cached totals. |
 | apps/admin | React Router views and staff features | Hide unavailable actions and enforce permissions again on the server. |
-| apps/api/src/modules | Express routers, controllers, Zod schemas, services and repositories by domain | Services own decisions and transactions. |
+| apps/api/src/routes | Route composition for the public, customer and staff HTTP surfaces | Mount module routers under the public API prefix. |
+| apps/api/src/modules | Express routers, controllers, Zod schemas, services and repositories by domain | Implement each responsibility in its existing scaffolded file when that file matches the feature. |
 | apps/api/src/integrations | Courier, storage, communication and payment adapters | Translate provider data at the boundary. |
 | apps/api/src/infrastructure | Prisma, queues, cache, events, mail and backup tooling | Keep business rules in modules; restrict backup and restore to operators. |
 | apps/api/src/common | Shared middleware, error mappers, schemas and validation | Avoid feature dependencies. |
-| apps/api/src/config and bootstrap | Configuration and startup | app.ts assembles the Express application and module routers; server.ts owns Node HTTP startup and shutdown. bootstrap/dependencies.ts wires services and adapters, passport.setup.ts configures auth, and worker.setup.ts configures jobs. Reject invalid configuration before listening. |
+| apps/api/src/config and bootstrap | Configuration and startup | `app.ts` composes HTTP middleware and mounts routes. `bootstrap/dependencies.ts` builds runtime dependencies. `server.ts` starts HTTP, `bootstrap/shutdown.setup.ts` closes the listener and Prisma, and `bootstrap/worker.setup.ts` starts background jobs. Active session configuration lives in `config/jwt.config.ts`. |
 | apps/api/prisma | Schema, enums, models, migrations and seeds | Review migration SQL and keep applied migrations immutable. |
 | apps/api/src/docs and scripts | OpenAPI assembly and export tools | use src/docs and scripts/docs; generated files live under apps/api/docs. |
 | packages | Shared UI, types, validation, client and tooling | Avoid server dependencies in browser bundles. |
@@ -99,6 +100,17 @@ shaaj/
 | `apps/api/src/modules/health/admin-backup-runs.controller.ts` | Read-only admin HTTP controller | Exposes read-only GET /admin/backup-runs with backup.read permission. No backup download or restore action. |
 | `apps/api/src/modules/health/schemas/filter-backup-runs.schema.ts` | Request validation | Validates backup-history filtering and pagination. |
 | `apps/api/src/modules/health/dto/backup-run-response.dto.ts` | Response contract | Defines safe backup-run response metadata only. |
+
+### API module responsibilities
+
+- Use `*.routes.ts` for paths, HTTP methods, middleware composition and controller registration.
+- Use `*.controller.ts` to parse request data with schemas, invoke a service or read repository, and translate results into HTTP responses. Keep permission middleware and body parser limits attached to the corresponding route.
+- Use feature services for business decisions, provider orchestration and transaction boundaries. Pass the same Prisma transaction client into repository operations that participate in that transaction.
+- Use repositories for record selection, persistence and SQL. Keep Prisma queries outside routers and controllers. Use DTOs or mappers for shared response projections.
+- Use the existing `admin-*.routes.ts` and admin controllers for staff commands when the scaffold separates those endpoints. Categories and attributes own their routes, controllers and queries alongside the related product and variant modules.
+- Coordinate audited catalog mutations in `modules/catalog/catalog-write.service.ts`. Product, category, size-guide and attribute services own their domain write rules.
+
+The API boundary test checks mounted module source files for inline resource handlers and direct database member access from the HTTP layer. Use integration tests to verify request and response behavior after moving code between layers.
 
 ## 3. Naming Conventions
 

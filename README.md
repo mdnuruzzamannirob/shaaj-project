@@ -4,7 +4,7 @@ A bilingual online apparel store and staff workspace for an inventory-led brand 
 
 [API documentation](docs/07_api_documentation.md) · [Design documents](docs/00_INDEX.md)
 
-The workspace has development scripts for the Express API, Next.js storefront and Vite admin. Business features and frontend pages are still scaffold placeholders.
+The workspace has development scripts for the Express API, Next.js storefront and Vite admin. The API implements customer sessions, catalog, procurement and inventory, cart and checkout, and COD order placement. The [roadmap](docs/10_task_board_roadmap.md) tracks remaining backend and storefront work.
 
 ## Features
 
@@ -201,7 +201,7 @@ Planned workspace commands.
 
 ## Testing
 
-Use the [test plan](docs/14_test_plan.md) and isolated data. No suite has run yet. Include inspection, supplier credits, exact financial postings, privacy isolation and backup recovery.
+Use the [test plan](docs/14_test_plan.md) for acceptance coverage and recorded results. The API integration suite runs against isolated PostgreSQL and Redis instances provisioned by the project test script.
 
 Use Supertest against the Express app returned from app.ts; avoid binding server.ts for unit and HTTP integration tests.
 
