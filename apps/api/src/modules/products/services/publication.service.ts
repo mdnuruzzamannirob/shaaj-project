@@ -1,6 +1,6 @@
 import type { Prisma } from "../../../generated/prisma/client.ts";
+import { CatalogWriteError } from "../../catalog/catalog-write-error.ts";
 import { publishedBy } from "../../collections/collections.service.ts";
-import { CatalogWriteError } from "../catalog-write-error.ts";
 
 export async function requirePricedVariant(transaction: Prisma.TransactionClient, productId: string): Promise<void> {
   const variant = await transaction.variant.findFirst({

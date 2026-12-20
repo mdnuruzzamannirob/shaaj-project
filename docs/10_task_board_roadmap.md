@@ -63,7 +63,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-033 | Apply tax and campaign rules to test fixtures | M-2 | F-13 | 1–2 days | Pending | Review (fixtures) |
 | T-034 | Index localized product names | M-2 | F-04 | 1–2 days | Pending | Review |
 | T-035 | Implement variant-aware filters and suggestions | M-2 | F-04 | 1–2 days | Pending | Done ([#75](https://github.com/mdnuruzzamannirob/shaaj-project/pull/75) and [#80](https://github.com/mdnuruzzamannirob/shaaj-project/pull/80) for sellable availability) |
-| T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | To Do (best-seller ranking awaits T-068, [sale and arrivals merged](https://github.com/mdnuruzzamannirob/shaaj-project/pull/76)) |
+| T-036 | Add sale, arrival and popularity listings | M-2 | F-04 | 1–2 days | Pending | Done ([sale, arrivals and delivered-unit ranking](07_api_documentation.md#api-019)) |
 | T-037 | Build locale routes and switchable themes | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-038 | Publish policy and support pages | M-2 | F-19 | 1–2 days | Pending | To Do |
 | T-039 | Generate public metadata and sitemap | M-2 | F-19 | 1–2 days | Pending | To Do |
@@ -94,7 +94,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-064 | Build wishlist and size selector | M-4 | F-07 | 1–2 days | Pending | Wishlist API implemented ([API-028–030](07_api_documentation.md#api-028)); storefront size selector UI pending |
 | T-065 | Price a basket and show eligible delivery | M-4 | F-08 | 1–2 days | Pending | Quote and delivery API implemented ([API-031](07_api_documentation.md#api-031)); checkout UI pending |
 | T-066 | Add coupon entry and total summary | M-4 | F-08 | 1–2 days | Pending | Coupon and totals API implemented ([API-031](07_api_documentation.md#api-031)); storefront entry and summary UI pending |
-| T-067 | Test stale quote rejection | M-4 | F-08 | 1–2 days | Pending | Transactional quote validation tested in PostgreSQL; order route wiring follows T-068 |
+| T-067 | Test stale quote rejection | M-4 | F-08 | 1–2 days | Pending | Done (quote freshness tested in PostgreSQL and through [order placement](07_api_documentation.md#api-032)) |
 | T-068 | Create order, snapshots and holds together | M-4 | F-09 | 1–2 days | Pending | Done ([COD order placement](07_api_documentation.md#api-032)); online providers and risk rules follow their tasks |
 | T-069 | Protect guest receipts and account history | M-4 | F-09 | 1–2 days | Pending | Done ([API-033–034](07_api_documentation.md#api-033)) |
 | T-070 | Render invoice and order timeline | M-4 | F-09 | 1–2 days | Pending | To Do |

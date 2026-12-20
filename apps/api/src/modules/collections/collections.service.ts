@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.ts";
-import { CatalogWriteError } from "../products/catalog-write-error.ts";
+import { CatalogWriteError } from "../catalog/catalog-write-error.ts";
 import type { collectionInput } from "./schemas/create-collection.schema.ts";
 
 export function publishedBy(now: Date): Prisma.ProductWhereInput {

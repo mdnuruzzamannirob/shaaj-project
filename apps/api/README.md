@@ -10,6 +10,6 @@ Express.js on Node.js is the backend for the storefront and staff application.
 
 ## Entry points
 
-app.ts assembles the Express application and module routers; server.ts owns Node HTTP startup and shutdown. bootstrap/dependencies.ts wires services and adapters, passport.setup.ts configures auth, and worker.setup.ts configures jobs.
+`src/app.ts` composes Express middleware. `src/routes/index.ts` and `src/routes/admin.routes.ts` mount the public, customer and staff module routers. `src/bootstrap/dependencies.ts` builds the runtime dependencies used by `src/server.ts`. `src/bootstrap/worker.setup.ts` is the stock hold worker entry point.
 
-The API is a scaffold. Implement package scripts, configuration, modules and migrations before attempting a build or deployment.
+Implemented routes are documented in the [API contract](../../docs/07_api_documentation.md), with delivery status in the [task board](../../docs/10_task_board_roadmap.md). Follow the [module responsibilities](../../docs/09_folder_structure.md#api-module-responsibilities) when extending a feature.

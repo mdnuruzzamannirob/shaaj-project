@@ -1,19 +1,7 @@
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 import { productNameMatches } from "../products/repositories/product-name.repository.ts";
 
-type SearchFilters = {
-  q: string;
-  listing?: "sale" | "new-arrivals";
-  available?: boolean;
-  size?: string;
-  color?: string;
-  category?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  sort: "newest" | "price-asc" | "price-desc";
-  page: number;
-  limit: number;
-};
+import type { SearchProductsQuery } from "./schemas/search-products.schema.ts";
 
 type Result = { id: string; slug: string; names: Prisma.JsonValue; price: bigint };
 type Suggestion = { slug: string; names: Prisma.JsonValue };
@@ -26,10 +14,23 @@ const order = {
   newest: Prisma.sql`published_at DESC, slug ASC`,
   "price-asc": Prisma.sql`price ASC, slug ASC`,
   "price-desc": Prisma.sql`price DESC, slug ASC`,
+  sales: Prisma.sql`units_sold DESC, published_at DESC, slug ASC`,
 };
 
-export async function searchProducts(prisma: PrismaClient, filters: SearchFilters) {
-  const { q, listing, available, size, color, category, minPrice, maxPrice, sort, page, limit } = filters;
+export async function searchProducts(prisma: PrismaClient, filters: SearchProductsQuery) {
+  const { q, listing, available, size, color, category, minPrice, maxPrice, page, limit } = filters;
+  const sort = filters.sort ?? (listing === "best-sellers" ? "sales" : "newest");
+  const ranksSales = sort === "sales";
+  const salesColumn = ranksSales ? Prisma.sql`, SUM(sales.units) AS units_sold` : Prisma.empty;
+  const salesJoin = ranksSales ? Prisma.sql`
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(SUM(ol.quantity), 0) AS units
+      FROM order_lines AS ol
+      JOIN orders AS o ON o.id = ol.order_id AND o.status = 'delivered' AND o.quote_id IS NOT NULL
+      WHERE ol.variant_id = v.id
+    ) AS sales
+  ` : Prisma.empty;
+  const salesMatch = listing === "best-sellers" ? Prisma.sql`HAVING SUM(sales.units) > 0` : Prisma.empty;
   const name = q ? Prisma.sql`AND ${productNameMatches(q)}` : Prisma.empty;
   const sizeMatch = size ? Prisma.sql`AND lower(normalize(v.options->>'size')) = lower(${size.normalize("NFC")})` : Prisma.empty;
   const colorMatch = color ? Prisma.sql`AND lower(normalize(v.options->>'color')) = lower(${color.normalize("NFC")})` : Prisma.empty;
@@ -51,7 +52,7 @@ export async function searchProducts(prisma: PrismaClient, filters: SearchFilter
   const saleMatch = listing === "sale" ? Prisma.sql`AND sale_window.on_sale` : Prisma.empty;
 
   const candidates = Prisma.sql`
-    SELECT p.id, p.slug, p.names, p.published_at, min(amount.price) AS price
+    SELECT p.id, p.slug, p.names, p.published_at, min(amount.price) AS price ${salesColumn}
     FROM products AS p
     JOIN variants AS v ON v.product_id = p.id AND v.active
     JOIN prices AS pr ON pr.variant_id = v.id
@@ -62,8 +63,10 @@ export async function searchProducts(prisma: PrismaClient, filters: SearchFilter
     CROSS JOIN LATERAL (
       SELECT CASE WHEN sale_window.on_sale THEN pr.sale ELSE pr.regular END AS price
     ) AS amount
+    ${salesJoin}
     WHERE ${visible} ${name} ${categoryMatch} ${sizeMatch} ${colorMatch} ${minimum} ${maximum} ${saleMatch} ${availabilityMatch}
     GROUP BY p.id
+    ${salesMatch}
   `;
 
   const [count, items] = await prisma.$transaction([

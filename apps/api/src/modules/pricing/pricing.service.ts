@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.ts";
-import { CatalogWriteError } from "../products/catalog-write-error.ts";
+import { CatalogWriteError } from "../catalog/catalog-write-error.ts";
 import type { priceBatchInput } from "./schemas/bulk-update-prices.schema.ts";
 import type { priceInput } from "./schemas/update-price.schema.ts";
 

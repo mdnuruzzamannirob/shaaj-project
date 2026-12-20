@@ -1,6 +1,9 @@
 import type { RequestHandler } from "express";
 import { z } from "zod";
+import { searchablePagination } from "../../common/schemas/pagination.schema.ts";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
+import { findRoleRecord, listRoleRecords } from "./roles.repository.ts";
+
 import { emailSchema } from "../auth/schemas/register.schema.ts";
 import { type AccessMutation, mutateStaffAccess, StaffAccessError } from "./roles.service.ts";
 
@@ -45,4 +48,49 @@ export function updateStaffAccess(
       response.status(error.status).json(errorBody[error.status]);
     }
   };
+}
+
+const invalid = { error: { code: "INVALID_INPUT", message: "Check request fields" } };
+
+const missing = { error: { code: "NOT_FOUND", message: "Record unavailable" } };
+
+function roleResponse(role: {
+  id: string;
+  name: string;
+  permissions: { permission: { code: string } }[];
+}) {
+  return { id: role.id, name: role.name, permissions: role.permissions.map(({ permission }) => permission.code).sort() };
+}
+
+export function createRolesController(prisma: PrismaClient) {
+  const listRoles: RequestHandler = async (request, response) => {
+    const query = searchablePagination.safeParse(request.query);
+    if (!query.success) {
+      response.status(400).json(invalid);
+      return;
+    }
+
+    const { page, limit, q } = query.data;
+    const where = { name: { contains: q, mode: "insensitive" as const } };
+    const [total, items] = await listRoleRecords(prisma, where, page, limit);
+    response.json({ items: items.map(roleResponse), total, page, limit });
+  };
+
+  const getRole: RequestHandler = async (request, response) => {
+    const id = z.uuid().safeParse(request.params.id);
+    if (!id.success) {
+      response.status(400).json(invalid);
+      return;
+    }
+
+    const role = await findRoleRecord(prisma, id.data);
+    if (!role) {
+      response.status(404).json(missing);
+      return;
+    }
+
+    response.json(roleResponse(role));
+  };
+
+  return { listRoles, getRole };
 }

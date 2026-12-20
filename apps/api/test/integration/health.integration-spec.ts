@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createApp } from "../../src/app.ts";
 import type { ReadinessConfig } from "../../src/modules/health/health.routes.ts";
 
@@ -57,4 +57,18 @@ test.each([
     expect(live.status).toBe(200);
     expect(await live.json()).toEqual({ ok: true });
   });
+});
+
+test("an unreachable readiness dependency does not emit its address in Redis logs", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await probe({ databaseUrl, redisUrl: "redis://127.0.0.1:1", token }, async (base) => {
+      const ready = await fetch(`${base}/ready`, { headers: { authorization } });
+      expect(ready.status).toBe(503);
+      await ready.json();
+    });
+    expect(log).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
 });

@@ -8,6 +8,8 @@ export async function checkRedis(connectionString: string): Promise<void> {
     lazyConnect: true,
     retryStrategy: () => null,
   });
+  // Readiness handles rejected commands without logging the dependency address.
+  redis.on("error", () => {});
 
   try {
     await redis.connect();

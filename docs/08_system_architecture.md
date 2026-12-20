@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-20 |
 
 ## 1. Context Diagram
 
@@ -52,6 +52,8 @@ flowchart TD
 Express route and middleware → Zod request validation → controller → service → repository or provider adapter → centralized error middleware.
 
 Business services, repositories, transactions and integration contracts remain shared design boundaries. Readiness uses application health endpoints backed by PostgreSQL and Redis checks.
+
+The app composes middleware in `apps/api/src/app.ts`. The route composition files mount domain routers and the staff preflight handler. Controllers translate HTTP input and output. Services coordinate business operations such as quote validation, order placement and catalog mutation. Repositories perform the underlying reads and writes inside the caller's transaction when required.
 
 ## 3. Key Sequence Diagrams
 

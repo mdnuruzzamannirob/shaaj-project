@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.ts";
-import { CatalogWriteError } from "../products/catalog-write-error.ts";
+import { CatalogWriteError } from "../catalog/catalog-write-error.ts";
 import { publicProduct } from "../products/services/publication.service.ts";
 import type { lookbookInput } from "./schemas/lookbook.schema.ts";
 

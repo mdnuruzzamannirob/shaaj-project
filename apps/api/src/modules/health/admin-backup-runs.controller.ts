@@ -1,23 +1,8 @@
 import type { RequestHandler } from "express";
-import { z } from "zod";
-import { searchablePagination } from "../../common/schemas/pagination.schema.ts";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
-
-const dateFilter = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
-const dateLength = 10;
-const dayMs = 24 * 60 * 60 * 1000;
-
-const runQuery = searchablePagination.omit({ q: true }).extend({
-  kind: z.enum(["backup", "restore_drill"]).optional(),
-  status: z.enum(["running", "completed", "verified", "failed"]).optional(),
-  from: dateFilter.optional(),
-  to: dateFilter.optional(),
-});
-
-function rangeStart(date?: string): Date | undefined {
-  if (!date) return;
-  return new Date(date.length === dateLength ? `${date}T00:00:00+06:00` : date);
-}
+import { listBackupRunRecords } from "../../infrastructure/backup/backup-run.repository.ts";
+import { backupRunPage } from "./dto/backup-run-response.dto.ts";
+import { dateLength, dayMs, rangeStart, runQuery } from "./schemas/filter-backup-runs.schema.ts";
 
 export function listBackupRuns(prisma: PrismaClient): RequestHandler {
   return async (request, response) => {
@@ -44,17 +29,8 @@ export function listBackupRuns(prisma: PrismaClient): RequestHandler {
       startedAt: { gte: start, lt: exclusiveEnd, lte: dateOnlyEnd ? undefined : end },
     };
     try {
-      const [total, items] = await prisma.$transaction([
-        prisma.backupRun.count({ where }),
-        prisma.backupRun.findMany({
-          where,
-          select: { id: true, kind: true, status: true, completedAt: true },
-          orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-          skip: (page - 1) * limit,
-          take: limit,
-        }),
-      ]);
-      response.json({ items, page, limit, total });
+      const [total, items] = await listBackupRunRecords(prisma, where, page, limit);
+      response.json(backupRunPage(items, page, limit, total));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientInitializationError) {
         response.status(503).json({ error: { code: "UNAVAILABLE", message: "Service unavailable" } });
