@@ -1,0 +1,153 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { parseSetCookie } from "cookie";
+import { expect, test } from "vitest";
+import { createApp } from "../../src/app.ts";
+import { loadCheckoutPolicy } from "../../src/config/checkout.config.ts";
+import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
+import { createBkashProvider } from "../../src/integrations/payment/bkash/bkash.provider.ts";
+
+const connectionString = process.env.TEST_DATABASE_URL;
+if (!connectionString || new URL(connectionString).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
+
+test("bKash sandbox opens one hosted session per live owned hold using the frozen BDT total", async () => {
+  const prisma = createPrismaClient(connectionString);
+  const token = randomUUID();
+  const origin = "https://checkout.example.test";
+  const callbackUrl = "https://callback.example.test/bkash";
+  const hostedUrl = "https://sandbox.payment.bkash.com/?paymentId=fixture-payment";
+  const calls: string[] = [];
+  let mismatch = false;
+  const bkash = createBkashProvider({
+    username: "fixture-user", password: "fixture-password", appKey: "fixture-key", appSecret: "fixture-secret", callbackUrl,
+  }, async (input, init) => {
+    const url = new URL(String(input));
+    expect(url.origin).toBe("https://tokenized.sandbox.bka.sh");
+    expect(init?.method).toBe("POST");
+    expect(init?.redirect).toBe("error");
+    calls.push(url.pathname);
+    const headers = new Headers(init?.headers);
+    const body = JSON.parse(String(init?.body));
+    if (url.pathname.endsWith("/auth/grant-token")) {
+      expect(headers.get("username")).toBe("fixture-user");
+      expect(body).toEqual({ app_key: "fixture-key", app_secret: "fixture-secret" });
+      return Response.json({ id_token: "fixture-token", refresh_token: "fixture-refresh", expires_in: "3600" });
+    }
+    expect(url.pathname).toBe("/v2/tokenized-checkout/payment/create");
+    expect(headers.get("authorization")).toBe("fixture-token");
+    expect(headers.get("x-app-key")).toBe("fixture-key");
+    expect(body).toEqual({
+      payerReference: expect.any(String), callbackURL: callbackUrl, amount: "27.46", currency: "BDT",
+      intent: "sale", merchantInvoiceNumber: expect.any(String),
+    });
+    return Response.json({
+      paymentId: "fixture-payment", bkashURL: hostedUrl, amount: mismatch ? "27.47" : "27.46", currency: "BDT",
+      merchantInvoiceNumber: body.merchantInvoiceNumber, transactionStatus: "Initiated",
+    });
+  });
+  const policy = loadCheckoutPolicy({
+    CHECKOUT_TAX_RATE_BP: "200", CHECKOUT_TAX_ROUNDING: "half-up", CHECKOUT_COD_MAX_PAISA: "2000",
+  })!;
+  const app = createApp(prisma, undefined, {
+    origins: new Map([[origin, "CUSTOMER"]]), key: randomBytes(32), secureCookies: false,
+  }, undefined, undefined, { ...policy, bkashHoldSeconds: 600 }, bkash);
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
+
+  function guest() {
+    const cookies = new Map<string, string>();
+    let csrf: string | undefined;
+    async function request(path: string, method: string, body?: object, key?: string, useCsrf = true) {
+      const headers = new Headers({ Origin: origin });
+      headers.set("Cookie", [...cookies].map(([name, value]) => `${name}=${value}`).join("; "));
+      if (csrf && useCsrf) headers.set("X-CSRF-Token", csrf);
+      if (key) headers.set("Idempotency-Key", key);
+      if (body) headers.set("Content-Type", "application/json");
+      const response = await fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
+      for (const header of response.headers.getSetCookie()) {
+        const cookie = parseSetCookie(header);
+        if (cookie?.value) cookies.set(cookie.name, cookie.value);
+      }
+      return response;
+    }
+    return {
+      request,
+      async initialize() { csrf = (await (await request("/auth/csrf", "GET")).json()).csrfToken; },
+    };
+  }
+
+  try {
+    const location = await prisma.location.create({ data: { code: "91", level: "division", name: "bKash fixture" } });
+    const method = await prisma.shippingMethod.create({
+      data: { name: "bKash fixture", carrier: "Manual", fee: 700n, active: true,
+        zone: { create: { name: "bKash fixture", active: true, locations: { create: { locationId: location.id } } } } },
+    });
+    const media = await prisma.media.create({
+      data: { objectKey: `bkash/${token}`, mime: "image/webp", bytes: 10, altText: "Shirt", variants: [] },
+    });
+    const product = await prisma.product.create({
+      data: { slug: `bkash-${token}`, status: "published", publishedAt: new Date(), names: { en: "Shirt" },
+        descriptions: {}, details: {}, media: { create: { mediaId: media.id, position: 1 } },
+        variants: { create: { sku: `BKASH-${token.toUpperCase()}`, options: { size: "M", color: "Blue" },
+          price: { create: { regular: 2006n } } } } },
+      select: { variants: { select: { id: true } } },
+    });
+    const variantId = product.variants[0].id;
+    const warehouse = await prisma.warehouse.create({ data: { code: `BKASH-${token}`, name: "bKash fixture", active: true } });
+    const stock = await prisma.stock.create({ data: { variantId, warehouseId: warehouse.id, onHand: 2 } });
+    const address = { locationId: location.id, recipient: "Asha", street: "Road 4", phone: "+8801700000000" };
+    async function place(client: ReturnType<typeof guest>) {
+      await client.initialize();
+      expect((await client.request(`/cart/items/${variantId}`, "PUT", { quantity: 1 })).status).toBe(200);
+      const quote = await client.request("/checkout/quotes", "POST", { address, methodId: method.id }, randomUUID());
+      expect(quote.status).toBe(200);
+      const priced = await quote.json();
+      expect(priced).toMatchObject({ methods: ["bkash"], total: 2746 });
+      const placed = await client.request("/orders", "POST", { quoteId: priced.id, provider: "bkash" }, randomUUID());
+      expect(placed.status).toBe(200);
+      const order = await placed.json();
+      expect(order).toMatchObject({ status: "awaiting_payment", total: 2746 });
+      return { orderId: order.id as string, provider: "bkash" };
+    }
+
+    const shopper = guest();
+    const stranger = guest();
+    const request = await place(shopper);
+    const differentOrder = await place(stranger);
+    const key = randomUUID();
+    const init = "/payments/init";
+    expect((await shopper.request(init, "POST", request, key, false)).status).toBe(403);
+    expect((await stranger.request(init, "POST", request, key)).status).toBe(409);
+    expect(calls).toEqual([]);
+
+    await prisma.price.update({ where: { variantId }, data: { regular: 12_000n } });
+    const concurrent = await Promise.all([1, 2].map(() => shopper.request(init, "POST", request, key)));
+    expect(concurrent.some(({ status }) => status === 200)).toBe(true);
+    expect(concurrent.every(({ status }) => status === 200 || status === 409)).toBe(true);
+    const opened = await concurrent.find(({ status }) => status === 200)!.json();
+    expect(opened).toEqual({ id: expect.any(String), url: hostedUrl, expiresAt: expect.any(String) });
+    const replay = await shopper.request(init, "POST", request, key);
+    expect(await replay.json()).toEqual(opened);
+    expect((await shopper.request(init, "POST", request, randomUUID())).status).toBe(409);
+    expect(calls).toEqual(["/v2/tokenized-checkout/auth/grant-token", "/v2/tokenized-checkout/payment/create"]);
+    expect(await prisma.payment.findMany({
+      where: { orderId: request.orderId },
+      select: { id: true, amount: true, status: true, reference: true, verifiedAt: true, collectedAt: true },
+    })).toEqual([{ id: opened.id, amount: 2746n, status: "pending", reference: "fixture-payment", verifiedAt: null, collectedAt: null }]);
+
+    mismatch = true;
+    expect((await stranger.request(init, "POST", differentOrder, randomUUID())).status).toBe(503);
+    expect((await prisma.payment.findFirstOrThrow({ where: { orderId: differentOrder.orderId } })).status).toBe("review");
+    expect((await stranger.request(init, "POST", differentOrder, randomUUID())).status).toBe(409);
+    expect(calls).toHaveLength(3);
+
+    await prisma.order.update({ where: { id: request.orderId }, data: { status: "expired", expiresAt: null } });
+    expect((await shopper.request(init, "POST", request, key)).status).toBe(409);
+    expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(2);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await prisma.$disconnect();
+  }
+});
