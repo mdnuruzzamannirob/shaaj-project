@@ -98,7 +98,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-060 | F-01 | Incorrect password | Sign in with a known email and incorrect secret | Generic rejection and no session | High | Not run | — |
 | TC-061 | F-07 | Basket lifecycle | Add one M, change to two and remove | Subtotal changes and basket returns to empty | High | Not run | — |
 | TC-062 | F-10 | Cancelled gateway | Cancel hosted checkout and return to cart | No paid status or dispatch and hold expires once | High | Not run | — |
-| TC-063 | F-09 | Another buyer | Request customer B’s order as customer A | No order data returned | High | Not run | — |
+| TC-063 | F-09 | Another buyer | Request customer B’s order as customer A | No order data returned | High | Pass (API integration) | Receipt and invoice reads return 404 for a different signed-in buyer. |
 | TC-064 | F-03 | Catalog lifecycle | Create draft, add price and photo, publish, edit and archive | Only published garment visible, existing receipt unchanged | High | Not run | — |
 | TC-065 | F-08 | Order total | Quote two units at 50,000 each, discount 5,000, tax 2,000 and shipping 6,000 | Total is 103,000 paisa | High | Not run | — |
 | TC-066 | F-10 | Expired hold | Expire order, then verify a successful callback | Funds enter review and inventory stays free | High | Not run | — |
@@ -156,5 +156,7 @@ All high-priority cases must pass. Reconcile inventory count and cost, supplier 
 | 88 | 0 | 0 | 0 | — | Unassigned |
 
 The table above is the release acceptance checklist. The [backend delivery audit](16_backend_delivery_audit.md) records automated evidence for implemented tasks. Some checklist cases also require storefront, provider or operational verification.
+
+T-070 API integration covers legacy guest invoice access, the `orders.read` grant, timestamp ordering, and pricing and address snapshots after source records change. Pending or cancelled orders and incomplete snapshots do not produce invoices. Storefront and staff rendering remain pending.
 
 The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.
