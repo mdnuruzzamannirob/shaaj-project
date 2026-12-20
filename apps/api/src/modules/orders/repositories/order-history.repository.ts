@@ -1,6 +1,16 @@
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 
-export const summary = { id: true, number: true, status: true, total: true } as const;
+const summary = { id: true, number: true, status: true, total: true } as const;
+
+const lines = {
+  orderBy: { id: "asc" },
+  select: { variantId: true, quantity: true, unitPrice: true },
+} as const;
+
+const timeline = {
+  select: { status: true, createdAt: true },
+  orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+} satisfies Prisma.Order$eventsArgs;
 
 export function listOrderHistoryRecords(prisma: PrismaClient, customerId: string, page: number, limit: number) {
   const where = { customerId, quoteId: { not: null } };
@@ -18,15 +28,35 @@ export function findOwnedOrderReceipt(prisma: PrismaClient, id: string, ownershi
     where: { id, quoteId: { not: null }, OR: ownership },
     select: {
       ...summary, scopedGuestReceipt: true, guestHash: true,
-      lines: {
-        orderBy: { id: "asc" },
-        select: { variantId: true, quantity: true, unitPrice: true },
-      },
-      events: { select: { status: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+      lines,
+      events: timeline,
       shipments: {
         where: { tracking: { not: null } }, select: { tracking: true },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 1,
       },
+    },
+  });
+}
+
+export function findStaffOrderDetail(prisma: PrismaClient, id: string) {
+  return prisma.order.findFirst({
+    where: { id, quoteId: { not: null } },
+    select: { ...summary, address: true, lines, events: timeline },
+  });
+}
+
+export function findOrderInvoice(
+  prisma: PrismaClient, id: string, eligibleStatuses: string[], access: "staff" | Prisma.OrderWhereInput[],
+) {
+  return prisma.order.findFirst({
+    where: {
+      id, quoteId: { not: null }, status: { in: eligibleStatuses },
+      ...(access === "staff" ? {} : { OR: access }),
+    },
+    select: {
+      number: true, guestHash: true, scopedGuestReceipt: true, address: true,
+      subtotal: true, discount: true, tax: true, shipping: true, total: true,
+      lines: { ...lines, select: { ...lines.select, name: true, sku: true } },
     },
   });
 }

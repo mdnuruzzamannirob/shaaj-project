@@ -4,19 +4,16 @@ import { z } from "zod";
 import { hasValidCsrfProof } from "../../../common/middleware/csrf.middleware.ts";
 import type { CheckoutPolicy } from "../../../config/checkout.config.ts";
 import type { SessionConfig } from "../../../config/jwt.config.ts";
-import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
-import { readAccessSession } from "../../auth/services/token.service.ts";
-import { guestCookieName, guestProofHash, guestProofPattern } from "../../cart/cart-merge.service.ts";
+import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { CartError, ownerFor } from "../../cart/cart-owner.ts";
 import { QuoteError } from "../../checkout/services/checkout.service.ts";
 import { StockReservationError } from "../../inventory/services/stock-reservation.service.ts";
 import { placeOrderInput } from "../schemas/create-order.schema.ts";
-import { orderPagination } from "../schemas/filter-orders.schema.ts";
-import { guestReceiptCookie, receiptMaxAge, signGuestReceipt, verifyGuestReceipt } from "../services/guest-receipt.service.ts";
+import { orderIdSchema, orderPagination } from "../schemas/filter-orders.schema.ts";
+import { guestReceiptCookie, receiptMaxAge, signGuestReceipt } from "../services/guest-receipt.service.ts";
+import { readOrderInvoice } from "../services/order-invoice.service.ts";
 import { placeOrder } from "../services/order-placement.service.ts";
-import { readOrderReceipt } from "../services/order-query.service.ts";
-
-import { listCustomerOrders } from "../services/order-query.service.ts";
+import { listCustomerOrders, readOrderReceipt, readShopperOrderOwnership } from "../services/order-query.service.ts";
 
 const denied = { error: { code: "ACCESS_DENIED", message: "Access denied" } };
 
@@ -61,8 +58,6 @@ const errors = {
   409: { error: { code: "CONFLICT", message: "Refresh before retrying" } },
   503: { error: { code: "UNAVAILABLE", message: "Order placement is unavailable" } },
 };
-
-const orderIdSchema = z.uuid().transform((value) => value.toLowerCase());
 
 const orderResultId = z.object({ id: orderIdSchema });
 
@@ -113,7 +108,7 @@ export function createOrdersController(prisma: PrismaClient, config: SessionConf
     }
   };
 
-  const getReceipt: RequestHandler = async (request, response) => {
+  const readOwnedOrder = (read: typeof readOrderReceipt | typeof readOrderInvoice): RequestHandler => async (request, response) => {
     const id = orderIdSchema.safeParse(request.params.id);
     if (!id.success) {
       response.status(400).json(errors[400]);
@@ -121,32 +116,19 @@ export function createOrdersController(prisma: PrismaClient, config: SessionConf
     }
 
     const cookies = parseCookie(request.get("cookie") ?? "");
-    const ownership: Prisma.OrderWhereInput[] = [];
-    const token = cookies.shaaj_customer_access;
-    const session = token ? await readAccessSession(prisma, config.key, token, "CUSTOMER") : null;
-    if (session) ownership.push({ customer: { userId: session.userId } });
-    if (await verifyGuestReceipt(cookies[guestReceiptCookie], config, id.data)) {
-      ownership.push({ guestHash: { not: null } });
-    }
-    const cartProof = cookies[guestCookieName];
-    if (cartProof && guestProofPattern.test(cartProof)) {
-      ownership.push({
-        guestHash: guestProofHash(cartProof), scopedGuestReceipt: false,
-        quote: { cart: { guestExpiresAt: { gt: new Date() } } },
-      });
-    }
+    const ownership = await readShopperOrderOwnership(prisma, config, id.data, cookies);
     if (!ownership.length) {
       response.status(403).json(errors[403]);
       return;
     }
-    const result = await readOrderReceipt(prisma, id.data, ownership);
+    const result = await read(prisma, id.data, ownership);
     if (!result) {
       response.status(404).json(errors[404]);
       return;
     }
     if (result.legacyGuest) await issueGuestReceipt(response, config, id.data);
-    response.json(result.receipt);
+    response.json(result.body);
   };
 
-  return { place, getReceipt };
+  return { place, getReceipt: readOwnedOrder(readOrderReceipt), getInvoice: readOwnedOrder(readOrderInvoice) };
 }
