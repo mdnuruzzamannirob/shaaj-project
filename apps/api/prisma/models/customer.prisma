@@ -12,6 +12,7 @@ model Customer {
   carts       Cart[]
   cartMerges  CartMerge[]
   wishlist    Wishlist[]
+  orders      Order[]
 
   @@map("customers")
 }

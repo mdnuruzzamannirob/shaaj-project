@@ -12,6 +12,8 @@ model Quote {
   method    ShippingMethod @relation(fields: [methodId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   coupon    Coupon?        @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  order     Order?
+
   @@index([cartId])
   @@index([methodId])
   @@index([couponId])
