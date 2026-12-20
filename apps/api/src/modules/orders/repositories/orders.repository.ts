@@ -18,11 +18,15 @@ export function writeOrderSnapshot(tx: Prisma.TransactionClient, data: Prisma.Or
 
 export async function recordPlacedOrder(
   tx: Prisma.TransactionClient, orderId: string, cartId: string, couponId: string | null,
+  status: "confirmed" | "awaiting_payment",
 ) {
   if (couponId) {
     await tx.redemption.create({ data: { couponId, orderId, status: "committed" } });
   }
-  await tx.orderEvent.create({ data: { orderId, status: "confirmed", reason: "Placed with cash on delivery" } });
+  if (status === "awaiting_payment") await tx.order.update({ where: { id: orderId }, data: { status } });
+  await tx.orderEvent.create({
+    data: { orderId, status, reason: status === "confirmed" ? "Placed with cash on delivery" : "Waiting for payment" },
+  });
   await tx.cart.update({ where: { id: cartId }, data: { status: "converted" } });
 }
 

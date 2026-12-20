@@ -70,9 +70,10 @@ async function priceQuote(
     taxRateBp: policy.taxRateBp, rounding: policy.rounding, at,
     campaign: appliedCoupon ? { ...appliedCoupon, minimumSubtotal: 0n } : undefined,
   });
-  if (totals.total > policy.codMaximum) throw new QuoteError(409);
-
-  const methods = ["cod"];
+  const methods = [];
+  if (totals.total <= policy.codMaximum) methods.push("cod");
+  if (policy.bkashHoldSeconds && totals.total > 0n) methods.push("bkash");
+  if (!methods.length) throw new QuoteError(409);
   const amounts = {
     subtotal: paisa(totals.subtotal), discount: paisa(totals.discounts),
     tax: paisa(totals.tax), fee: paisa(totals.shipping), total: paisa(totals.total),

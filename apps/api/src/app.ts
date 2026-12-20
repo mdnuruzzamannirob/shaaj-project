@@ -7,6 +7,7 @@ import type { CheckoutPolicy } from "./config/checkout.config.ts";
 import type { SessionConfig } from "./config/jwt.config.ts";
 import type { PrismaClient } from "./generated/prisma/client.ts";
 import type { ImageStorage } from "./infrastructure/storage/interfaces/storage-provider.interface.ts";
+import type { BkashProvider } from "./integrations/payment/bkash/bkash.provider.ts";
 import type { VerificationDelivery } from "./modules/auth/services/email-verification.service.ts";
 import type { ReadinessConfig } from "./modules/health/health.routes.ts";
 import { mountRoutes } from "./routes/index.ts";
@@ -18,6 +19,7 @@ export function createApp(
   readinessConfig?: ReadinessConfig,
   imageStorage?: ImageStorage,
   checkoutPolicy?: CheckoutPolicy,
+  bkash?: BkashProvider,
 ): express.Express {
   const app = express();
   app.disable("x-powered-by");
@@ -30,6 +32,7 @@ export function createApp(
     readinessConfig,
     imageStorage,
     checkoutPolicy,
+    bkash,
   );
   app.use(notFound);
   app.use(handleRequestError);

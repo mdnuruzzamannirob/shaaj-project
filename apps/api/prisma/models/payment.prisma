@@ -9,6 +9,8 @@ model Payment {
   status      String
   verifiedAt  DateTime? @map("verified_at") @db.Timestamptz
   collectedAt DateTime? @map("collected_at") @db.Timestamptz
+  initKey     String?   @map("init_key")
+  checkoutUrl String?   @map("checkout_url")
   order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([provider, reference])
