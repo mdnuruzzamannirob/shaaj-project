@@ -10,5 +10,7 @@ export function createAdminOrdersRouter(prisma: PrismaClient, config: SessionCon
   const canRead = requireStaffPermission(prisma, config, "orders.read");
   router.get("/:id", canRead, controller.getDetail);
   router.get("/:id/invoice", canRead, controller.getInvoice);
+  router.post("/:id/actions", requireStaffPermission(prisma, config, "orders.transition", true),
+    express.json({ limit: "4kb" }), controller.updateStatus);
   return router;
 }

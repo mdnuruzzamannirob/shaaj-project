@@ -47,3 +47,19 @@ export async function persistStockHold(
     data: expiresAt ? { expiresAt } : { status: "confirmed" },
   });
 }
+
+// Call after locking the order, as in reservation, shipment and expiry.
+export async function releaseActiveStockHolds(
+  transaction: Prisma.TransactionClient, orderId: string, status: "expired" | "released",
+) {
+  const where = { line: { orderId }, status: "active" };
+  const holds = await transaction.reservation.groupBy({
+    by: ["stockId"], where, _sum: { quantity: true }, orderBy: { stockId: "asc" },
+  });
+  for (const { stockId, _sum } of holds) {
+    await transaction.stock.update({
+      where: { id: stockId }, data: { reserved: { decrement: _sum.quantity ?? 0 } },
+    });
+  }
+  await transaction.reservation.updateMany({ where, data: { status } });
+}

@@ -40,6 +40,7 @@ export function mountAdminRoutes(
   app.use("/api/v1/admin/orders", createAdminOrdersRouter(prisma, sessionConfig));
   app.options(
     [
+      "/api/v1/admin/orders/:id/actions",
       "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",
       "/api/v1/admin/purchase-returns", "/api/v1/admin/purchase-returns/:id/actions",
       "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",

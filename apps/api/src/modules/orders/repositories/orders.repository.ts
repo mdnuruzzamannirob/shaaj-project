@@ -25,3 +25,44 @@ export async function recordPlacedOrder(
   await tx.orderEvent.create({ data: { orderId, status: "confirmed", reason: "Placed with cash on delivery" } });
   await tx.cart.update({ where: { id: cartId }, data: { status: "converted" } });
 }
+
+export async function lockCheckoutOrder(transaction: Prisma.TransactionClient, id: string) {
+  const [order] = await transaction.$queryRaw<{ id: string }[]>`
+    SELECT id FROM orders WHERE id = ${id}::uuid AND quote_id IS NOT NULL FOR UPDATE
+  `;
+  return order;
+}
+
+export function findOrderToCancel(transaction: Prisma.TransactionClient, id: string, access: Prisma.OrderWhereInput) {
+  return transaction.order.findFirst({
+    where: { ...access, id },
+    select: {
+      status: true, paymentMethod: true,
+      shipments: {
+        where: { OR: [{ status: { not: "cancelled" } }, { costIssues: { some: {} } }] },
+        take: 1,
+        select: { id: true },
+      },
+    },
+  });
+}
+
+export async function recordOrderCancellation(transaction: Prisma.TransactionClient, id: string, reason: string) {
+  await transaction.order.update({ where: { id }, data: { status: "cancelled", expiresAt: null } });
+  await transaction.orderEvent.create({ data: { orderId: id, status: "cancelled", reason } });
+  await transaction.redemption.updateMany({ where: { orderId: id, status: "committed" }, data: { status: "released" } });
+}
+
+export function findCancellationRetry(transaction: Prisma.TransactionClient, scope: string, key: string) {
+  return transaction.idempotency.findUnique({ where: { scope_key: { scope, key } } });
+}
+
+export function recordCancellationRetry(
+  transaction: Prisma.TransactionClient, data: Prisma.IdempotencyUncheckedCreateInput,
+) {
+  return transaction.idempotency.upsert({
+    where: { scope_key: { scope: data.scope, key: data.key } },
+    create: data,
+    update: { requestHash: data.requestHash, result: data.result, expiresAt: data.expiresAt },
+  });
+}
