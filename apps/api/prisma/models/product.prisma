@@ -15,6 +15,7 @@ model Product {
   collections  CollectionItem[]
   media        ProductMedia[]
   looks      Look[]
+  wishlist   Wishlist[]
 
   @@index([sizeGuideId])
   @@map("products")

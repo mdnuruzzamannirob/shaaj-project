@@ -11,6 +11,7 @@ model Customer {
   addresses   Address[]
   carts       Cart[]
   cartMerges  CartMerge[]
+  wishlist    Wishlist[]
 
   @@map("customers")
 }
