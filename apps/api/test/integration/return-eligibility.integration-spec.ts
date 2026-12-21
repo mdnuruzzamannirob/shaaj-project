@@ -145,7 +145,7 @@ test("owned return claims consume only eligible delivered units across concurren
       lines: { create: { variantId: variant.id, quantity: 2 } },
     }, include: { lines: true } });
     const guestLine = guestOrder.lines[0].id;
-    await prisma.shipment.create({ data: {
+    const guestShipment = await prisma.shipment.create({ data: {
       orderId: guestOrder.id, carrier: "Manual", status: "delivered", deliveredAt: new Date(),
       lines: { create: { orderLineId: guestLine, quantity: 2 } },
     } });
@@ -178,6 +178,35 @@ test("owned return claims consume only eligible delivered units across concurren
     expect((await reviewer.request(action, { action: "reject", reason: "Conflicting review" })).status).toBe(409);
     expect(await prisma.audit.count({ where: { actorId: reviewer.userId, target: `returns/${guestClaim.id}` } })).toBe(2);
     const warehouse = await prisma.warehouse.create({ data: { code: randomUUID(), name: "Return desk", active: true } });
+    async function originalIssue(orderLineId: string, shipmentId: string, entries: { cost: bigint; receivedAt: Date }[]) {
+      const supplier = await prisma.supplier.create({ data: { name: "Original cost fixture", phone: "", email: "", active: true } });
+      const sourceStock = await prisma.stock.upsert({
+        where: { warehouseId_variantId: { warehouseId: warehouse.id, variantId: variant.id } }, update: {},
+        create: { variantId: variant.id, warehouseId: warehouse.id, onHand: 0 },
+      });
+      const issues = [];
+      for (const { cost, receivedAt } of entries) {
+        const purchase = await prisma.purchase.create({ data: {
+          supplierId: supplier.id, reference: randomUUID(), status: "confirmed",
+          lineItems: { create: { variantId: variant.id, quantity: 1, cost } },
+        }, include: { lineItems: true } });
+        const receipt = await prisma.receipt.create({ data: {
+          purchaseId: purchase.id, warehouseId: warehouse.id, staffId: reviewer.userId, reference: randomUUID(), receivedAt,
+          lines: { create: { lineId: purchase.lineItems[0].id, quantity: 1, unitCost: cost } },
+        }, include: { lines: true } });
+        const lot = await prisma.stockLot.create({ data: {
+          stockId: sourceStock.id, receiptLineId: receipt.lines[0].id, unitCost: cost, receivedAt, sellableQty: 0,
+        } });
+        issues.push(await prisma.costIssue.create({ data: {
+          lotId: lot.id, orderLineId, shipmentId, quantity: 1, unitCost: cost, role: "sale", operationKey: randomUUID(),
+        } }));
+      }
+      return issues;
+    }
+    const [olderIssue, newerIssue] = await originalIssue(guestLine, guestShipment.id, [
+      { cost: 30_000n, receivedAt: new Date("2026-01-01") },
+      { cost: 34_000n, receivedAt: new Date("2026-01-02") },
+    ]);
     const receipt = { action: "receive", receivedQuantity: 1, reason: "Physical parcel counted" };
     const inspection = { action: "inspect", sellable: 0, damaged: 1, warehouseId: warehouse.id, reason: "Damaged garment" };
     expect((await reviewer.request(action, inspection)).status).toBe(403);
@@ -202,9 +231,12 @@ test("owned return claims consume only eligible delivered units across concurren
     expect(await (await reader.request(`${admin}/${guestClaim.id}`)).json()).toMatchObject({
       status: "inspected", receivedQuantity: 1, sellable: 0, damaged: 1,
       inspectionWarehouseId: warehouse.id, receiptReason: receipt.reason, inspectionReason: inspection.reason,
+      costLinkStatus: "linked", costLinks: [{ costIssueId: olderIssue.id, sellable: 0, damaged: 1 }],
     });
     expect((await reviewer.request(admin, { ...guestInput, quantity: 1 })).status).toBe(409);
-    expect(await prisma.stock.count({ where: { warehouseId: warehouse.id } })).toBe(0);
+    expect(await prisma.returnCostLink.count({ where: { costIssueId: newerIssue.id } })).toBe(0);
+    expect(await prisma.stock.findFirstOrThrow({ where: { warehouseId: warehouse.id } })).toMatchObject({ onHand: 0 });
+    expect(await prisma.financialEvent.count({ where: { eventKey: { contains: guestClaim.id } } })).toBe(0);
     expect(await prisma.audit.count({ where: { target: `returns/${guestClaim.id}`, action: "return.inspect" } })).toBe(1);
     await prisma.userRole.deleteMany({ where: { userId: reviewer.userId, roleId: qualityRole.id } });
     expect((await reviewer.request(action, inspection, inspectKey)).status).toBe(403);
@@ -241,6 +273,8 @@ test("owned return claims consume only eligible delivered units across concurren
     expect((await reviewer.request(claimAction, receipt)).status).toBe(200);
     await prisma.userRole.create({ data: { userId: reviewer.userId, roleId: qualityRole.id } });
     expect((await reviewer.request(claimAction, inspection)).status).toBe(200);
+    expect(await (await reader.request(`${admin}/${exchange.returnId}`)).json())
+      .toMatchObject({ costLinkStatus: "unavailable", costLinks: [] });
     await prisma.price.update({ where: { variantId: replacementVariant.id }, data: { regular: 39_999n } });
     expect((await reviewer.request(exchangeAction, reserve)).status).toBe(409);
     await prisma.price.update({ where: { variantId: replacementVariant.id }, data: { regular: 40_000n } });
@@ -263,8 +297,11 @@ test("owned return claims consume only eligible delivered units across concurren
     const dispatchOrder = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
       lines: { create: { variantId: variant.id, quantity: 1, unitPrice: 40_000n } } }, include: { lines: true } });
     const dispatchLine = dispatchOrder.lines[0].id;
-    await prisma.shipment.create({ data: { orderId: dispatchOrder.id, carrier: "Manual", status: "delivered", deliveredAt: new Date(),
+    const originalDispatch = await prisma.shipment.create({ data: { orderId: dispatchOrder.id, carrier: "Manual", status: "delivered", deliveredAt: new Date(),
       lines: { create: { orderLineId: dispatchLine, quantity: 1 } } } });
+    const [originalCostIssue] = await originalIssue(dispatchLine, originalDispatch.id, [
+      { cost: 32_000n, receivedAt: new Date("2026-01-01") },
+    ]);
     const toDispatch = await (await owner.request(exchangePath, { ...exchangeInput, lineId: dispatchLine })).json();
     const dispatchExchange = await prisma.exchange.findUniqueOrThrow({ where: { id: toDispatch.id } });
     const dispatchClaim = `${admin}/${dispatchExchange.returnId}/actions`;
@@ -295,6 +332,10 @@ test("owned return claims consume only eligible delivered units across concurren
     const handoverResult = await dispatched[0].json();
     expect(await dispatched[1].json()).toEqual(handoverResult);
     expect(handoverResult).toMatchObject({ id: dispatchExchange.id, status: "dispatched", shipment: { tracking: handover.tracking } });
+    expect(await (await reviewer.request(`/admin/exchanges/${dispatchExchange.id}`)).json()).toMatchObject({
+      shipment: { id: handoverResult.shipmentId },
+      claim: { costLinkStatus: "linked", costLinks: [{ costIssueId: originalCostIssue.id, sellable: 0, damaged: 1 }] },
+    });
     expect((await reviewer.request(dispatchAction, { ...handover, tracking: "changed" }, handoverKey)).status).toBe(409);
     expect((await reviewer.request(dispatchAction, rejectExchange)).status).toBe(409);
     expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 0, reserved: 0 });
