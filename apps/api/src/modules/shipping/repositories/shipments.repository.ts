@@ -276,7 +276,7 @@ export function readReturnOrder(database: Prisma.TransactionClient, orderId: str
   return database.order.findUniqueOrThrow({ where: { id: orderId }, select: {
     status: true, paymentMethod: true,
     lines: { select: { id: true, quantity: true } },
-    shipments: { where: { status: { in: ["returned", "delivered"] } },
+    shipments: { where: { status: { in: ["returned", "delivered"] }, exchanges: { none: {} } },
       select: { status: true, lines: { select: { orderLineId: true, quantity: true } } } },
   } });
 }

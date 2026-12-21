@@ -260,6 +260,56 @@ test("owned return claims consume only eligible delivered units across concurren
     expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 1, reserved: 0 });
     expect(await prisma.reservation.findUniqueOrThrow({ where: { exchangeId: exchange.id } })).toMatchObject({ status: "released" });
 
+    const dispatchOrder = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
+      lines: { create: { variantId: variant.id, quantity: 1, unitPrice: 40_000n } } }, include: { lines: true } });
+    const dispatchLine = dispatchOrder.lines[0].id;
+    await prisma.shipment.create({ data: { orderId: dispatchOrder.id, carrier: "Manual", status: "delivered", deliveredAt: new Date(),
+      lines: { create: { orderLineId: dispatchLine, quantity: 1 } } } });
+    const toDispatch = await (await owner.request(exchangePath, { ...exchangeInput, lineId: dispatchLine })).json();
+    const dispatchExchange = await prisma.exchange.findUniqueOrThrow({ where: { id: toDispatch.id } });
+    const dispatchClaim = `${admin}/${dispatchExchange.returnId}/actions`;
+    expect((await reviewer.request(dispatchClaim, approve)).status).toBe(200);
+    expect((await reviewer.request(dispatchClaim, receipt)).status).toBe(200);
+    expect((await reviewer.request(dispatchClaim, inspection)).status).toBe(200);
+    const dispatchAction = `/admin/exchanges/${dispatchExchange.id}/actions`;
+    expect((await reviewer.request(dispatchAction, reserve)).status).toBe(200);
+    const handover = { action: "dispatch", tracking: `REPLACEMENT-${suffix}`, reason: "Carrier scanned", evidenceReference: "handover-5" };
+    const handoverKey = randomUUID();
+    expect((await reader.request(dispatchAction, handover)).status).toBe(403);
+    expect((await reviewer.request(dispatchAction, handover, handoverKey)).status).toBe(409);
+    expect(await prisma.shipment.count({ where: { tracking: handover.tracking } })).toBe(0);
+    expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 1, reserved: 1 });
+    const supplier = await prisma.supplier.create({ data: { name: "Receipt supplier", phone: "", email: "", active: true } });
+    const purchase = await prisma.purchase.create({ data: { supplierId: supplier.id, reference: randomUUID(), status: "confirmed",
+      lineItems: { create: { variantId: replacementVariant.id, quantity: 1, cost: 26_000n } } }, include: { lineItems: true } });
+    const incoming = await prisma.receipt.create({ data: { purchaseId: purchase.id, warehouseId: warehouse.id, staffId: reviewer.userId,
+      reference: randomUUID(), receivedAt: new Date(), lines: { create: { lineId: purchase.lineItems[0].id, quantity: 1, unitCost: 26_000n } } },
+      include: { lines: true } });
+    const lot = await prisma.stockLot.create({ data: {
+      stockId: stock.id, receiptLineId: incoming.lines[0].id, unitCost: 26_000n, receivedAt: incoming.receivedAt, sellableQty: 1,
+    } });
+    const dispatched = await Promise.all([
+      reviewer.request(dispatchAction, handover, handoverKey), reviewer.request(dispatchAction, handover, handoverKey),
+    ]);
+    expect(dispatched.map(({ status }) => status)).toEqual([200, 200]);
+    const handoverResult = await dispatched[0].json();
+    expect(await dispatched[1].json()).toEqual(handoverResult);
+    expect(handoverResult).toMatchObject({ id: dispatchExchange.id, status: "dispatched", shipment: { tracking: handover.tracking } });
+    expect((await reviewer.request(dispatchAction, { ...handover, tracking: "changed" }, handoverKey)).status).toBe(409);
+    expect((await reviewer.request(dispatchAction, rejectExchange)).status).toBe(409);
+    expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 0, reserved: 0 });
+    expect(await prisma.stockLot.findUniqueOrThrow({ where: { id: lot.id } })).toMatchObject({ sellableQty: 0 });
+    expect(await prisma.reservation.findUniqueOrThrow({ where: { exchangeId: dispatchExchange.id } })).toMatchObject({ status: "consumed" });
+    expect(await prisma.costIssue.findMany({ where: { shipmentId: handoverResult.shipmentId } })).toMatchObject([
+      { lotId: lot.id, quantity: 1, unitCost: 26_000n, role: "replacement" },
+    ]);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: dispatchOrder.id } })).toMatchObject({ status: "delivered" });
+    expect(await prisma.financialEvent.count({ where: { eventKey: { contains: dispatchOrder.id } } })).toBe(0);
+    const shopperTracking = await (await owner.request("/me/exchanges")).json();
+    expect(shopperTracking.items).toContainEqual({ id: dispatchExchange.id, status: "dispatched",
+      shipment: { tracking: handover.tracking, status: "dispatched" } });
+    expect(await (await other.request("/me/exchanges")).json()).toMatchObject({ total: 0, items: [] });
+
     const legacy = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
       lines: { create: { variantId: variant.id, quantity: 1 } }, events: { create: { status: "delivered", reason: "Imported verified delivery" } } },
       include: { lines: true } });

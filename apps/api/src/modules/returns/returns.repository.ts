@@ -13,7 +13,7 @@ export function findReturnLine(database: Prisma.TransactionClient, lineId: strin
         where: { status: { notIn: ["cancelled", "rejected"] } },
         select: { quantity: true, allocations: { select: { shipmentId: true, quantity: true } } },
       },
-      order: { select: { status: true, address: true, _count: { select: { shipments: { where: { status: "delivered" } } } }, events: {
+      order: { select: { status: true, address: true, _count: { select: { shipments: { where: { status: "delivered", exchanges: { none: {} } } } } }, events: {
         where: { status: "delivered" }, orderBy: { createdAt: "asc" }, take: 1, select: { createdAt: true },
       } } },
     },

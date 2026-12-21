@@ -14,7 +14,7 @@ import { createCartRouter } from "../modules/cart/cart.routes.ts";
 import { createCheckoutRouter } from "../modules/checkout/checkout.routes.ts";
 import { createCollectionsRouter } from "../modules/collections/collections.routes.ts";
 import { createCustomersRouter } from "../modules/customers/customers.routes.ts";
-import { createExchangesRouter } from "../modules/exchanges/exchanges.routes.ts";
+import { createExchangesRouter, createExchangeTrackingRouter } from "../modules/exchanges/exchanges.routes.ts";
 import { createHealthRouter, type ReadinessConfig } from "../modules/health/health.routes.ts";
 import { createLocationsRouter } from "../modules/locations/locations.routes.ts";
 import { createLookbooksRouter } from "../modules/lookbooks/lookbooks.routes.ts";
@@ -66,6 +66,7 @@ export function mountRoutes(
     app.use("/api/v1/orders", createOrdersRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/returns", createReturnsRouter(prisma, sessionConfig));
     app.use("/api/v1/exchanges", createExchangesRouter(prisma, sessionConfig));
+    app.use("/api/v1/me/exchanges", createExchangeTrackingRouter(prisma, sessionConfig));
     app.use("/api/v1/payments", createPaymentsRouter(prisma, sessionConfig, gateways));
     mountAdminRoutes(app, prisma, sessionConfig, imageStorage, shippingGateways);
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));

@@ -1,11 +1,12 @@
 import type { z } from "zod";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
+import { postReplacementCostIssues } from "../finance/services/inventory-cost.service.ts";
 import { lockReservationWarehouses, lockSellableBalances } from "../inventory/repositories/stock-reservation.repository.ts";
 import { lockOrderForTransition } from "../orders/repositories/orders.repository.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
 import type { ReturnPolicy } from "../returns/policies/return-eligibility.policy.ts";
 import { allocateClaim, writeCustomerReturn } from "../returns/returns.service.ts";
-import { createExchange, findExchangeForTransition, findReplacementVariant, rejectExchange, releaseReplacementHold, reserveExchangeStock } from "./exchanges.repository.ts";
+import { createExchange, createReplacementShipment, findExchangeForTransition, findReplacementVariant, markExchangeDispatched, rejectExchange, releaseReplacementHold, reserveExchangeStock } from "./exchanges.repository.ts";
 import { isEqualPriceReplacement } from "./policies/exchange-eligibility.policy.ts";
 import type { replacementActionInput } from "./schemas/approve-exchange.schema.ts";
 import type { createExchangeInput } from "./schemas/create-exchange.schema.ts";
@@ -35,6 +36,20 @@ export function transitionExchange(prisma: PrismaClient, actor: { userId: string
       if (exchange.status === "reserved" && (exchange.reservation?.status !== "active" ||
         !await releaseReplacementHold(tx, exchange.reservation))) throw new ProcurementWriteError(409);
       return rejectExchange(tx, id, input.reason);
+    }
+    if (input.action === "dispatch") {
+      const hold = exchange.reservation;
+      if (exchange.status !== "reserved" || exchange.shipmentId || exchange.claim.status !== "inspected"
+        || !hold || hold.status !== "active" || exchange.stockId !== hold.stockId
+        || hold.quantity !== exchange.claim.receivedQuantity) throw new ProcurementWriteError(409);
+      const shipment = await createReplacementShipment(tx, {
+        orderId: exchange.claim.line.orderId, warehouseId: hold.stock.warehouseId, tracking: input.tracking,
+        evidenceReference: input.evidenceReference,
+      });
+      await postReplacementCostIssues(tx, {
+        shipmentId: shipment.id, orderLineId: exchange.claim.line.id, variantId: exchange.variantId, actorId: actor.userId, hold,
+      });
+      return markExchangeDispatched(tx, id, shipment.id, input.reason);
     }
     const quantity = exchange.claim.receivedQuantity;
     if (exchange.status !== "requested" || exchange.claim.status !== "inspected" || !quantity
