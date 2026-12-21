@@ -138,7 +138,7 @@ test("owned return claims consume only eligible delivered units across concurren
     });
     expect(await (await owner.request(eligibility)).json()).toMatchObject({ claimableQuantity: 1 });
 
-    const reviewer = await staff(["returns.create", "returns.read", "returns.transition", "exchanges.read", "exchanges.transition", "refunds.read", "refunds.transition"]);
+    const reviewer = await staff(["returns.create", "returns.read", "returns.transition", "exchanges.read", "exchanges.transition", "shipments.transition", "refunds.read", "refunds.transition"]);
     const reader = await staff(["returns.read"]);
     const guestOrder = await prisma.order.create({ data: {
       number: randomUUID(), status: "delivered", guestHash: randomUUID(), address: { phone: "+8801700000000" },
@@ -309,6 +309,21 @@ test("owned return claims consume only eligible delivered units across concurren
     expect(shopperTracking.items).toContainEqual({ id: dispatchExchange.id, status: "dispatched",
       shipment: { tracking: handover.tracking, status: "dispatched" } });
     expect(await (await other.request("/me/exchanges")).json()).toMatchObject({ total: 0, items: [] });
+
+    const deliveryInput = { action: "deliver", reason: "Replacement accepted by buyer",
+      evidenceReference: "replacement-POD", deliveredAt: new Date().toISOString() };
+    const replacementDelivery = await reviewer.request(`/admin/shipments/${handoverResult.shipmentId}/actions`, deliveryInput);
+    expect(replacementDelivery.status).toBe(200);
+    expect(await replacementDelivery.json()).toMatchObject({ status: "delivered", orderStatus: "delivered" });
+    const replacementIssue = await prisma.costIssue.findFirstOrThrow({ where: { shipmentId: handoverResult.shipmentId } });
+    expect(await prisma.financialEvent.findUniqueOrThrow({ where: { eventKey: `cost-issue:${replacementIssue.id}:cogs` } }))
+      .toMatchObject({ amount: 26_000n, kind: "cogs" });
+    expect(await prisma.financialEvent.count({ where: { kind: "revenue", OR: [
+      { eventKey: { contains: dispatchOrder.id } }, { eventKey: { contains: handoverResult.shipmentId } },
+    ] } })).toBe(0);
+    expect((await (await owner.request("/me/exchanges")).json()).items).toContainEqual({
+      id: dispatchExchange.id, status: "completed", shipment: { tracking: handover.tracking, status: "delivered" },
+    });
 
     const refundOrder = await prisma.order.create({ data: {
       number: randomUUID(), status: "delivered", customerId: owner.id, paymentMethod: "bkash", shipping: 5_000n, total: 42_000n,

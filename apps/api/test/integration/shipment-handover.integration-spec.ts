@@ -13,7 +13,7 @@ import { signAccessToken } from "../../src/modules/auth/services/token.service.t
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("multi-warehouse handover and RTO retain original FIFO costs and update stock once", async () => {
+test("handover, verified delivery and RTO preserve and post original FIFO costs once", async () => {
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://fulfillment.example.test";
@@ -66,8 +66,8 @@ test("multi-warehouse handover and RTO retain original FIFO costs and update sto
     const buyer = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, kind: "CUSTOMER", status: "ACTIVE",
       verifiedAt: new Date(), passwordHash: "unused", customer: { create: { name: "Handover buyer", phone: "+8801700000000",
         locale: "en", preferences: { emailEnabled: false } } } }, include: { customer: true } });
-    const order = await prisma.order.create({ data: { number: randomUUID(), status: "pending", riskStatus: "flagged", paymentMethod: "cod", total: 200_000n, customerId: buyer.customer!.id,
-      lines: { create: { variantId, quantity: 4 } } }, include: { lines: true } });
+    const order = await prisma.order.create({ data: { number: randomUUID(), status: "pending", riskStatus: "flagged", paymentMethod: "cod", shipping: 0n, total: 200_000n, customerId: buyer.customer!.id,
+      lines: { create: { variantId, quantity: 4, unitPrice: 50_000n, discount: 1n } } }, include: { lines: true } });
     const lineId = order.lines[0].id;
     await prisma.$transaction((tx) => reserveOrderStock(tx, order.id, [firstWarehouse.id, secondWarehouse.id], null));
     await prisma.order.update({ where: { id: order.id }, data: { status: "confirmed" } });
@@ -160,7 +160,31 @@ test("multi-warehouse handover and RTO retain original FIFO costs and update sto
     };
     expect((await request(action, "POST", { ...inspect, issues: inspect.issues.slice(1) }, randomUUID())).status).toBe(409);
     expect((await prisma.stock.findUniqueOrThrow({ where: { id: firstStock.id } })).onHand).toBe(0);
-    await prisma.shipment.update({ where: { id: replacement.id }, data: { status: "delivered" } });
+    const delivery = { action: "deliver", reason: "Proof of delivery checked", evidenceReference: "POD-2", deliveredAt: new Date().toISOString() };
+    const deliveryPath = `/admin/shipments/${replacement.id}/actions`;
+    const deliveryKey = randomUUID();
+    expect((await request(deliveryPath, "POST", delivery, deliveryKey, false)).status).toBe(403);
+    expect((await request(deliveryPath, "POST", { ...delivery, deliveredAt: "2000-01-01T00:00:00Z" }, deliveryKey)).status).toBe(409);
+    const deliveries = await Promise.all([request(deliveryPath, "POST", delivery, deliveryKey), request(deliveryPath, "POST", delivery, deliveryKey)]);
+    expect(deliveries.map(({ status }) => status)).toEqual([200, 200]);
+    const delivered = await deliveries[0].json();
+    expect(delivered).toEqual({ id: replacement.id, status: "delivered", orderStatus: "dispatched", deliveredAt: delivery.deliveredAt });
+    expect(await deliveries[1].json()).toEqual(delivered);
+    expect((await request(deliveryPath, "POST", { ...delivery, evidenceReference: "changed" }, deliveryKey)).status).toBe(409);
+    expect((await request(deliveryPath, "POST", delivery, randomUUID())).status).toBe(409);
+    expect(await prisma.shipment.findUniqueOrThrow({ where: { id: replacement.id } })).toMatchObject({ deliveryReference: "POD-2" });
+    const deliveryIssue = await prisma.costIssue.findFirstOrThrow({ where: { shipmentId: replacement.id } });
+    expect(await prisma.financialEvent.findMany({
+      where: { eventKey: { in: [`cost-issue:${deliveryIssue.id}:cogs`, `shipment:${replacement.id}:line:${lineId}:revenue`] } },
+      orderBy: { kind: "asc" },
+    })).toMatchObject([
+      { kind: "cogs", amount: 40_000n, direction: "debit", recognizedAt: new Date(delivery.deliveredAt) },
+      { kind: "revenue", amount: 49_999n, direction: "credit", recognizedAt: new Date(delivery.deliveredAt) },
+    ]);
+    expect((await inventoryValuation(prisma)).warehouses.find(({ warehouseId }) => warehouseId === secondWarehouse.id))
+      .toMatchObject({ inTransit: 0 });
+    expect(await prisma.audit.count({ where: { action: "shipment.deliver", target: `shipments/${replacement.id}` } })).toBe(1);
+    expect((await request(action, "POST", delivery, randomUUID())).status).toBe(409);
     const inspectionKey = randomUUID();
     const inspected = await Promise.all([
       request(action, "POST", inspect, inspectionKey),
@@ -203,6 +227,33 @@ test("multi-warehouse handover and RTO retain original FIFO costs and update sto
       .toEqual({ id: singleShipment.id, status: "returned", orderStatus: "returned" });
     expect((await prisma.payment.findFirstOrThrow({ where: { orderId: single.id } })).status).toBe("void");
     expect(await prisma.orderEvent.count({ where: { orderId: single.id, status: "rto" } })).toBe(1);
+
+    const complete = await prisma.order.create({ data: {
+      number: randomUUID(), status: "pending", riskStatus: "approved", paymentMethod: "cod", customerId: buyer.customer!.id,
+      total: 60_000n, shipping: 8000n, tax: 3000n, lines: { create: {
+        variantId, quantity: 1, unitPrice: 50_000n, discount: 1000n, tax: 3000n,
+      } },
+    }, include: { lines: true } });
+    await prisma.$transaction((tx) => reserveOrderStock(tx, complete.id, [firstWarehouse.id], null));
+    await prisma.order.update({ where: { id: complete.id }, data: { status: "packed" } });
+    const dues = await prisma.payment.create({ data: { orderId: complete.id, provider: "cod", reference: complete.id, amount: complete.total!, currency: "BDT", status: "pending" } });
+    const finalParcel = await (await request(create, "POST", { ...firstInput, orderId: complete.id,
+      tracking: `MANUAL-D-${suffix}`, lines: [{ orderLineId: complete.lines[0].id, quantity: 1 }] }, randomUUID())).json();
+    const finalAction = `/admin/shipments/${finalParcel.id}/actions`;
+    expect((await request(finalAction, "POST", input, randomUUID())).status).toBe(200);
+    const deliveredFinal = await request(finalAction, "POST", {
+      ...delivery, evidenceReference: "POD-final", deliveredAt: new Date().toISOString(),
+    }, randomUUID());
+    expect(deliveredFinal.status).toBe(200);
+    expect(await deliveredFinal.json()).toMatchObject({ status: "delivered", orderStatus: "delivered" });
+    expect(await prisma.orderEvent.count({ where: { orderId: complete.id, status: "delivered" } })).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: buyer.id, channel: "in_app",
+      eventKey: { endsWith: `order.delivered:${complete.id}` } } })).toBe(1);
+    const earnings = await prisma.financialEvent.findMany({ where: { eventKey: { in: [
+      `order:${complete.id}:shipping:revenue`, `shipment:${finalParcel.id}:line:${complete.lines[0].id}:revenue`,
+    ] } }, orderBy: { amount: "asc" } });
+    expect(earnings.map(({ amount }) => amount)).toEqual([8000n, 49_000n]);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: dues.id } })).toMatchObject({ status: "pending", collectedAt: null });
 
     await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permission: { code: "shipments.transition" } } });
     expect((await request(action, "POST", input, dispatchKey)).status).toBe(403);
