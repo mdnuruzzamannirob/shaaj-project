@@ -20,6 +20,7 @@ model ReturnClaim {
   line        OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   allocations ReturnClaimAllocation[]
   exchange Exchange?
+  refund Refund?
 
   @@index([lineId])
   @@index([status, createdAt, id])

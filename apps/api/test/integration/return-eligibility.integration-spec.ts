@@ -138,7 +138,7 @@ test("owned return claims consume only eligible delivered units across concurren
     });
     expect(await (await owner.request(eligibility)).json()).toMatchObject({ claimableQuantity: 1 });
 
-    const reviewer = await staff(["returns.create", "returns.read", "returns.transition", "exchanges.read", "exchanges.transition"]);
+    const reviewer = await staff(["returns.create", "returns.read", "returns.transition", "exchanges.read", "exchanges.transition", "refunds.read", "refunds.transition"]);
     const reader = await staff(["returns.read"]);
     const guestOrder = await prisma.order.create({ data: {
       number: randomUUID(), status: "delivered", guestHash: randomUUID(), address: { phone: "+8801700000000" },
@@ -309,6 +309,67 @@ test("owned return claims consume only eligible delivered units across concurren
     expect(shopperTracking.items).toContainEqual({ id: dispatchExchange.id, status: "dispatched",
       shipment: { tracking: handover.tracking, status: "dispatched" } });
     expect(await (await other.request("/me/exchanges")).json()).toMatchObject({ total: 0, items: [] });
+
+    const refundOrder = await prisma.order.create({ data: {
+      number: randomUUID(), status: "delivered", customerId: owner.id, paymentMethod: "bkash", shipping: 5_000n, total: 42_000n,
+      lines: { create: { variantId: variant.id, quantity: 2, unitPrice: 20_000n, discount: 5_000n, tax: 2_000n } },
+    }, include: { lines: true } });
+    const paymentRef = `CAPTURE-${suffix}`;
+    const paid = await prisma.payment.create({ data: { orderId: refundOrder.id, provider: "bkash", amount: 42_000n,
+      currency: "BDT", status: "paid", verifiedAt: new Date(), transactionReference: paymentRef } });
+    const refundLine = refundOrder.lines[0].id;
+    const refundParcel = await prisma.shipment.create({ data: { orderId: refundOrder.id, carrier: "Manual", status: "delivered",
+      deliveredAt: new Date(), lines: { create: { orderLineId: refundLine, quantity: 2 } } } });
+    async function inspectedClaim() {
+      return prisma.returnClaim.create({ data: { lineId: refundLine, quantity: 1, receivedQuantity: 1, sellable: 1, damaged: 0,
+        receivedAt: new Date(), inspectedAt: new Date(), inspectionWarehouseId: warehouse.id, reason: "Return verified", status: "inspected",
+        allocations: { create: { shipmentId: refundParcel.id, quantity: 1 } } } });
+    }
+    const [returnOne, returnTwo] = [await inspectedClaim(), await inspectedClaim()];
+    const refundPath = "/refunds";
+    const refundInput = { returnId: returnOne.id, reason: "Refund the returned item" };
+    expect((await other.request(refundPath, refundInput)).status).toBe(403);
+    expect((await owner.request(refundPath, { returnId: dispatchExchange.returnId, reason: "Already exchanged" })).status).toBe(409);
+    const refundKey = randomUUID();
+    const firstRefund = await (await owner.request(refundPath, refundInput, refundKey)).json();
+    expect(await (await owner.request(refundPath, refundInput, refundKey)).json()).toEqual(firstRefund);
+    expect((await owner.request(refundPath, refundInput)).status).toBe(409);
+    const secondRefund = await (await owner.request(refundPath, { ...refundInput, returnId: returnTwo.id })).json();
+    const firstRefundAction = `/admin/refunds/${firstRefund.id}/actions`;
+    const secondRefundAction = `/admin/refunds/${secondRefund.id}/actions`;
+    const credits = { merchandiseCredit: 17_500, taxCredit: 1_000, shippingCredit: 5_000 };
+    const approveRefund = { action: "approve", reason: "Reconciled approved amount", ...credits };
+    expect((await reader.request(firstRefundAction, approveRefund)).status).toBe(403);
+    expect((await reviewer.request(firstRefundAction, { ...approveRefund, merchandiseCredit: 17_501 })).status).toBe(409);
+    expect((await reviewer.request(firstRefundAction, { ...approveRefund, taxCredit: 1_001 })).status).toBe(409);
+    expect((await reviewer.request(firstRefundAction, approveRefund)).status).toBe(200);
+    expect((await reviewer.request(secondRefundAction, approveRefund)).status).toBe(409);
+    const secondCredits = { ...credits, shippingCredit: 0 };
+    expect((await reviewer.request(secondRefundAction, { ...approveRefund, ...secondCredits })).status).toBe(200);
+    for (const action of [firstRefundAction, secondRefundAction]) {
+      expect((await reviewer.request(action, { action: "process", reason: "Released for external processing" })).status).toBe(200);
+    }
+    const verified = { action: "verify", reason: "Matched on merchant dashboard", reference: `REFUND-${suffix}`,
+      sourceReference: paymentRef, ...credits };
+    expect((await reviewer.request(firstRefundAction, { ...verified, sourceReference: "unrelated capture" })).status).toBe(400);
+    expect((await reviewer.request(firstRefundAction, { ...verified, sourceReference: "wrong-capture" })).status).toBe(409);
+    expect((await reviewer.request(firstRefundAction, { ...verified, shippingCredit: 0 })).status).toBe(409);
+    const verifyKey = randomUUID();
+    const verifiedPair = await Promise.all([
+      reviewer.request(firstRefundAction, verified, verifyKey), reviewer.request(firstRefundAction, verified, verifyKey),
+    ]);
+    expect(verifiedPair.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: paid.id } })).toMatchObject({ status: "partially_refunded" });
+    expect((await reviewer.request(secondRefundAction, { ...verified, ...secondCredits })).status).toBe(409);
+    expect(await prisma.refund.findUniqueOrThrow({ where: { id: secondRefund.id } })).toMatchObject({ status: "processing", reference: null });
+    expect((await reviewer.request(secondRefundAction, { ...verified, ...secondCredits, reference: `OTHER-${suffix}` })).status).toBe(200);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: paid.id } })).toMatchObject({ status: "refunded" });
+    const refundHistory = await (await owner.request("/me/refunds")).json();
+    expect(refundHistory).toMatchObject({ total: 2 });
+    expect(refundHistory.items).toContainEqual({ id: firstRefund.id, amount: 23_500, status: "refunded" });
+    expect(JSON.stringify(refundHistory)).not.toContain(paymentRef);
+    expect(await (await other.request("/me/refunds")).json()).toMatchObject({ total: 0 });
+    expect(await prisma.audit.count({ where: { action: "refund.verify", target: `refunds/${firstRefund.id}` } })).toBe(1);
 
     const legacy = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
       lines: { create: { variantId: variant.id, quantity: 1 } }, events: { create: { status: "delivered", reason: "Imported verified delivery" } } },

@@ -43,6 +43,8 @@ Set `RETURN_WINDOW_DAYS` to the merchant’s configured period from 1 to 365 ela
 
 Run `pnpm --filter @shaaj/api seed:returns` with `RETURNS_ROLE` configured for the intended staff role. Train authorized staff to verify the buyer through the recorded guest order phone and enter the service ticket reference. Keep contact proof in the support workflow.
 
+Run `pnpm --filter @shaaj/api seed:refunds` with `REFUNDS_ROLE` configured for the intended finance role. Finance staff use their provider merchant console to execute the approved repayment and confirm the original capture, refund reference and amount before attaching evidence in SHAAJ.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.

@@ -24,6 +24,7 @@ import { createPricingRouter } from "../modules/pricing/pricing.routes.ts";
 import { createCatalogRouter } from "../modules/products/admin-products.routes.ts";
 import { createPurchaseReturnsRouter } from "../modules/purchase-returns/purchase-returns.routes.ts";
 import { createAdminReturnsRouter } from "../modules/returns/admin-returns.routes.ts";
+import { createAdminRefundsRouter } from "../modules/refunds/refunds.routes.ts";
 import { createAdminExchangesRouter } from "../modules/exchanges/admin-exchanges.routes.ts";
 import { createPurchasesRouter } from "../modules/purchases/purchases.routes.ts";
 import { createQualityControlRouter } from "../modules/quality-control/quality-control.routes.ts";
@@ -55,6 +56,7 @@ export function mountAdminRoutes(
       "/api/v1/admin/risk-rules", "/api/v1/admin/risk-rules/:id",
       "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",
       "/api/v1/admin/returns", "/api/v1/admin/returns/:id/actions",
+      "/api/v1/admin/refunds/:id/actions",
       "/api/v1/admin/exchanges/:id/actions",
       "/api/v1/admin/purchase-returns", "/api/v1/admin/purchase-returns/:id/actions",
       "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",
@@ -95,6 +97,7 @@ export function mountAdminRoutes(
   app.use("/api/v1/admin", createFraudPreventionRouter(prisma, sessionConfig));
   app.use("/api/v1/admin", createAdminPaymentsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/returns", createAdminReturnsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/refunds", createAdminRefundsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/exchanges", createAdminExchangesRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/purchase-returns", createPurchaseReturnsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/quality-control/inspections", createQualityControlRouter(prisma, sessionConfig));
