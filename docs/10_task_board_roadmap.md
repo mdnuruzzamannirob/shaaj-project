@@ -126,7 +126,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-096 | Send order, payment and delivery updates | M-5 | F-16 | 1–2 days | Pending | Current order, verified payment, dispatch and RTO event producers, inbox and worker delivery implemented ([API-192](07_api_documentation.md#api-192)); final delivery confirmation follows T-108, provider acceptance and UI pending. |
 | T-097 | Send after-sales notices and test retries | M-5 | F-16 | 1–2 days | Pending | Return, exchange and refund notices plus bounded email/SMS retries done ([API-192](07_api_documentation.md#api-192)); live provider and UI acceptance pending. |
 | T-098 | Aggregate net receipts with local date boundaries | M-5 | F-17 | 1–2 days | Pending | Sales report backend done ([API-050](07_api_documentation.md#api-050)); analytics UI pending. Conversion and top sellers follow T-099. |
-| T-099 | Calculate visit conversion and top sellers | M-5 | F-17 | 1–2 days | Pending | To Do |
+| T-099 | Calculate visit conversion and top sellers | M-5 | F-17 | 1–2 days | Pending | Backend implemented ([visit capture](07_api_documentation.md#api-049), [conversion and top sellers](07_api_documentation.md#api-050)); storefront instrumentation and report UI pending. |
 | T-100 | Render charts and customer reports | M-5 | F-17 | 1–2 days | Pending | To Do |
 | T-101 | Confirm release permissions and retention | M-5 | F-18 | 1–2 days | Pending | To Do |
 | T-102 | Rehearse isolated restore and queue recovery | M-5 | F-18 | 1–2 days | Pending | To Do |

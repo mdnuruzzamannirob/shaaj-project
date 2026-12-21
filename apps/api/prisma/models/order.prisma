@@ -19,6 +19,7 @@ model Order {
   status    String
   expiresAt DateTime?    @map("expires_at") @db.Timestamptz
   lines     OrderLine[]
+  visit     Visit?
   events    OrderEvent[]
   shipments Shipment[]
   payments  Payment[]

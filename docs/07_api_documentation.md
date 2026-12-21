@@ -1424,7 +1424,8 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```json
 {
   "quoteId": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "provider": "cod"
+  "provider": "cod",
+  "visitKey": "65486633-2b46-4ff6-8bf4-cdbf394ea90d"
 }
 ```
 
@@ -1440,6 +1441,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 - **Validation rules** — Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending, an active stock hold and a pending BDT collection. Enabled bKash and SSLCommerz sandbox orders start in `awaiting_payment` with a timed stock hold. SSLCommerz is offered for totals from 10.00 to 500,000.00 BDT.
+- **Visit attribution** — Optionally send the random UUIDv4 previously submitted to [API-049](#api-049). The first successful checkout links that visit to its order in the placement transaction. Missing, unknown or already-linked keys leave attribution empty for the new order.
 - **Idempotent?** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order. Guest placement and replay issue an HttpOnly receipt cookie scoped to that order for 30 days.
 
 **Errors**
@@ -2067,7 +2069,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body**
 ```json
 {
-  "visitKey": "11db933b-f87d-4a12-b0b6-16febb171810"
+  "visitKey": "65486633-2b46-4ff6-8bf4-cdbf394ea90d"
 }
 ```
 
@@ -2078,19 +2080,20 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Deduplicate a random visit key and associate the basket on conversion.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Submit a random UUIDv4 once per visit. Browser calls use the configured storefront origin. The API stores the key and first observation timestamp without customer IDs or IP addresses. Use the same key in [API-032](#api-032) to attribute an order.
+- **Idempotent?** Yes. Repeat the same `visitKey` to receive the same acknowledgement.
 
 **Errors**
 
 | Status | Code | Message | When |
 | --- | --- | --- | --- |
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| 403 | ACCESS_DENIED | Access denied | Browser origin is outside the storefront allowlist |
+| 429 | RATE_LIMITED | Too many requests | Visit endpoint rate limit reached |
 
 ### API-050
 
-**`GET /admin/reports/{kind}`** — Read sales, customer or product results.
+**`GET /admin/reports/{kind}`** — Read sales, visit conversion or top-selling product results.
 
 - **Auth / Role** — Staff session · analytics.read
 - **Path parameters** — kind
@@ -2109,7 +2112,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Implemented report** — `GET /admin/reports/sales?from=2027-01-01&to=2027-01-31` requires `analytics.read`. Both dates are inclusive local dates in Asia/Dhaka. Boundaries run from the opening local midnight through the instant before the following midnight after `to`. `orders` counts distinct orders with verified BDT receipts in the range. Online receipts use verified capture time and collected COD uses collection time. Confirmed refund amounts with provider evidence are deducted on refund completion day, including refunds for earlier captures. `revenue` and each series amount represent net receipts. Days with recorded movement appear in date order. Large paisa values are decimal strings. Conversion, customer and product analytics follow their roadmap tasks.
+- **Implemented report** — `GET /admin/reports/sales?from=2027-01-01&to=2027-01-31` requires `analytics.read`. Both dates are inclusive local dates in Asia/Dhaka. Boundaries run from the opening local midnight through the instant before the following midnight after `to`. `orders` counts distinct orders with verified BDT receipts in the range. Online receipts use verified capture time and collected COD uses collection time. Confirmed refund amounts with provider evidence are deducted on refund completion day, including refunds for earlier captures. `revenue` and each series amount represent net receipts. Days with recorded movement appear in date order. Large paisa values are decimal strings.
+- **Visit conversion** — `GET /admin/reports/conversion?from=2027-01-01&to=2027-01-31` uses the same grant and Dhaka calendar boundaries. The cohort uses the visit's first observation date. A converted visit has a linked successfully placed order, including an online order awaiting payment. The response contains `visits`, `convertedVisits`, `conversionRate` as a fraction from 0 to 1, and a `series` of observed dates with the same metrics. An empty cohort returns zero counts, a null rate and an empty series.
+- **Top sellers** — `GET /admin/reports/products?from=2027-01-01&to=2027-01-31` ranks up to 10 products by ordered units across variants on orders placed within those Dhaka dates. Included orders are currently confirmed, packed, dispatched or delivered. This measures product demand and does not adjust for refunds. Sort ties by product ID. Each item contains `productId`, `slug` and `units` (a decimal string above the safe JSON integer range). Customer reports follow T-100.
 - **Idempotent?** Yes, read only.
 
 **Errors**

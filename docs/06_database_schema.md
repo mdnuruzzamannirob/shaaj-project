@@ -1318,11 +1318,11 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 | Column | Type | Null | Default | Key | Constraint / Index | Description |
 | --- | --- | --- | --- | --- | --- | --- |
 | id | uuid | No | App | PK | Unique | Record identity |
-| created_at | timestamptz | No | now() | — | — | Creation time |
+| created_at | timestamptz | No | now() | — | Index | Creation time |
 | visit_key | text | No | Required | — | Unique | Visit key |
-| order_id | uuid | Yes | NULL | FK | Index | References orders.id |
+| order_id | uuid | Yes | NULL | FK | Unique | References orders.id |
 
-**Indexes** — Primary key, unique visit_key, order_id.
+**Indexes** — Primary key, unique visit_key and order_id, reporting index on created_at.
 
 **On delete / update** — Restrict referenced keys.
 

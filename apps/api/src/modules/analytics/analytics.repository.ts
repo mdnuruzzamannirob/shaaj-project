@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../generated/prisma/client.ts";
+import type { PrismaClient, Prisma } from "../../generated/prisma/client.ts";
 
 type ReceiptRow = { day: string | null; orders: string; gross: string; refunded: string };
 
@@ -30,5 +30,48 @@ export function readNetReceiptRows(prisma: PrismaClient, from: string, to: strin
     FROM movements
     GROUP BY GROUPING SETS ((day), ())
     ORDER BY day NULLS FIRST
+  `;
+}
+
+export function insertVisit(prisma: PrismaClient, visitKey: string) {
+  return prisma.visit.createMany({ data: { visitKey }, skipDuplicates: true });
+}
+
+export function linkVisitToOrder(tx: Prisma.TransactionClient, visitKey: string, orderId: string) {
+  return tx.visit.updateMany({ where: { visitKey, orderId: null }, data: { orderId } });
+}
+
+type ConversionRow = { day: string | null; visits: bigint; converted: bigint };
+
+export function readConversionRows(prisma: PrismaClient, from: string, to: string) {
+  return prisma.$queryRaw<ConversionRow[]>`
+    WITH visits_by_day AS (
+      SELECT (created_at AT TIME ZONE 'Asia/Dhaka')::date AS day, order_id
+      FROM visits
+      WHERE created_at >= ${from}::date::timestamp AT TIME ZONE 'Asia/Dhaka'
+        AND created_at < (${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Dhaka'
+    )
+    SELECT to_char(day::timestamp, 'YYYY-MM-DD') AS day, count(*) AS visits, count(order_id) AS converted
+    FROM visits_by_day
+    GROUP BY GROUPING SETS ((day), ())
+    ORDER BY day NULLS FIRST
+  `;
+}
+
+type SellerRow = { productId: string; slug: string; units: bigint };
+
+export function readTopSellers(prisma: PrismaClient, from: string, to: string) {
+  return prisma.$queryRaw<SellerRow[]>`
+    SELECT p.id AS "productId", p.slug, sum(l.quantity) AS units
+    FROM orders o
+    JOIN order_lines l ON l.order_id = o.id
+    JOIN variants v ON v.id = l.variant_id
+    JOIN products p ON p.id = v.product_id
+    WHERE o.status IN ('confirmed', 'packed', 'dispatched', 'delivered')
+      AND o.created_at >= ${from}::date::timestamp AT TIME ZONE 'Asia/Dhaka'
+      AND o.created_at < (${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Dhaka'
+    GROUP BY p.id
+    ORDER BY units DESC, p.id
+    LIMIT 10
   `;
 }
