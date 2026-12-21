@@ -137,7 +137,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-107 | Schedule bounded unmatched-line reconciliation | M-5 | F-10 | 1–2 days | Pending | [Opt-in worker and attempt metadata implemented](07_api_documentation.md#api-231); hosted worker and live statement acceptance pending. |
 | T-108 | Post delivered order revenue and original cost events | M-5 | F-20 | 1–2 days | Pending | [Staff-verified delivery, revenue and original cost posting](07_api_documentation.md#api-183) implemented. UI and automatic carrier event acceptance pending. |
 | T-109 | Post collection fees separately from earned revenue | M-5 | F-20 | 1–2 days | Pending | Backend posts online and matched COD fee debits once and backfills verified historical evidence. Live statements and reporting UI pending. |
-| T-110 | Link returned and replacement units to original cost issues | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-110 | Link returned and replacement units to original cost issues | M-5 | F-12 | 1–2 days | Pending | [Original receipt cost links and replacement lineage implemented](07_api_documentation.md#api-184); UI pending. Recovery and credits follow T-111. |
 | T-111 | Post return cost recoveries and component refund credits | M-5 | F-20 | 1–2 days | Pending | To Do |
 | T-112 | Create expense categories and draft expense editor | M-5 | F-20 | 1–2 days | Pending | To Do |
 | T-113 | Post expense and compensating correction with audit | M-5 | F-20 | 1–2 days | Pending | To Do |

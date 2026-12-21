@@ -61,7 +61,13 @@ export async function listStaffExchanges(prisma: PrismaClient, query: { q: strin
 }
 
 export function findStaffExchange(prisma: PrismaClient, id: string) {
-  return prisma.exchange.findUnique({ where: { id }, select: staffExchangeSelect });
+  return prisma.exchange.findUnique({ where: { id }, select: {
+    ...staffExchangeSelect,
+    claim: { select: {
+      costLinkStatus: true,
+      costLinks: { select: { costIssueId: true, sellable: true, damaged: true }, orderBy: { costIssueId: "asc" } },
+    } },
+  } });
 }
 
 
