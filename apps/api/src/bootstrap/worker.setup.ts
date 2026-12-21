@@ -1,6 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { loadCartInactivityPolicy } from "../config/cart-recovery.config.ts";
 import { loadSmsProvider } from "../config/sms.config.ts";
+import { createOrderNoticeMailer } from "../infrastructure/mail/mail.service.ts";
+import { processEmailNotifications } from "../modules/notifications/processors/email.processor.ts";
 import { processSmsNotifications } from "../modules/notifications/processors/sms.processor.ts";
 import { processInactiveCarts } from "../modules/cart/processors/abandoned-cart.processor.ts";
 import { logger } from "../config/logger.config.ts";
@@ -12,6 +14,8 @@ if (!DATABASE_URL) throw new Error("Set DATABASE_URL to run the stock expiry wor
 
 const inactivity = loadCartInactivityPolicy(process.env);
 const sms = loadSmsProvider(process.env);
+const { SMTP_URL, MAIL_FROM } = process.env;
+const sendOrderEmail = SMTP_URL && MAIL_FROM ? createOrderNoticeMailer(SMTP_URL, MAIL_FROM) : undefined;
 const prisma = createPrismaClient(DATABASE_URL);
 const shutdown = new AbortController();
 process.once("SIGTERM", () => shutdown.abort());
@@ -25,16 +29,19 @@ async function waitForNextRun() {
   }
 }
 
-const smsLoop = sms && (async () => {
+async function runNotificationLoop(process: () => Promise<unknown>, failure: string) {
   while (!shutdown.signal.aborted) {
     try {
-      await processSmsNotifications(prisma, sms, 3);
+      await process();
     } catch {
-      logger.error("SMS notification processing failed");
+      logger.error(failure);
     }
     await waitForNextRun();
   }
-})();
+}
+
+const smsLoop = sms && runNotificationLoop(() => processSmsNotifications(prisma, sms, 3), "SMS notification processing failed");
+const emailLoop = sendOrderEmail && runNotificationLoop(() => processEmailNotifications(prisma, sendOrderEmail), "Email notification processing failed");
 
 try {
   while (!shutdown.signal.aborted) {
@@ -56,6 +63,6 @@ try {
   }
 } finally {
   shutdown.abort();
-  await smsLoop;
+  await Promise.all([smsLoop, emailLoop]);
   await prisma.$disconnect();
 }

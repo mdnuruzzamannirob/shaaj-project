@@ -18,7 +18,7 @@ import { createExchangesRouter, createExchangeTrackingRouter } from "../modules/
 import { createHealthRouter, type ReadinessConfig } from "../modules/health/health.routes.ts";
 import { createLocationsRouter } from "../modules/locations/locations.routes.ts";
 import { createLookbooksRouter } from "../modules/lookbooks/lookbooks.routes.ts";
-import { createNotificationPreferencesRouter } from "../modules/notifications/notifications.routes.ts";
+import { createCustomerNotificationsRouter, createNotificationPreferencesRouter } from "../modules/notifications/notifications.routes.ts";
 import { createCustomerOrdersRouter } from "../modules/orders/customer-orders.routes.ts";
 import { createOrdersRouter } from "../modules/orders/orders.routes.ts";
 import { createPaymentWebhooksRouter } from "../modules/payments/payment-webhooks.routes.ts";
@@ -80,6 +80,7 @@ export function mountRoutes(
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
     app.use("/api/v1/me/preferences", createNotificationPreferencesRouter(prisma, sessionConfig));
+    app.use("/api/v1/me/notifications", createCustomerNotificationsRouter(prisma, sessionConfig));
     app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));
     app.use("/api/v1/me/wishlist", createWishlistRouter(prisma, sessionConfig));
     app.use("/api/v1/me/orders", createCustomerOrdersRouter(prisma, sessionConfig));

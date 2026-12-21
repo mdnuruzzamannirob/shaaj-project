@@ -1,3 +1,4 @@
+import { queueOrderNotice } from "../../notifications/services/notifications.service.ts";
 import { createHash } from "node:crypto";
 import { applyReturnToOrigin } from "./return-to-origin.service.ts";
 import type { z } from "zod";
@@ -207,6 +208,7 @@ export function transitionShipment(
           input.reason,
         );
         result = { id, status: "dispatched", orderStatus };
+        await queueOrderNotice(tx, "shipment.dispatched", order.id, id);
       }
       await recordStaffMutation(
         tx,

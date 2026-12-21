@@ -9,6 +9,8 @@ import { createPrismaClient } from "../../src/infrastructure/database/prisma.ser
 import { createTwilioProvider } from "../../src/integrations/sms/twilio/twilio.provider.ts";
 import { createSession } from "../../src/modules/auth/services/session.service.ts";
 import { signAccessToken } from "../../src/modules/auth/services/token.service.ts";
+import { processEmailNotifications } from "../../src/modules/notifications/processors/email.processor.ts";
+import { queueOrderNotice } from "../../src/modules/notifications/services/notifications.service.ts";
 import { processSmsNotifications } from "../../src/modules/notifications/processors/sms.processor.ts";
 import { queueSmsNotification } from "../../src/modules/notifications/services/sms-notification.service.ts";
 
@@ -37,14 +39,14 @@ test("customer preferences gate a durable SMS queue and concurrent submits", asy
       .map(({ name, value }) => `${name}=${value}`).join("; ");
     return {
       userId: user.id, customerId: user.customer!.id,
-      request(body?: object, retry = randomUUID(), withProof = true) {
+      request(body?: object, retry = randomUUID(), withProof = true, endpoint = path, method = body ? "PATCH" : "GET") {
         const headers = new Headers({ Origin: origin, Cookie: `shaaj_customer_access=${access}; ${cookies}` });
-        if (body) {
+        if (body || method === "PUT") {
           headers.set("Content-Type", "application/json");
           headers.set("Idempotency-Key", retry);
           if (withProof) headers.set("X-CSRF-Token", csrf);
         }
-        return fetch(path, { method: body ? "PATCH" : "GET", headers, body: body && JSON.stringify(body) });
+        return fetch(endpoint, { method, headers, body: body && JSON.stringify(body) });
       },
     };
   }
@@ -115,6 +117,32 @@ test("customer preferences gate a durable SMS queue and concurrent submits", asy
     await processSmsNotifications(prisma, twilio);
     expect(await prisma.notification.findUniqueOrThrow({ where: { id: stale.id } })).toMatchObject({ status: "review" });
     expect(submissions).toBe(2);
+    expect((await buyer.request({ smsEnabled: false, emailEnabled: true })).status).toBe(200);
+    const order = await prisma.order.create({ data: { number: randomUUID(), status: "confirmed", customerId: buyer.customerId } });
+    const queueOrder = () => prisma.$transaction((tx) => queueOrderNotice(tx, "order.placed", order.id));
+    await Promise.all([queueOrder(), queueOrder()]);
+    const message = `We received your SHAAJ order ${order.number}.`;
+    const fetched = await (await buyer.request(undefined, randomUUID(), true, base + "/me/notifications")).json();
+    expect(fetched).toMatchObject({ total: 1, items: [{ message, read: false }] });
+    expect(await (await other.request(undefined, randomUUID(), true, base + "/me/notifications")).json()).toMatchObject({ total: 0 });
+    const read = base + `/me/notifications/${fetched.items[0].id}/read`;
+    expect((await other.request(undefined, randomUUID(), true, read, "PUT")).status).toBe(404);
+    expect((await buyer.request(undefined, randomUUID(), false, read, "PUT")).status).toBe(403);
+    expect((await buyer.request(undefined, randomUUID(), true, read, "PUT")).status).toBe(200);
+    const savedRead = await prisma.notification.findUniqueOrThrow({ where: { id: fetched.items[0].id } });
+    expect(savedRead.readAt).toBeInstanceOf(Date);
+    expect((await buyer.request(undefined, randomUUID(), true, read, "PUT")).status).toBe(200);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: savedRead.id } })).toMatchObject({ readAt: savedRead.readAt });
+
+    const sent: string[] = [];
+    const mail = async (_to: string, body: string) => { sent.push(body); };
+    const queuedMail = await prisma.notification.findUniqueOrThrow({ where: { eventKey: `email:${buyer.userId}:order.placed:${order.id}` } });
+    // Drain any email fixtures from suites that executed before this test.
+    const limit = 1 + await prisma.notification.count({ where: { channel: "email", status: "queued" } });
+    await Promise.all([processEmailNotifications(prisma, mail, limit), processEmailNotifications(prisma, mail, limit)]);
+    expect(sent.filter((body) => body === message)).toHaveLength(1);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: queuedMail.id } })).toMatchObject({ status: "submitted" });
+
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();

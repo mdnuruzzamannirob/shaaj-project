@@ -63,7 +63,10 @@ test("multi-warehouse handover and RTO retain original FIFO costs and update sto
         reference: randomUUID(), receivedAt, lines: { create: { lineId: purchase.lineItems[0].id, quantity, unitCost } } }, include: { lines: true } });
       await prisma.stockLot.create({ data: { stockId: stock.id, receiptLineId: receipt.lines[0].id, unitCost, receivedAt, sellableQty: quantity } });
     }
-    const order = await prisma.order.create({ data: { number: randomUUID(), status: "pending", riskStatus: "flagged", paymentMethod: "cod", total: 200_000n,
+    const buyer = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, kind: "CUSTOMER", status: "ACTIVE",
+      verifiedAt: new Date(), passwordHash: "unused", customer: { create: { name: "Handover buyer", phone: "+8801700000000",
+        locale: "en", preferences: { emailEnabled: false } } } }, include: { customer: true } });
+    const order = await prisma.order.create({ data: { number: randomUUID(), status: "pending", riskStatus: "flagged", paymentMethod: "cod", total: 200_000n, customerId: buyer.customer!.id,
       lines: { create: { variantId, quantity: 4 } } }, include: { lines: true } });
     const lineId = order.lines[0].id;
     await prisma.$transaction((tx) => reserveOrderStock(tx, order.id, [firstWarehouse.id, secondWarehouse.id], null));
@@ -116,6 +119,8 @@ test("multi-warehouse handover and RTO retain original FIFO costs and update sto
     expect(handovers.map(({ status }) => status)).toEqual([200, 200]);
     expect(await handovers[0].json()).toEqual({ id: first.id, status: "dispatched", orderStatus: "packed" });
     expect(await handovers[1].json()).toEqual({ id: first.id, status: "dispatched", orderStatus: "packed" });
+    expect(await prisma.notification.count({ where: { userId: buyer.id, eventKey: { endsWith: `shipment.dispatched:${first.id}` },
+      channel: "in_app", status: "available" } })).toBe(1);
     const issued = await prisma.costIssue.findMany({ where: { shipmentId: first.id } });
     expect(issued.map((issue) => issue.quantity * Number(issue.unitCost)).reduce((sum, amount) => sum + amount, 0)).toBe(95_000);
     expect(issued).toHaveLength(2);

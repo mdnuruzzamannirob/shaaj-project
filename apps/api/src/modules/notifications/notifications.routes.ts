@@ -13,3 +13,13 @@ export function createNotificationPreferencesRouter(prisma: PrismaClient, config
   router.patch("/", customer, express.json({ limit: "2kb" }), controller.update);
   return router;
 }
+
+
+export function createCustomerNotificationsRouter(prisma: PrismaClient, config: SessionConfig) {
+  const router = createReturnAccessRouter(config, ["/", "/:id/read"], "GET, PUT");
+  const controller = createNotificationsController(prisma);
+  const customer = identifyReturnCustomer(prisma, config);
+  router.get("/", customer, controller.list);
+  router.put("/:id/read", customer, controller.read);
+  return router;
+}

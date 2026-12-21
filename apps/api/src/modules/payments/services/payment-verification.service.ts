@@ -1,3 +1,4 @@
+import { queueOrderNotice } from "../../notifications/services/notifications.service.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import type { BkashProvider } from "../../../integrations/payment/bkash/bkash.provider.ts";
@@ -67,6 +68,7 @@ async function settleVerifiedAttempt(
     const reason = evidence.provider === "bkash" ? "Verified bKash payment" : "Verified SSLCommerz payment";
     await confirmVerifiedOrder(transaction, attempt.id, order.id, reason,
       evidence.provider === "sslcommerz" && evidence.flagged, savedEvidence);
+    await queueOrderNotice(transaction, "payment.verified", order.id, attempt.id);
     return 200;
   });
 }

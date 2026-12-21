@@ -23,6 +23,9 @@ for (const provider of ["bkash", "sslcommerz"] as const) {
         variants: { create: { sku: `CALLBACK-${suffix.toUpperCase()}`, options: {} } } },
       include: { variants: true },
     });
+    const buyer = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, kind: "CUSTOMER", status: "ACTIVE",
+      verifiedAt: new Date(), passwordHash: "unused", customer: { create: { name: "Callback buyer", phone: "+8801700000000",
+        locale: "en", preferences: {} } } }, include: { customer: true } });
     const warehouse = await prisma.warehouse.create({ data: { code: suffix, name: "Callbacks", active: true } });
     const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId: product.variants[0].id, onHand: 8 } });
     const signature = "fixture-callback-proof";
@@ -59,7 +62,7 @@ for (const provider of ["bkash", "sslcommerz"] as const) {
       const number = randomUUID();
       const reference = randomUUID().replaceAll("-", "").slice(0, 30);
       const order = await prisma.order.create({ data: {
-        number, status: "pending", paymentMethod: provider, total: 1000n,
+        number, status: "pending", paymentMethod: provider, total: 1000n, customerId: buyer.customer!.id,
         lines: { create: { variantId: product.variants[0].id, quantity: 1 } },
       } });
       await prisma.$transaction((tx) => reserveOrderStock(tx, order.id, [warehouse.id], 600));
@@ -82,6 +85,12 @@ for (const provider of ["bkash", "sslcommerz"] as const) {
       expect((await callback(first.reference)).status).toBe(200);
       expect(await prisma.payment.count({ where: { orderId: first.order.id, status: "paid" } })).toBe(1);
       expect(await prisma.orderEvent.count({ where: { orderId: first.order.id, status: "confirmed" } })).toBe(1);
+      const notices = await prisma.notification.findMany({
+        where: { userId: buyer.id, eventKey: { endsWith: `payment.verified:${first.payment.id}` } }, orderBy: { channel: "asc" },
+      });
+      expect(notices.map(({ channel, status }) => ({ channel, status }))).toEqual([
+        { channel: "email", status: "queued" }, { channel: "in_app", status: "available" },
+      ]);
       if (provider === "bkash") expect(executions).toBe(1);
       expect(await prisma.reservation.findMany({ where: { line: { orderId: first.order.id } }, select: { status: true, expiresAt: true } }))
         .toEqual([{ status: "active", expiresAt: null }]);
@@ -92,6 +101,7 @@ for (const provider of ["bkash", "sslcommerz"] as const) {
       expect(await prisma.payment.findUniqueOrThrow({ where: { id: reused.payment.id } }))
         .toMatchObject({ status: "review", reviewReason: "duplicate_transaction_reference", verifiedAt: null });
       await assertUnconfirmed(reused.order.id);
+      expect(await prisma.notification.count({ where: { eventKey: { endsWith: `payment.verified:${reused.payment.id}` } } })).toBe(0);
       transactionReference = undefined;
 
       const late = await attempt();
