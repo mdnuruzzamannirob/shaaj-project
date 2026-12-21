@@ -93,3 +93,16 @@ export async function listStaffPayments(database: Prisma.TransactionClient,
 export function findStaffPayment(database: Prisma.TransactionClient, id: string) {
   return database.payment.findUnique({ where: { id }, select: staffPaymentFields });
 }
+
+export function flagPaidCancellationReview(transaction: Prisma.TransactionClient, orderId: string) {
+  return transaction.payment.updateMany({
+    where: { orderId, provider: { in: ["bkash", "sslcommerz"] }, verifiedAt: { not: null }, reviewReason: null, status: { in: ["paid", "review"] } },
+    data: { status: "review", reviewReason: "risk_rejection_refund_review", checkoutUrl: null },
+  });
+}
+export function voidUnpaidOnlineAttempts(transaction: Prisma.TransactionClient, orderId: string) {
+  return transaction.payment.updateMany({
+    where: { orderId, provider: { in: ["bkash", "sslcommerz"] }, verifiedAt: null, status: { in: ["pending", "initializing"] } },
+    data: { status: "void", checkoutUrl: null },
+  });
+}

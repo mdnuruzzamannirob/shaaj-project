@@ -1,6 +1,11 @@
 import type { RequestHandler } from "express";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { orderIdempotencyKey } from "../../orders/schemas/cancel-order.schema.ts";
+import { riskReviewResponse } from "../dto/risk-review-response.dto.ts";
+import { findRiskAssessment, listRiskAssessments } from "../repositories/risk-reviews.repository.ts";
+import { filterRiskReviews } from "../schemas/filter-risk-reviews.schema.ts";
+import { reviewRiskInput } from "../schemas/review-risk.schema.ts";
+import { decideOrderRisk, RiskReviewError } from "../services/risk-review.service.ts";
 import { listRiskRules } from "../repositories/risk-rules.repository.ts";
 import { filterRiskRules } from "../schemas/filter-risk-rules.schema.ts";
 import { createRiskRuleInput, riskRuleId, updateRiskRuleInput } from "../schemas/update-risk-rule.schema.ts";
@@ -41,5 +46,30 @@ export function createRiskRulesController(prisma: PrismaClient) {
       response.status(error.status).json(errors[error.status]);
     }
   };
-  return { list, create, update };
+  const reviews: RequestHandler = async (request, response) => {
+    const query = filterRiskReviews.safeParse(request.query);
+    if (!query.success) { response.status(400).json(errors[400]); return; }
+    const result = await listRiskAssessments(prisma, query.data);
+    response.json({ ...result, items: result.items.map(riskReviewResponse) });
+  };
+  const review: RequestHandler = async (request, response) => {
+    const id = riskRuleId.safeParse(request.params.id);
+    if (!id.success) { response.status(400).json(errors[400]); return; }
+    const result = await findRiskAssessment(prisma, id.data);
+    if (!result) { response.status(404).json(errors[404]); return; }
+    response.json(riskReviewResponse(result));
+  };
+  const decide: RequestHandler = async (request, response) => {
+    const id = riskRuleId.safeParse(request.params.id);
+    const input = reviewRiskInput.safeParse(request.body);
+    const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    if (!id.success || !input.success || !key.success) { response.status(400).json(errors[400]); return; }
+    try {
+      response.json(await decideOrderRisk(prisma, response.locals.staffActor, id.data, key.data, input.data));
+    } catch (error) {
+      if (!(error instanceof RiskReviewError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  };
+  return { list, create, update, reviews, review, decide };
 }
