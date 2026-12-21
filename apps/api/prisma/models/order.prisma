@@ -48,6 +48,7 @@ model OrderLine {
   damageEvents DamageEvent[]
   shipmentLines ShipmentLine[]
   returns ReturnClaim[]
+  review Review?
   costIssues CostIssue[]
   movements Movement[]
 

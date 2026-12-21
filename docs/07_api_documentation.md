@@ -1945,7 +1945,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — One review per owned delivered line, stars 1 to 5.
+- **Validation rules** — Require a verified active customer, the customer origin, CSRF proof and Idempotency-Key. Allow one review per owned line with a verified delivered unit, stars 1 to 5, and 1–2000 characters of text. A legacy order-level delivery event is usable only for a fully delivered line from the sole delivered original parcel. Review status starts at pending.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -1979,7 +1979,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Owner only. Reopen moderation.
+- **Validation rules** — Require the verified owner, CSRF proof and Idempotency-Key. A successful edit creates a new moderation revision and resets status to pending.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7503,7 +7503,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Only records belonging to caller.
+- **Validation rules** — Require a customer session and filter by ownership before pagination. History includes pending and moderated revisions.
 - **Idempotent?** Yes, read only.
 
 **Errors**

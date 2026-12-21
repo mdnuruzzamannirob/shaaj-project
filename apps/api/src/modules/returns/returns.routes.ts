@@ -5,7 +5,7 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { loadReturnPolicy } from "./policies/return-eligibility.policy.ts";
 import { createReturnsController, identifyReturnCustomer } from "./returns.controller.ts";
 
-export function createReturnAccessRouter(config: SessionConfig, paths: string[]) {
+export function createReturnAccessRouter(config: SessionConfig, paths: string[], methods = "GET, POST") {
   const router = express.Router();
   router.use((request, response, next) => {
     response.set("Cache-Control", "no-store");
@@ -22,7 +22,7 @@ export function createReturnAccessRouter(config: SessionConfig, paths: string[])
     next();
   });
   router.options(paths, (_request, response) => {
-    response.set("Access-Control-Allow-Methods", "GET, POST");
+    response.set("Access-Control-Allow-Methods", methods);
     response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token, Idempotency-Key");
     response.sendStatus(204);
   });

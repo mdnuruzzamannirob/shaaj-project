@@ -19,7 +19,7 @@ export function identifyReturnCustomer(prisma: PrismaClient, config: SessionConf
   return async (request, response, next) => {
     try {
       const owner = await ownerFor(prisma, config.key, parseCookie(request.get("cookie") ?? ""));
-      if (!owner?.customerId || (request.method === "POST" && !hasValidCsrfProof(request, "CUSTOMER", config.key))) {
+      if (!owner?.customerId || (request.method !== "GET" && !hasValidCsrfProof(request, "CUSTOMER", config.key))) {
         response.status(403).json(errors[403]);
         return;
       }
