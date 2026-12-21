@@ -4,6 +4,7 @@ import { orderIdempotencyKey } from "../schemas/cancel-order.schema.ts";
 import { orderIdSchema } from "../schemas/filter-orders.schema.ts";
 import { updateOrderStatusInput } from "../schemas/update-order-status.schema.ts";
 import { cancelOrder, OrderCancellationError } from "../services/order-cancellation.service.ts";
+import { OrderPackingError, packOrder } from "../services/order-fulfillment.service.ts";
 import { readOrderInvoice } from "../services/order-invoice.service.ts";
 import { readStaffOrderDetail } from "../services/order-query.service.ts";
 
@@ -31,11 +32,13 @@ export function createAdminOrdersController(prisma: PrismaClient) {
       return;
     }
     try {
-      const { userId } = response.locals.staffActor as { userId: string };
-      response.json(await cancelOrder(prisma, id.data, key.data, input.data.reason, { staffId: userId }));
+      const actor = response.locals.staffActor as { userId: string; sessionId: string };
+      response.json(input.data.action === "pack"
+        ? await packOrder(prisma, actor, id.data, key.data, input.data.reason)
+        : await cancelOrder(prisma, id.data, key.data, input.data.reason, { staffId: actor.userId }));
     } catch (error) {
-      if (!(error instanceof OrderCancellationError)) throw error;
-      const body = error.status === 404
+      if (!(error instanceof OrderCancellationError) && !(error instanceof OrderPackingError)) throw error;
+      const body = error.status === 403 ? { code: "ACCESS_DENIED", message: "Access denied" } : error.status === 404
         ? { code: "NOT_FOUND", message: "Record unavailable" }
         : { code: "CONFLICT", message: "Refresh before retrying" };
       response.status(error.status).json({ error: body });
