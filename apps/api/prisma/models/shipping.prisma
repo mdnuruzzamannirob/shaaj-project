@@ -13,8 +13,10 @@ model Shipment {
   providerCheckedAt DateTime? @map("provider_checked_at") @db.Timestamptz
   handoverReference String? @map("handover_reference")
   dispatchedAt DateTime? @map("dispatched_at") @db.Timestamptz
+  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz
   lines ShipmentLine[]
   costIssues CostIssue[]
+  returnAllocations ReturnClaimAllocation[]
 
   @@unique([carrier, tracking])
   @@index([orderId])

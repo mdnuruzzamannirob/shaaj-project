@@ -6,6 +6,6 @@ export function orderTimeline(events: { status: string; createdAt: Date }[]) {
   return events.map(({ status, createdAt }) => ({ status, createdAt: createdAt.toISOString() }));
 }
 
-export function orderLines(lines: { variantId: string; quantity: number; unitPrice: bigint | null }[]) {
-  return lines.map(({ variantId, quantity, unitPrice }) => ({ variantId, quantity, unitPrice: Number(unitPrice) }));
+export function orderLines(lines: { id: string; variantId: string; quantity: number; unitPrice: bigint | null }[]) {
+  return lines.map(({ id, variantId, quantity, unitPrice }) => ({ id, variantId, quantity, unitPrice: Number(unitPrice) }));
 }

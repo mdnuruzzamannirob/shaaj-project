@@ -47,6 +47,7 @@ model OrderLine {
   reservations Reservation[]
   damageEvents DamageEvent[]
   shipmentLines ShipmentLine[]
+  returns ReturnClaim[]
   costIssues CostIssue[]
   movements Movement[]
 

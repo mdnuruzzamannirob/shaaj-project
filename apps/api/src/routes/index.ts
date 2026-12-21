@@ -23,6 +23,7 @@ import { createPaymentWebhooksRouter } from "../modules/payments/payment-webhook
 import { createPaymentsRouter } from "../modules/payments/payments.routes.ts";
 import type { PaymentGateways } from "../modules/payments/services/payments.service.ts";
 import { createPrivacyRouter } from "../modules/privacy/privacy.routes.ts";
+import { createReturnsRouter } from "../modules/returns/returns.routes.ts";
 import { createProductsRouter } from "../modules/products/products.routes.ts";
 import { createSearchRouter } from "../modules/search/search.routes.ts";
 import { createSettingsRouter } from "../modules/settings/settings.routes.ts";
@@ -62,6 +63,7 @@ export function mountRoutes(
     app.use("/api/v1/cart", createCartRouter(prisma, sessionConfig));
     app.use("/api/v1/checkout", createCheckoutRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/orders", createOrdersRouter(prisma, sessionConfig, checkoutPolicy));
+    app.use("/api/v1/returns", createReturnsRouter(prisma, sessionConfig));
     app.use("/api/v1/payments", createPaymentsRouter(prisma, sessionConfig, gateways));
     mountAdminRoutes(app, prisma, sessionConfig, imageStorage, shippingGateways);
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));

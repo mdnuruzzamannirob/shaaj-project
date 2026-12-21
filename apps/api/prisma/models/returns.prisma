@@ -1,0 +1,27 @@
+model ReturnClaim {
+  id          String    @id @default(uuid()) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lineId      String    @map("line_id") @db.Uuid
+  quantity    Int
+  reason      String
+  status      String
+  sellable    Int?
+  receivedAt  DateTime? @map("received_at") @db.Timestamptz
+  line        OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocations ReturnClaimAllocation[]
+
+  @@index([lineId])
+  @@map("returns")
+}
+
+model ReturnClaimAllocation {
+  returnId   String      @map("return_id") @db.Uuid
+  shipmentId String      @map("shipment_id") @db.Uuid
+  quantity   Int
+  claim      ReturnClaim @relation(fields: [returnId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  shipment   Shipment    @relation(fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([returnId, shipmentId])
+  @@index([shipmentId])
+  @@map("return_claim_allocations")
+}
