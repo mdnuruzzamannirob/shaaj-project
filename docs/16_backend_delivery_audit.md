@@ -4,7 +4,7 @@
 
 **Delivery evidence updated** 2026-12-21
 
-**Scope** Setup and delivered backend work through the T-082 backend implementation, with live-provider, UI and paid-cancellation gates identified separately.
+**Scope** Setup and delivered backend work through the T-083 backend implementation, with live-provider, UI and paid-cancellation gates identified separately.
 
 ## Architecture baseline
 
@@ -99,6 +99,8 @@ The table records implementation and representative verification for each delive
 | T-081 | [Inactive-cart processor](../apps/api/src/modules/cart/processors/abandoned-cart.processor.ts), [repository](../apps/api/src/modules/cart/repositories/abandoned-cart.repository.ts) and [integration](../apps/api/test/integration/abandoned-cart.integration-spec.ts) | Covers configurable cutoff, concurrent detection, guest expiry, exclusion of recent/empty/converted carts, once-per-activity episodes, transactional edit/merge/checkout closure, rollback and staff response redaction. Detection defaults off. Reminder queueing/sending, recovery links, approved policy and UI remain separate. |
 
 | T-082 | [Shipment service](../apps/api/src/modules/shipping/services/shipment.service.ts), [FIFO persistence](../apps/api/src/modules/finance/repositories/inventory-cost.repository.ts) and [handover HTTP integration](../apps/api/test/integration/shipment-handover.integration-spec.ts) | Covers multi-warehouse plans, over-allocation rejection, competing creates and dispatch replay, manual plan cancellation, risk and warehouse rechecks, original FIFO costs, partial dispatch, legacy evidence gaps and grant revocation. Inline FIFO persistence moved to its existing repository. Live courier booking/tracking and delivery/return finance posting remain separate. |
+
+| T-083 | [Pathao adapter](../apps/api/src/integrations/shipping/pathao/pathao.provider.ts), [booking orchestration](../apps/api/src/modules/shipping/services/shipping.service.ts), [HTTP fixtures](../apps/api/test/integration/pathao-booking.integration-spec.ts) and [sandbox evidence](evidence/2026-12-21-pathao-sandbox.md) | Covers exact frozen COD/prepaid amounts, bounded server mappings, token renewal, concurrent replay, uncertain booking retention, server-verified recovery, duplicate/foreign references, mid-request grant revocation and Manual retry compatibility. One actual public sandbox booking/tracking passed. Production merchant setup, provider void, callbacks, physical delivery and delivered finance posting remain separate. |
 
 ## Findings corrected in this audit
 

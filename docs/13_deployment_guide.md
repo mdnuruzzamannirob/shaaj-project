@@ -31,6 +31,8 @@
 
 The worker can optionally detect inactive carts when `CART_INACTIVITY_SECONDS` is set to an integer from 60 to 2,592,000. Missing or blank configuration disables detection; an invalid configured value fails startup. Each poll processes at most 25 new inactivity episodes and 25 expired guest carts. This option does not enable recovery messages. Set an approved production delay separately, and retain the reminder workflow disabled until its consent and frequency policies are implemented.
 
+Pathao is sandbox-only and disabled by default. Set `PATHAO_SANDBOX_ENABLED=true`, `PATHAO_CLIENT_ID`, `PATHAO_CLIENT_SECRET`, `PATHAO_USERNAME`, `PATHAO_PASSWORD` and `PATHAO_WAREHOUSE_STORES` (a JSON object mapping local warehouse UUIDs to authorized integer store IDs). Invalid enabled configuration fails startup. Do not place credentials in tracked files or expose them to clients. Use an isolated fixture environment, configure matching pickup stores and verify destination IDs/weight before enabling booking. COD requires an exact whole-taka amount in one complete parcel; prepaid parcels request zero collection. Review uncertain attempts through merchant evidence and the server-verified reconciliation action; do not manually resubmit the create request.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.
