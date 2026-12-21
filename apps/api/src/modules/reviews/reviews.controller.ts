@@ -5,7 +5,7 @@ import { searchablePagination } from "../../common/schemas/pagination.schema.ts"
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { orderIdempotencyKey } from "../orders/schemas/cancel-order.schema.ts";
 import { ProcurementWriteError } from "../procurement/procurement-write.ts";
-import { listOwnReviews } from "./reviews.repository.ts";
+import { listOwnReviews, listPublicReviews } from "./reviews.repository.ts";
 import { writeReview } from "./reviews.service.ts";
 import { createReviewInput, reviewId } from "./schemas/create-review.schema.ts";
 import { updateReviewInput } from "./schemas/update-review.schema.ts";
@@ -16,6 +16,8 @@ const errors = {
   404: { error: { code: "NOT_FOUND", message: "Record unavailable" } },
   409: { error: { code: "CONFLICT", message: "Review unavailable or retry request changed" } },
 };
+import { publicReviewQuery } from "./schemas/moderate-review.schema.ts";
+
 const pagination = searchablePagination.omit({ q: true });
 const editRequest = z.object({ id: reviewId, body: updateReviewInput })
   .transform(({ id, body }) => ({ ...body, reviewId: id }));
@@ -40,5 +42,12 @@ export function createReviewsController(prisma: PrismaClient) {
     response.json(await listOwnReviews(prisma, response.locals.customerId, query.data.page, query.data.limit));
   };
 
-  return { create: submit(false), edit: submit(true), own };
+  const browse: RequestHandler = async (request, response) => {
+    const query = publicReviewQuery.safeParse(request.query);
+    if (!query.success) { response.status(400).json(errors[400]); return; }
+    const { productId, page, limit } = query.data;
+    response.json(await listPublicReviews(prisma, productId, page, limit));
+  };
+
+  return { create: submit(false), edit: submit(true), own, browse };
 }

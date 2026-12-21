@@ -4,6 +4,7 @@ import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import type { ImageStorage } from "../../../infrastructure/storage/interfaces/storage-provider.interface.ts";
 import { catalogSlug } from "../../categories/schemas/create-category.schema.ts";
 import { effectivePrice } from "../../pricing/price-calculator.service.ts";
+import { averageApprovedRating } from "../../reviews/reviews.repository.ts";
 import { localizedProductText } from "../localized-product-text.ts";
 import { findPublicProductRecord, findRelatedProducts } from "../repositories/products.repository.ts";
 
@@ -24,7 +25,10 @@ export function createProductsController(prisma: PrismaClient, mediaStorage?: Im
       return;
     }
 
-    const candidates = await findRelatedProducts(prisma, product, at);
+    const [candidates, averageRating] = await Promise.all([
+      findRelatedProducts(prisma, product, at),
+      averageApprovedRating(prisma, product.id, at),
+    ]);
 
     const variants = product.variants.flatMap(({ price, ...variant }) => price
       ? [{ ...variant, price: Number(effectivePrice(price, at)), available: null }]
@@ -46,7 +50,7 @@ export function createProductsController(prisma: PrismaClient, mediaStorage?: Im
       guide: product.sizeGuide,
       related: candidates.map((candidate) => ({ ...candidate, name: localizedProductText(candidate.names, locale) })),
       price: variants.length ? Math.min(...variants.map(({ price }) => price)) : null,
-      averageRating: null,
+      averageRating,
     });
   };
 

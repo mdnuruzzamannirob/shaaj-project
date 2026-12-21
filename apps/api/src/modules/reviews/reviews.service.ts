@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
+import type { z } from "zod";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { findOrderOperationRetry, lockOrderForTransition, recordOrderOperationRetry } from "../orders/repositories/orders.repository.ts";
-import { ProcurementWriteError } from "../procurement/procurement-write.ts";
-import { createReview, findOwnedReview, findOwnedReviewLine, reviseReview } from "./reviews.repository.ts";
+import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
+import { createReview, findOwnedReview, findOwnedReviewLine, findStaffReview, reviseReview, setReviewModeration } from "./reviews.repository.ts";
+
+import type { moderateReviewInput } from "./schemas/moderate-review.schema.ts";
 
 type ReviewFields = { stars: number; body: string };
 type ReviewLine = NonNullable<Awaited<ReturnType<typeof findOwnedReviewLine>>>;
@@ -40,5 +43,20 @@ export function writeReview(prisma: PrismaClient, customerId: string, key: strin
     const saved = review ? await reviseReview(tx, review.id, { stars, body }) : await createReview(tx, { lineId, customerId, stars, body });
     await recordOrderOperationRetry(tx, { scope, key, requestHash, result: saved, expiresAt: new Date(now.getTime() + 86_400_000) });
     return saved;
+  });
+}
+
+
+export function moderateReview(prisma: PrismaClient, actor: { userId: string; sessionId: string }, key: string, id: string,
+  input: z.infer<typeof moderateReviewInput>) {
+  return writeProcurement(prisma, actor, key, {
+    collection: "reviews", operation: "transition", action: `review.${input.action}`, id, data: input,
+  }, async (tx) => {
+    const reference = await findStaffReview(tx, id);
+    if (!reference || !await lockOrderForTransition(tx, reference.line.orderId)) throw new ProcurementWriteError(404);
+    const review = await findStaffReview(tx, id);
+    if (!review || review.revision !== input.revision ||
+      (review.status !== "pending" && !(review.status === "approved" && input.action === "reject"))) throw new ProcurementWriteError(409);
+    return setReviewModeration(tx, id, input.action === "approve" ? "approved" : "rejected", input.reason);
   });
 }
