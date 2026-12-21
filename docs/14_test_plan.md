@@ -71,7 +71,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-033 | F-10 | Two COD orders each BDT 500 and a courier fee of BDT 50 | The batch is matched | Gross is BDT 1000 and net BDT 950 with both collections matched once | High | Not run | — |
 | TC-034 | F-10 | An already matched payout | The same line is imported again | No second match is created | High | Not run | — |
 | TC-035 | F-11 | A packed order | The courier accepts handover | The timeline shows dispatch | High | Not run | — |
-| TC-036 | F-11 | A failed delivery | The courier starts RTO | Stock remains unavailable until inspection | High | Not run | — |
+| TC-036 | F-11 | A failed delivery | Staff records carrier RTO and inspects the parcel | Stock remains unavailable until inspection, then only sellable units become available at their original cost | High | Passed against isolated PostgreSQL | [Mounted shipment integration](../apps/api/test/integration/shipment-handover.integration-spec.ts) |
 | TC-037 | F-12 | A qualifying return | Staff accept a sellable unit | Stock increases once | High | Not run | — |
 | TC-038 | F-12 | A fully refunded line | Staff request another refund | The second refund is refused | High | Not run | — |
 | TC-039 | F-12 | A buyer opens a ticket | Staff reply and resolve it | The conversation and status are visible to the buyer | High | Not run | — |

@@ -23,8 +23,10 @@ export function createShipmentsRouter(prisma: PrismaClient, config: SessionConfi
   const read = requireStaffPermission(prisma, config, "shipments.read");
   router.get("/", read, controller.list);
   router.get("/:id", read, controller.detail);
+  router.get("/:id/return-inspection", requireStaffPermission(prisma, config, "shipments.transition"),
+    requireStaffPermission(prisma, config, "quality-control.inspect"), controller.returnInspection);
   router.post("/", requireStaffPermission(prisma, config, "shipments.create", true), express.json({ limit: "16kb" }), controller.create);
   router.post("/:id/sync", requireStaffPermission(prisma, config, "shipping.sync", true), controller.sync);
-  router.post("/:id/actions", requireStaffPermission(prisma, config, "shipments.transition", true), express.json({ limit: "4kb" }), controller.transition);
+  router.post("/:id/actions", requireStaffPermission(prisma, config, "shipments.transition", true), express.json({ limit: "128kb" }), controller.transition);
   return router;
 }

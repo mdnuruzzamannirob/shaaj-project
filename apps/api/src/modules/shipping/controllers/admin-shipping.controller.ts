@@ -9,6 +9,7 @@ import {
 import type { ShippingGateways } from "../interfaces/shipping-provider.interface.ts";
 import {
   listShipments,
+  readReturnCostIssues,
   readShipment,
 } from "../repositories/shipments.repository.ts";
 import {
@@ -177,6 +178,15 @@ export function createShipmentsController(
     }
     response.json(shipment);
   };
+  const returnInspection: RequestHandler = async (request, response) => {
+    const id = shipmentId.safeParse(request.params.id);
+    if (!id.success) { response.status(400).json(errors[400]); return; }
+    const shipment = await readShipment(prisma, id.data);
+    if (!shipment) { response.status(404).json(errors[404]); return; }
+    if (shipment.status !== "rto") { response.status(409).json(errors[409]); return; }
+    const issues = await readReturnCostIssues(prisma, id.data);
+    response.json({ issues: issues.map(({ id, orderLineId, lotId, quantity }) => ({ costIssueId: id, orderLineId, lotId, quantity })) });
+  };
   const create: RequestHandler = async (request, response) => {
     const input = createShipmentInput.safeParse(request.body);
     const key = shippingIdempotencyKey.safeParse(
@@ -266,5 +276,5 @@ export function createShipmentsController(
       response.status(error.status).json(errors[error.status]);
     }
   };
-  return { list, detail, create, transition, sync };
+  return { list, detail, create, transition, sync, returnInspection };
 }

@@ -387,7 +387,8 @@ flowchart TD
 | confirmed | packed | Pick complete and risk cleared | Staff |
 | packed | dispatched | Carrier handover, risk cleared and cost captured | Staff |
 | dispatched | delivered | Verified delivery | System |
-| dispatched | returned | RTO received and inspected | Staff |
+| dispatched | returned | All dispatched units returned and inspected | Staff |
+| dispatched | partially_returned | All units accounted for across delivered and inspected RTO parcels | Staff |
 | dispatched | lost | Verified parcel loss; review paid refund | Staff |
 
 **Payment status**
@@ -414,6 +415,7 @@ flowchart TD
 | dispatched | failed, delivered | Verified event | System |
 | dispatched, failed, rto | lost | Verified carrier loss | Dispatcher |
 | failed | dispatched, rto | Retry or send back | Dispatcher |
+| dispatched | rto | Staff verifies carrier return evidence | Dispatcher |
 | rto | returned | Receipt and inspection | Warehouse |
 
 **Inspection**
