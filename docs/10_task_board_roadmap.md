@@ -107,9 +107,9 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-077 | Test duplicate and late callback handling | M-4 | F-10 | 1–2 days | Pending | Backend fixture-tested ([API-039](07_api_documentation.md#api-039)); concurrent replay, legacy order locks, late capture, expiry race and reused transaction references covered; provider acceptance pending |
 | T-078 | Record verified online settlement and COD collection status | M-4 | F-10 | 1–2 days | Pending | Backend implemented ([online payout](07_api_documentation.md#api-040), [payment status](07_api_documentation.md#api-121), [history](07_api_documentation.md#api-199)); staff evidence recording and COD due/void status covered; UI and live payout acceptance pending; delivered COD matching follows T-105–107, fee posting T-109 |
 | T-079 | Version deterministic order risk rules and record assessment | M-4 | F-09 | 1–2 days | Pending | Backend done ([rule versions](07_api_documentation.md#api-223)); atomic placement assessment, version/condition snapshots and verified-account COD return history covered; rules disabled by default, review queue and dispatch gate follow T-080/T-082 |
-| T-080 | Build manual review queue and block packing while pending | M-4 | F-09 | 1–2 days | Pending | To Do |
+| T-080 | Build manual review queue and block packing while pending | M-4 | F-09 | 1–2 days | Pending | Backend done ([review queue](07_api_documentation.md#api-225), [decisions](07_api_documentation.md#api-227), [packing gate](07_api_documentation.md#api-181)); UI pending; paid rejection retains hold and refund-review evidence for T-127 |
 | T-081 | Detect inactive unconverted baskets and track reminder state | M-4 | F-07 | 1–2 days | Pending | To Do |
-| T-082 | Add risk-cleared packing and FIFO carrier handover | M-5 | F-11 | 1–2 days | Pending | To Do |
+| T-082 | Add risk-cleared packing and FIFO carrier handover | M-5 | F-11 | 1–2 days | Pending | Packing backend done in T-080; FIFO carrier handover To Do |
 | T-083 | Test Pathao booking and tracking | M-5 | F-11 | 1–2 days | Pending | To Do |
 | T-084 | Test Steadfast booking and tracking | M-5 | F-11 | 1–2 days | Pending | To Do |
 | T-085 | Test REDX booking and tracking | M-5 | F-11 | 1–2 days | Pending | To Do |
