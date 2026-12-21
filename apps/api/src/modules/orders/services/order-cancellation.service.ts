@@ -5,7 +5,7 @@ import { releaseActiveStockHolds } from "../../inventory/repositories/stock-rese
 import { voidPendingCodCollection } from "../../payments/repositories/payments.repository.ts";
 import { canCancelCodOrder } from "../policies/order-cancellation.policy.ts";
 import {
-  findCancellationRetry, findOrderToCancel, lockCheckoutOrder, recordCancellationRetry, recordOrderCancellation,
+  findOrderOperationRetry, findOrderToCancel, lockCheckoutOrder, recordOrderOperationRetry, recordOrderCancellation,
 } from "../repositories/orders.repository.ts";
 
 export class OrderCancellationError extends Error {
@@ -28,7 +28,7 @@ export function cancelOrder(prisma: PrismaClient, id: string, key: string, reaso
     if (!order) throw new OrderCancellationError(404);
 
     const now = new Date();
-    const prior = await findCancellationRetry(transaction, scope, key);
+    const prior = await findOrderOperationRetry(transaction, scope, key);
     if (prior && prior.expiresAt > now) {
       if (prior.requestHash !== requestHash) throw new OrderCancellationError(409);
       return prior.result;
@@ -40,7 +40,7 @@ export function cancelOrder(prisma: PrismaClient, id: string, key: string, reaso
     await recordOrderCancellation(transaction, id, reason);
     if ("staffId" in actor) await recordStaffMutation(transaction, actor.staffId, "order.cancel", `orders/${id}`);
     const result = { id, status: "cancelled" };
-    await recordCancellationRetry(transaction, {
+    await recordOrderOperationRetry(transaction, {
       scope, key, requestHash, result, expiresAt: new Date(now.getTime() + 86_400_000),
     });
     return result;

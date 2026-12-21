@@ -19,6 +19,7 @@ export default defineConfig({
       "test/integration/payment-webhook.integration-spec.ts",
       "test/integration/online-settlement.integration-spec.ts",
       "test/integration/fraud-prevention.integration-spec.ts",
+      "test/integration/risk-review.integration-spec.ts",
       "test/integration/sslcommerz-checkout.integration-spec.ts",
       "test/integration/inventory-valuation.integration-spec.ts",
     ],

@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-21 |
 
 ## 1. API Overview
 
@@ -7086,7 +7086,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Require staff origin and CSRF proof. The current action is `cancel` and uses the COD cancellation rules in [API-035](#api-035). A successful staff cancellation records one staff audit event. Packing and confirmation depend on the risk and payment flows.
+- **Validation rules** — Require staff origin, CSRF, `orders.transition`, a nonempty reason and Idempotency-Key. `cancel` uses the COD cancellation rules in [API-035](#api-035). `pack` changes a confirmed order to `packed` only when risk is `cleared` or `approved`, there is no active carrier booking or cost issue, every line has its full permanent stock hold, and the frozen BDT payment is either COD due or independently verified online paid with no review reason. A risk approval alone cannot bypass payment or stock checks. Packing, its timeline event, audit and replay record commit atomically under the order lock. Current session and permission are rechecked for packing retries. Dispatch and carrier handover follow T-082.
 - **Idempotent?** Yes. Replay the same Idempotency-Key and reason for 24 hours. A changed reason for the same key returns 409.
 
 **Errors**
@@ -8705,14 +8705,23 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "status": "pending",
-      "hits": [
-        {
-          "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
-          "version": 1,
-          "code": "FAILED_COD_LIMIT"
-        }
-      ]
+      "status": "flagged",
+      "orderStatus": "confirmed",
+      "assessmentStatus": "flagged",
+      "hits": {
+        "assessedAt": "2026-12-21T06:00:00Z",
+        "rules": [
+          {
+            "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
+            "version": 1,
+            "hits": [
+              "repeated_cod_return"
+            ]
+          }
+        ]
+      },
+      "reason": "Configured operational threshold reached",
+      "decisions": []
     }
   ],
   "page": 1,
@@ -8721,7 +8730,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Restrict evidence to risk reviewers.
+- **Validation rules** — Require `fraud-prevention.review`. Default to active orders with pending or flagged risk; optional status filters include historical approved, rejected and cleared assessments. `from` and `to` are inclusive ISO timestamps with offsets and must be ordered. Page by initial assessment creation time and ID. Show current order risk separately from immutable assessment evidence and appended decision history. Restrict operational signals and reviewer identifiers to this staff surface; omit shopper contact and authentication data.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8746,18 +8755,27 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "status": "pending",
-  "hits": [
-    {
-      "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "version": 1,
-      "code": "FAILED_COD_LIMIT"
-    }
-  ]
+  "status": "flagged",
+  "orderStatus": "confirmed",
+  "assessmentStatus": "flagged",
+  "hits": {
+    "assessedAt": "2026-12-21T06:00:00Z",
+    "rules": [
+      {
+        "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
+        "version": 1,
+        "hits": [
+          "repeated_cod_return"
+        ]
+      }
+    ]
+  },
+  "reason": "Configured operational threshold reached",
+  "decisions": []
 }
 ```
 
-- **Validation rules** — Read stored rule version and evidence, exclude unnecessary contact data.
+- **Validation rules** — Require `fraud-prevention.review`. Read an initial assessment ID, its stored rule and signal evidence, current order risk and appended manual decisions (decision ID, status, reason, reviewer and reviewedAt). Legacy active orders receive one assessment via additive backfill; existing flags are preserved. No rule re-evaluation or contact data is included.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8793,7 +8811,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Lock order and review. Reject before dispatch only, triggering cancellation and paid refund review; approve clears risk hold without bypassing payment or stock checks.
+- **Validation rules** — Require staff origin, CSRF, `fraud-prevention.decide`, Idempotency-Key and a nonempty reason. Serialize with packing on the order row and recheck the current session/grant even on replay. Decide only pending or flagged risk on an awaiting-payment, confirmed or packed order without active carrier booking or cost issues. Append immutable reviewer, reason and decision evidence; preserve the initial assessment. Approval sets risk approved and computes `dispatchAllowed` from payment and hold prerequisites. Rejection of COD or an unverified unpaid online order cancels once, releases holds and coupon usage, and voids pending collection attempts in the same transaction. Rejection of a verified paid order sets rejected risk, routes an otherwise unflagged payment to `risk_rejection_refund_review`, and returns `cancellationStatus=refund_review_pending`; preserve verified evidence and the hold until finance-approved cancellation/refund in T-127. Existing payment review reasons remain intact. It does not issue a refund or claim completed paid cancellation. Same-key replay returns the stored outcome; a changed reason/action returns 409. UI and finance-approved paid cancellation remain separate.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

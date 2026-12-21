@@ -58,11 +58,11 @@ export async function recordOrderCancellation(transaction: Prisma.TransactionCli
   await transaction.redemption.updateMany({ where: { orderId: id, status: "committed" }, data: { status: "released" } });
 }
 
-export function findCancellationRetry(transaction: Prisma.TransactionClient, scope: string, key: string) {
+export function findOrderOperationRetry(transaction: Prisma.TransactionClient, scope: string, key: string) {
   return transaction.idempotency.findUnique({ where: { scope_key: { scope, key } } });
 }
 
-export function recordCancellationRetry(
+export function recordOrderOperationRetry(
   transaction: Prisma.TransactionClient, data: Prisma.IdempotencyUncheckedCreateInput,
 ) {
   return transaction.idempotency.upsert({
@@ -70,4 +70,27 @@ export function recordCancellationRetry(
     create: data,
     update: { requestHash: data.requestHash, result: data.result, expiresAt: data.expiresAt },
   });
+}
+
+export async function lockOrderForTransition(transaction: Prisma.TransactionClient, id: string) {
+  const [order] = await transaction.$queryRaw<{ id: string }[]>`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+  return order;
+}
+
+export function findOrderToPack(transaction: Prisma.TransactionClient, id: string) {
+  return transaction.order.findUnique({ where: { id }, select: {
+    id: true, status: true, riskStatus: true, paymentMethod: true, total: true,
+    payments: { select: { provider: true, status: true, amount: true, currency: true, verifiedAt: true, reviewReason: true } },
+    lines: { select: { quantity: true, reservations: { where: { status: "active", expiresAt: null }, select: { quantity: true } } } },
+    shipments: { where: { OR: [{ status: { not: "cancelled" } }, { costIssues: { some: {} } }] }, select: { id: true } },
+  } });
+}
+export function findPackingActor(transaction: Prisma.TransactionClient, actor: { userId: string; sessionId: string }) {
+  return transaction.session.findFirst({ where: { id: actor.sessionId, userId: actor.userId, revokedAt: null, expiresAt: { gt: new Date() },
+    user: { kind: "STAFF", status: "ACTIVE", roles: { some: { role: { permissions: { some: { permission: { code: "orders.transition" } } } } } } } },
+    select: { id: true } });
+}
+export async function recordOrderPacking(transaction: Prisma.TransactionClient, id: string, reason: string) {
+  await transaction.order.update({ where: { id }, data: { status: "packed" } });
+  await transaction.orderEvent.create({ data: { orderId: id, status: "packed", reason } });
 }

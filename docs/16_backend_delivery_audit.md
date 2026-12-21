@@ -1,8 +1,10 @@
 # 16. Backend Delivery Audit
 
-**Audit date** 2026-12-20
+**Initial audit date** 2026-12-20
 
-**Scope** Setup and delivered backend work through the T-076 backend implementation.
+**Delivery evidence updated** 2026-12-21
+
+**Scope** Setup and delivered backend work through the T-080 backend implementation, with live-provider, UI and paid-cancellation gates identified separately.
 
 ## Architecture baseline
 
@@ -91,6 +93,8 @@ The table records implementation and representative verification for each delive
 | T-078 | [Online payout service](../apps/api/src/modules/payments/services/payment-reconciliation.service.ts) and [settlement HTTP integration](../apps/api/test/integration/online-settlement.integration-spec.ts) | PostgreSQL covers scoped staff access, CSRF, arithmetic, verified payment eligibility, concurrent retry, exact large amounts, atomic audit and collection timestamps, and COD read status. Operators record verified external payout evidence; live provider payouts, UI, delivered COD statement matching and fee posting remain separate. |
 
 | T-079 | [Risk assessment service](../apps/api/src/modules/fraud-prevention/services/order-risk.service.ts), [rule HTTP integration](../apps/api/test/integration/fraud-prevention.integration-spec.ts) and [policy tests](../apps/api/test/order-risk.test.ts) | Version creation, concurrent replay, immutable assessments, activation, bounded signals, verified-account COD history, guest fallback, permission revocation and checkout assessment are covered. Rules default disabled. Manual decisions and fulfillment gates follow T-080/T-082. |
+
+| T-080 | [Risk decisions](../apps/api/src/modules/fraud-prevention/services/risk-review.service.ts), [packing service](../apps/api/src/modules/orders/services/order-fulfillment.service.ts) and [review HTTP integration](../apps/api/test/integration/risk-review.integration-spec.ts) | Covers reviewer grants, append-only evidence, concurrent retry, packing gate, payment/hold checks, COD cancellation, paid rejection with retained hold and refund-review evidence, carrier booking conflicts and repeatable legacy backfill. Review UI, handover and finance-approved paid cancellation remain separate. |
 
 ## Findings corrected in this audit
 
