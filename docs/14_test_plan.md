@@ -64,7 +64,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-026 | F-08 | A changed price | I submit the old quote | The store requests confirmation of the new total | High | Pass (service integration) | PostgreSQL rejects changed prices, delivery fees, unavailable stock and expired quotes; confirmed through the order HTTP endpoint in T-068 |
 | TC-027 | F-09 | A completed submission | I retry with the same key | The original order returns | High | Pass (API integration) | Replays the recorded order and leaves one reservation set in PostgreSQL |
 | TC-028 | F-09 | A dispatched order | I request cancellation | The order stays dispatched | High | Pass (API integration) | The owning customer receives 409, and PostgreSQL retains the order status and hold. |
-| TC-029 | F-09 | A flagged COD order | An operator tries to pack it | Packing is refused until review approval | High | Not run | — |
+| TC-029 | F-09 | A flagged COD order | An operator tries to pack it | Packing is refused until review approval | High | Pass (API integration) | [Risk review integration](../apps/api/test/integration/risk-review.integration-spec.ts) |
 | TC-030 | F-09 | A risky paid order is rejected | Finance approves cancellation | One eligible refund is requested and its hold releases | High | Not run | — |
 | TC-031 | F-10 | A matching verified transaction | The callback arrives twice | One payment is recorded | High | Pass (provider fixtures and PostgreSQL) | Concurrent HTTP callbacks for both gateways confirm once, including quote-less legacy orders. Reused transaction references require review. |
 | TC-032 | F-10 | A different amount | The callback arrives | The order remains unconfirmed for online payment | High | Pass (bKash and SSLCommerz fixtures) | The payment enters review and PostgreSQL records no order confirmation. |
@@ -117,7 +117,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-079 | F-20 | Replacement delivery | Replace one returned sellable size with equal-price SKU; deliver replacement | Original cost recovery and replacement cost appear once; no second merchandise revenue | High | Not run | — |
 | TC-080 | F-20 | Expense reversal | Post BDT 200 expense, reverse with reason, post BDT 180 correction | Net expense BDT 180; original and compensating postings visible | High | Not run | — |
 | TC-081 | F-10 | Courier batch dispute | Submit batch net not equal gross less fee; correct and supply duplicate tracking from prior match | Invalid arithmetic refused; prior matched payment cannot be matched again | High | Not run | — |
-| TC-082 | F-09 | Paid order risk hold | Flag and pay online, then request packing before review; reject order | Packing denied; rejection triggers cancellation and paid refund review once | High | Not run | — |
+| TC-082 | F-09 | Paid order risk hold | Flag and pay online, then request packing before review; reject order | Packing denied; rejection triggers cancellation and paid refund review once | High | Partial (API integration) | The paid order enters refund review and remains blocked for packing. Completion, refund replay and hold release follow T-127. |
 | TC-083 | F-07 | Consent changes while queued | Queue recovery reminder then withdraw consent before worker sends | No reminder delivered; consent history preserved | High | Not run | — |
 | TC-084 | F-07 | Recovery replay | Consume owner-verified link, then reuse link after catalog repricing | Second consumption fails; restored basket is priced at current rates with no hold | High | Not run | — |
 | TC-085 | F-12 | Ticket message isolation | Customer A opens ticket; B attempts to fetch and reply by ID | B sees no message and cannot post | High | Not run | — |
@@ -143,11 +143,26 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | ID | Description | Severity | Steps | Status | Fixed in |
 | --- | --- | --- | --- | --- | --- |
 
-No test execution recorded.
+No defects recorded in this table.
 
 ## 7. Release Criteria
 
 All high-priority cases must pass. Reconcile inventory count and cost, supplier liabilities, expense corrections, COD batches and finance postings. Confirm privacy request isolation, risk gates and recovery suppression. Resolve critical and high-severity defects, confirm the security controls and verify backup recovery. Require an authorized live payment smoke test before opening online payments.
+
+### Backend launch evidence
+
+On 2026-12-22, `pnpm test:integration --restore-rehearsal` passed against revision `193a3b7` with fresh PostgreSQL and Redis. Prisma reported no migration drift. The HTTP integration suite ran 24 files with 79 passing tests and one skip for the optional official DGHS location snapshot. Both recovery phases passed.
+
+| Launch check | Local result | Evidence |
+| --- | --- | --- |
+| Reprice, place, replay and reserve stock | Pass. Same-key retries return the original order and contention protects the last unit. | [Mounted HTTP orders](../apps/api/test/integration/session-http.integration-spec.ts) |
+| Receipt privacy and shipped-order cancellation | Pass. Buyer and guest scopes apply and a dispatched order rejects cancellation. | [Mounted HTTP orders](../apps/api/test/integration/session-http.integration-spec.ts) |
+| Risk review and packing | Pass for COD approval and packing replay. Paid rejection reaches refund review and blocks packing. | [Risk review](../apps/api/test/integration/risk-review.integration-spec.ts) |
+| Online payment sessions and callback replay | Pass with injected bKash and SSLCommerz provider fixtures. | [bKash](../apps/api/test/integration/bkash-checkout.integration-spec.ts), [SSLCommerz](../apps/api/test/integration/sslcommerz-checkout.integration-spec.ts), [callback replay](../apps/api/test/integration/payment-webhook.integration-spec.ts) |
+| Handover, RTO and stock cost | Pass with PostgreSQL and fixture carrier evidence. Verified delivery revenue and cost posting follow T-108. | [Handover and RTO](../apps/api/test/integration/shipment-handover.integration-spec.ts) |
+| Recovery | Pass for synthetic restore reconciliation and queued notification recovery. | [Restore harness](../scripts/test-integration.sh) |
+
+Browser journeys, authorized live-provider smoke tests and hosted staging checks remain release gates. Paid cancellation and refund completion follow T-127.
 
 ## 8. Test Summary
 
