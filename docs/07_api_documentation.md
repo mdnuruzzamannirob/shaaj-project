@@ -2102,26 +2102,14 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```json
 {
   "orders": 1,
-  "revenue": 105000,
-  "visits": 3,
-  "series": [
-    {
-      "date": "2027-01-01",
-      "amount": 105000
-    }
-  ],
-  "distinctCustomers": 1,
-  "topProducts": [
-    {
-      "sku": "SH-NV-M",
-      "units": 1
-    }
-  ],
-  "conversionRate": 0.3333
+  "grossReceipts": 90000,
+  "refunds": 10000,
+  "revenue": 80000,
+  "series": [{ "date": "2027-01-01", "amount": 80000 }]
 }
 ```
 
-- **Validation rules** — Use Asia/Dhaka dates and exclude repeated receipts and count distinct converted visits divided by visits in the selected period (kind = sales, customers or products) (start date must not exceed end date).
+- **Implemented report** — `GET /admin/reports/sales?from=2027-01-01&to=2027-01-31` requires `analytics.read`. Both dates are inclusive local dates in Asia/Dhaka. Boundaries run from the opening local midnight through the instant before the following midnight after `to`. `orders` counts distinct orders with verified BDT receipts in the range. Online receipts use verified capture time and collected COD uses collection time. Confirmed refund amounts with provider evidence are deducted on refund completion day, including refunds for earlier captures. `revenue` and each series amount represent net receipts. Days with recorded movement appear in date order. Large paisa values are decimal strings. Conversion, customer and product analytics follow their roadmap tasks.
 - **Idempotent?** Yes, read only.
 
 **Errors**
