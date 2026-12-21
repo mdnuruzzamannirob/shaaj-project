@@ -59,6 +59,8 @@ test("scheduled COD matching is bounded, fair and safe across competing workers"
     });
     expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).toMatchObject({ status: "paid", collectedAt: now });
     expect(await prisma.codBatchLine.count({ where: { paymentId: payment.id, status: "matched" } })).toBe(1);
+    expect(await prisma.financialEvent.findUniqueOrThrow({ where: { eventKey: `cod-batch-line:${candidate.id}:fee` } }))
+      .toMatchObject({ kind: "settlement_fee", amount: 2500n, direction: "debit" });
   } finally {
     await prisma.$disconnect();
   }
