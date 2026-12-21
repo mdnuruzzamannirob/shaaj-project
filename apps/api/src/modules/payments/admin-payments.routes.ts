@@ -14,5 +14,9 @@ export function createAdminPaymentsRouter(prisma: PrismaClient, config: SessionC
   router.get("/settlements", reconcile, controller.settlements);
   router.post("/payments/:id/settlements", requireStaffPermission(prisma, config, "payments.reconcile", true),
     express.json({ limit: "4kb" }), controller.recordSettlement);
+  router.get("/cod-settlements", reconcile, controller.codStatements);
+  router.get("/cod-settlements/:id", reconcile, controller.codStatement);
+  router.post("/cod-settlements", requireStaffPermission(prisma, config, "payments.reconcile", true),
+    express.json({ limit: "256kb" }), controller.createCodStatement);
   return router;
 }

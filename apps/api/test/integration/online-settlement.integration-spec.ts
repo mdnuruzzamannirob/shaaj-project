@@ -11,7 +11,7 @@ import { signAccessToken } from "../../src/modules/auth/services/token.service.t
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("online settlement requires verified payment and a scoped operator, and records a payout once", async () => {
+test("scoped operators record online settlements and COD statement evidence once", async () => {
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://payments.example.test";
@@ -99,9 +99,61 @@ test("online settlement requires verified payment and a scoped operator, and rec
     expect(await (await request(`/admin/payments/${large.id}`)).json()).toMatchObject({
       amount: "9007199254740993", settlement: { gross: "9007199254740993", fee: 1, net: "9007199254740992" },
     });
+
+    const statements = "/admin/cod-settlements";
+    const cod = await fixture("cod", "pending", 1000n, false);
+    const tracking = randomUUID();
+    await prisma.shipment.create({ data: { carrier: "Pathao", orderId: cod.orderId, tracking, status: "delivered" } });
+    const statement = {
+      carrier: "Pathao", reference: randomUUID(), statementDate: "2027-02-01",
+      gross: "9007199254741993", fee: 26, net: "9007199254741967",
+      lines: [
+        { tracking, gross: 1000, fee: 25, net: 975 },
+        { tracking: "other-" + tracking, gross: "9007199254740993", fee: 1, net: "9007199254740992" },
+      ],
+    };
+    const statementRetry = randomUUID();
+    expect((await fetch(base + statements, { method: "OPTIONS", headers: { Origin: origin } })).status).toBe(204);
+    expect((await request(statements, "POST", statement, statementRetry, false)).status).toBe(403);
+    expect((await request(statements, "POST", statement)).status).toBe(400);
+    expect((await request(statements, "POST", { ...statement, lines: [statement.lines[0], statement.lines[0]] }, statementRetry)).status).toBe(400);
+    expect((await request(statements, "POST", { ...statement, lines: [statement.lines[0]] }, statementRetry)).status).toBe(409);
+    expect((await request(statements, "POST", { ...statement, net: 999 }, statementRetry)).status).toBe(409);
+    expect((await request(statements, "POST", { ...statement, lines: [{ ...statement.lines[0], fee: 24 }, statement.lines[1]] }, statementRetry)).status).toBe(409);
+    expect(await prisma.codBatch.count({ where: { reference: statement.reference } })).toBe(0);
+    const posts = await Promise.all([
+      request(statements, "POST", statement, statementRetry),
+      request(statements, "POST", { ...statement, lines: [...statement.lines].reverse() }, statementRetry),
+    ]);
+    expect(posts.map(({ status }) => status)).toEqual([200, 200]);
+    const batch = await posts[0].json();
+    expect(batch).toMatchObject({ status: "pending", id: expect.any(String) });
+    expect(await posts[1].json()).toEqual(batch);
+    expect((await request(statements, "POST", { ...statement, reference: randomUUID() }, statementRetry)).status).toBe(409);
+    expect((await request(statements, "POST", statement, randomUUID())).status).toBe(409);
+    expect(await prisma.audit.count({ where: { actorId: user.id, action: "cod-statement.record", target: `cod-settlements/${batch.id}` } })).toBe(1);
+    const detail = await (await request(`${statements}/${batch.id}`)).json();
+    expect(detail).toMatchObject({
+      gross: statement.gross, fee: 26, net: statement.net, statementDate: statement.statementDate,
+      lines: expect.arrayContaining([
+        expect.objectContaining({ tracking, status: "unmatched", paymentId: null, shipmentId: null }),
+        expect.objectContaining({ tracking: "other-" + tracking, gross: statement.lines[1].gross, status: "unmatched" }),
+      ]),
+    });
+    expect(detail.lines).toHaveLength(2);
+    expect(await (await request(`${statements}?carrier=Pathao&status=pending&from=2027-02-01&to=2027-02-01`)).json())
+      .toMatchObject({ total: 1, items: [{ id: batch.id, gross: statement.gross }] });
+    expect((await request(`${statements}?from=2027-02-02&to=2027-02-01`)).status).toBe(400);
+    expect((await request(`${statements}/${randomUUID()}`)).status).toBe(404);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: cod.id } })).toMatchObject({ status: "pending", collectedAt: null });
+    expect(await prisma.financialEvent.count({ where: { eventKey: { contains: batch.id } } })).toBe(0);
+
     await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permission: { code: "payments.reconcile" } } });
     expect((await request(path, "POST", input, retry)).status).toBe(403);
     expect((await request("/admin/settlements")).status).toBe(403);
+    expect((await request(statements, "POST", statement, statementRetry)).status).toBe(403);
+    expect((await request(statements)).status).toBe(403);
+    expect((await request(`${statements}/${batch.id}`)).status).toBe(403);
     expect((await request(`/admin/payments/${payment.id}`)).status).toBe(200);
     await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
     expect((await request(`/admin/payments/${payment.id}`)).status).toBe(403);

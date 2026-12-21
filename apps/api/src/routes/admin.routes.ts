@@ -54,7 +54,7 @@ export function mountAdminRoutes(
     [
       "/api/v1/admin/orders/:id/actions",
       "/api/v1/admin/shipments", "/api/v1/admin/shipments/:id/actions", "/api/v1/admin/shipments/:id/sync",
-      "/api/v1/admin/payments/:id/settlements",
+      "/api/v1/admin/payments/:id/settlements", "/api/v1/admin/cod-settlements",
       "/api/v1/admin/risk-reviews/:id/actions",
       "/api/v1/admin/risk-rules", "/api/v1/admin/risk-rules/:id",
       "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",

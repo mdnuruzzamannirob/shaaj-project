@@ -1,12 +1,17 @@
 import type { RequestHandler } from "express";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { orderIdempotencyKey } from "../../orders/schemas/cancel-order.schema.ts";
-import { settlementResponse, staffPaymentResponse } from "../dto/payment-response.dto.ts";
+import { codStatementResponse, settlementResponse, staffPaymentResponse } from "../dto/payment-response.dto.ts";
 import { findStaffPayment, listStaffPayments } from "../repositories/payments.repository.ts";
 import { listOnlineSettlements } from "../repositories/payment-settlements.repository.ts";
 import { filterPayments, filterSettlements, paymentId } from "../schemas/filter-payments.schema.ts";
 import { recordSettlementInput } from "../schemas/record-settlement.schema.ts";
 import { PaymentReconciliationError, recordOnlineSettlement } from "../services/payment-reconciliation.service.ts";
+
+import { findCodStatement, listCodStatements } from "../repositories/cod-settlements.repository.ts";
+import { filterCodSettlements } from "../schemas/filter-cod-settlements.schema.ts";
+import { recordCodSettlementInput } from "../schemas/record-cod-settlement.schema.ts";
+import { recordCodStatement } from "../services/cod-reconciliation.service.ts";
 
 const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
@@ -48,5 +53,31 @@ export function createAdminPaymentsController(prisma: PrismaClient) {
       response.status(error.status).json(errors[error.status]);
     }
   };
-  return { list, detail, settlements, recordSettlement };
+  const codStatements: RequestHandler = async (request, response) => {
+    const query = filterCodSettlements.safeParse(request.query);
+    if (!query.success) { response.status(400).json(errors[400]); return; }
+    const result = await listCodStatements(prisma, query.data);
+    response.json({ ...result, items: result.items.map(codStatementResponse) });
+  };
+  const codStatement: RequestHandler = async (request, response) => {
+    const id = paymentId.safeParse(request.params.id);
+    if (!id.success) { response.status(400).json(errors[400]); return; }
+    const record = await findCodStatement(prisma, id.data);
+    if (!record) { response.status(404).json(errors[404]); return; }
+    const { lines, ...batch } = record;
+    response.json({ ...codStatementResponse(batch), lines: lines.map(settlementResponse) });
+  };
+  const createCodStatement: RequestHandler = async (request, response) => {
+    const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    const input = recordCodSettlementInput.safeParse(request.body);
+    if (!key.success || !input.success) { response.status(400).json(errors[400]); return; }
+    try {
+      const actor = response.locals.staffActor as { userId: string; sessionId: string };
+      response.json(await recordCodStatement(prisma, actor, key.data, input.data));
+    } catch (error) {
+      if (!(error instanceof PaymentReconciliationError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  };
+  return { list, detail, settlements, recordSettlement, codStatements, codStatement, createCodStatement };
 }

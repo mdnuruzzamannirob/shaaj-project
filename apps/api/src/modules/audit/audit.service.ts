@@ -42,6 +42,7 @@ const auditReasons = {
   "risk-rule.create": "Risk rule version created",
   "risk-rule.activate": "Risk rule activation changed",
   "payment.settlement": "Verified online payout recorded",
+  "cod-statement.record": "Courier COD statement recorded",
   "order.cancel": "Order cancelled before carrier handover",
   "supplier.create": "Supplier created",
   "supplier.update": "Supplier changed",

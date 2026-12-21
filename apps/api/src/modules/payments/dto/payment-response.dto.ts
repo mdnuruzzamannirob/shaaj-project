@@ -20,3 +20,7 @@ export function staffPaymentResponse<T extends {
 }>(payment: T) {
   return { ...payment, amount: paisa(payment.amount), settlement: payment.settlement && settlementResponse(payment.settlement) };
 }
+
+export function codStatementResponse<T extends { gross: bigint; fee: bigint; net: bigint; statementDate: Date }>(record: T) {
+  return { ...settlementResponse(record), statementDate: record.statementDate.toISOString().slice(0, 10) };
+}
