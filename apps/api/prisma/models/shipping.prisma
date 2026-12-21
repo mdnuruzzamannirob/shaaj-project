@@ -8,6 +8,9 @@ model Shipment {
   order     Order       @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   warehouseId String? @map("warehouse_id") @db.Uuid
   warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  providerState String? @map("provider_state")
+  providerStatus String? @map("provider_status")
+  providerCheckedAt DateTime? @map("provider_checked_at") @db.Timestamptz
   handoverReference String? @map("handover_reference")
   dispatchedAt DateTime? @map("dispatched_at") @db.Timestamptz
   lines ShipmentLine[]

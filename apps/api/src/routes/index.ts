@@ -1,4 +1,5 @@
 import express from "express";
+import type { ShippingGateways } from "../modules/shipping/interfaces/shipping-provider.interface.ts";
 import { publicReadCors } from "../bootstrap/cors.setup.ts";
 import type { CheckoutPolicy } from "../config/checkout.config.ts";
 import type { SessionConfig } from "../config/jwt.config.ts";
@@ -39,6 +40,7 @@ export function mountRoutes(
   imageStorage?: ImageStorage,
   checkoutPolicy?: CheckoutPolicy,
   gateways: PaymentGateways = {},
+  shippingGateways: ShippingGateways = {},
 ): void {
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
   if (prisma && (gateways.bkash || gateways.sslcommerz)) {
@@ -61,7 +63,7 @@ export function mountRoutes(
     app.use("/api/v1/checkout", createCheckoutRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/orders", createOrdersRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/payments", createPaymentsRouter(prisma, sessionConfig, gateways));
-    mountAdminRoutes(app, prisma, sessionConfig, imageStorage);
+    mountAdminRoutes(app, prisma, sessionConfig, imageStorage, shippingGateways);
     app.use("/api/v1/auth", createSessionRouter(prisma, sessionConfig));
     app.use("/api/v1/me/privacy", createPrivacyRouter(prisma, sessionConfig));
     app.use("/api/v1/me/addresses", createAddressesRouter(prisma, sessionConfig));

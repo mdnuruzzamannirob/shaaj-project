@@ -12,10 +12,10 @@ import type { createShipmentInput } from "../schemas/create-shipment.schema.ts";
 import type { updateShipmentStatusInput } from "../schemas/update-shipment-status.schema.ts";
 
 export class ShipmentError extends Error {
-  readonly status: 400 | 403 | 404 | 409;
-  constructor(status: 400 | 403 | 404 | 409) { super("Shipment rejected"); this.status = status; }
+  readonly status: 400 | 403 | 404 | 409 | 503;
+  constructor(status: 400 | 403 | 404 | 409 | 503) { super("Shipment rejected"); this.status = status; }
 }
-function readyForShipment(order: NonNullable<Awaited<ReturnType<typeof findFulfillmentOrder>>>) {
+export function readyForShipment(order: NonNullable<Awaited<ReturnType<typeof findFulfillmentOrder>>>) {
   return order.status === "packed" && hasFulfillmentFundsAndRisk(order) && order.lines.length > 0
     && order.shipments.every((shipment) => shipment.warehouseId !== null && shipment.lines.length > 0)
     && order.lines.every((line) => line.reservations.every((hold) => hold.expiresAt === null)
@@ -30,7 +30,7 @@ async function mapShipmentError<T>(operation: () => Promise<T>) {
   }
 }
 export function createPreparedShipment(prisma: PrismaClient, actor: { userId: string; sessionId: string }, key: string,
-  input: z.infer<typeof createShipmentInput>) {
+  input: Extract<z.infer<typeof createShipmentInput>, { carrier: "Manual" }>) {
   const scope = `shipment-create:${actor.userId}:${input.orderId}`;
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   return mapShipmentError(() => prisma.$transaction(async (tx) => {
@@ -58,7 +58,7 @@ export function createPreparedShipment(prisma: PrismaClient, actor: { userId: st
   }));
 }
 export function transitionShipment(prisma: PrismaClient, actor: { userId: string; sessionId: string }, id: string, key: string,
-  input: z.infer<typeof updateShipmentStatusInput>) {
+  input: Exclude<z.infer<typeof updateShipmentStatusInput>, { action: "reconcile-booking" }>) {
   const scope = `shipment-action:${actor.userId}:${id}`;
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   return mapShipmentError(() => prisma.$transaction(async (tx) => {
@@ -73,12 +73,15 @@ export function transitionShipment(prisma: PrismaClient, actor: { userId: string
       return prior.result;
     }
     const shipment = (await readShipment(tx, id))!;
-    if (shipment.carrier !== "Manual" || shipment.status !== "packed" || await shipmentIssuedCosts(tx, id)) throw new ShipmentError(409);
+    if (!["Manual", "Pathao"].includes(shipment.carrier) || shipment.status !== "packed" || await shipmentIssuedCosts(tx, id)) throw new ShipmentError(409);
     let result: { id: string; status: string; orderStatus?: string };
-    if (input.action === "cancel") result = await cancelPreparedShipment(tx, id);
+    if (input.action === "cancel") {
+      if (shipment.carrier !== "Manual") throw new ShipmentError(409);
+      result = await cancelPreparedShipment(tx, id);
+    }
     else {
       const order = (await findFulfillmentOrder(tx, shipment.orderId))!;
-      if (!shipment.warehouseId || !shipment.tracking || !shipment.lines.length || !readyForShipment(order)) throw new ShipmentError(409);
+      if (!shipment.warehouseId || !shipment.tracking || !shipment.lines.length || (shipment.carrier === "Pathao" && shipment.providerState !== "booked") || !readyForShipment(order)) throw new ShipmentError(409);
       await postShipmentCostIssues(tx, { shipmentId: id, warehouseId: shipment.warehouseId, actorId: actor.userId,
         lines: shipment.lines.map((line) => ({ lineId: line.orderLineId, quantity: line.quantity })) });
       const current = (await findFulfillmentOrder(tx, order.id))!;

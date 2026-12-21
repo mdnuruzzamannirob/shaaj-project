@@ -1,4 +1,5 @@
 import { createApp } from "../app.ts";
+import { loadPathaoSandbox } from "../config/shipping.config.ts";
 import { loadCheckoutPolicy } from "../config/checkout.config.ts";
 import { loadSessionConfig } from "../config/jwt.config.ts";
 import { loadBkashSandbox, loadSslcommerzSandbox } from "../config/payment.config.ts";
@@ -31,6 +32,7 @@ export function createHttpDependencies(env: NodeJS.ProcessEnv) {
     loadImageStorage(env),
     checkoutPolicy && { ...checkoutPolicy, bkashHoldSeconds: bkash?.holdSeconds, sslcommerzHoldSeconds: sslcommerz?.holdSeconds },
     { bkash: bkash?.provider, sslcommerz: sslcommerz?.provider },
+    { pathao: loadPathaoSandbox(env) },
   );
   return { app, prisma };
 }

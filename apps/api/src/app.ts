@@ -1,4 +1,5 @@
 import express from "express";
+import type { ShippingGateways } from "./modules/shipping/interfaces/shipping-provider.interface.ts";
 import { handleRequestError } from "./common/middleware/error.middleware.ts";
 import { notFound } from "./common/middleware/not-found.middleware.ts";
 import { requestId } from "./common/middleware/request-id.middleware.ts";
@@ -20,6 +21,7 @@ export function createApp(
   imageStorage?: ImageStorage,
   checkoutPolicy?: CheckoutPolicy,
   gateways?: PaymentGateways,
+  shippingGateways?: ShippingGateways,
 ): express.Express {
   const app = express();
   app.disable("x-powered-by");
@@ -33,6 +35,7 @@ export function createApp(
     imageStorage,
     checkoutPolicy,
     gateways,
+    shippingGateways,
   );
   app.use(notFound);
   app.use(handleRequestError);

@@ -5345,7 +5345,15 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Implemented for a staff-verified `Manual` reference; live carrier booking follows T-083–085. Require staff origin, CSRF, `shipments.create`, Idempotency-Key, a packed order, cleared/approved risk and eligible frozen BDT payment. Specify an active warehouse, a nonempty tracking reference and unique owned order-line IDs with positive quantities. Quantities cannot exceed remaining permanent holds at that warehouse after subtracting other prepared parcel plans. Serialize with all order fulfillment changes; one line may be split across warehouses/parcels without double allocation. Planning changes no stock or cost. Legacy active shipments without warehouse/line evidence block further planning until reconciled; the API never guesses their allocation. Record an audit and stable retry result in the same transaction. A provider or reference uniqueness conflict returns 409.
+- **Validation rules** — Implemented for a staff-verified `Manual` reference; Pathao sandbox booking is also implemented as described below; other live carrier booking follows its tasks. Require staff origin, CSRF, `shipments.create`, Idempotency-Key, a packed order, cleared/approved risk and eligible frozen BDT payment. Specify an active warehouse, a nonempty tracking reference and unique owned order-line IDs with positive quantities. Quantities cannot exceed remaining permanent holds at that warehouse after subtracting other prepared parcel plans. Serialize with all order fulfillment changes; one line may be split across warehouses/parcels without double allocation. Planning changes no stock or cost. Legacy active shipments without warehouse/line evidence block further planning until reconciled; the API never guesses their allocation. Record an audit and stable retry result in the same transaction. A provider or reference uniqueness conflict returns 409.
+**Pathao sandbox booking** — Use `carrier: "Pathao"`, `recipientCityId`, `recipientZoneId`, optional `recipientAreaId`, and optional `itemWeight` (0.5–10 kg, default 0.5), plus the same order/warehouse/lines plan. Omit `tracking`; the provider supplies it. The server maps the warehouse to an authorized Pathao store and uses the frozen recipient name, phone and street (at least 10 characters). Staff must verify the courier location IDs and weight. Client-supplied amount, recipient overrides and store IDs are rejected. Credentials and warehouse/store mappings are explicit server configuration; only the sandbox host is supported.
+
+COD must be an exact whole-taka amount and cover the complete order in one parcel from one warehouse, with no earlier parcel allocation or cost issue. Fractional-taka and split COD plans return 409 without booking or rounding. Prepaid parcels request BDT 0 and may split quantities normally. The provider's shipping fee does not change the frozen shopper amount.
+
+The first transaction stores the plan, attempt and retry key. The provider call runs outside the database transaction, then its matching merchant reference and consignment are recorded. A successful response is `{ "id": "shipment UUID", "status": "packed", "tracking": "provider consignment" }`. Same-key retry never resubmits a courier order. Concurrent initialization or uncertain submission returns 409 on replay; timeout, malformed success, mismatched reference or duplicate consignment retains a `booking_review` plan and returns 503 initially. Known rejected requests mark the attempt cancelled/failed, release planning capacity and allow a new-key attempt. A current grant withdrawn during the external request denies the response while retaining known booking evidence for reconciliation.
+
+A booking is not physical handover or delivery. See [API-183](#api-183) for independently verified recovery of an uncertain attempt and [API-197](#api-197) for tracking evidence. The [retained sandbox smoke evidence](evidence/2026-12-21-pathao-sandbox.md) records one real test booking and tracking query, separate from local transport fixtures.
+
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -5355,6 +5363,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| 404 | NOT_FOUND | Record unavailable | Unknown order |
+| 503 | UNAVAILABLE | Shipping provider unavailable | Gateway disabled, rejected or unconfirmed booking |
 
 ### API-135
 
@@ -7176,7 +7186,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Implemented actions are `dispatch` and `cancel` for prepared Manual parcels. Require staff origin, CSRF, `shipments.transition`, Idempotency-Key and a nonempty reason; dispatch additionally requires a staff-verified `evidenceReference`. Lock order before shipment, recheck session/grant, risk, frozen payment, permanent holds and active warehouse, and use the saved parcel plan. Dispatch calls the existing FIFO cost service with the same transaction client, consuming only that parcel’s held quantities and storing original receipt-lot costs, stock movements, handover reference/time, audit and retry result atomically. Each parcel becomes dispatched; the order stays packed during partial handover and becomes dispatched once all ordered sale units are issued. No earned revenue or COGS is posted before delivery. Cancel is allowed only before handover/cost issues; it releases the parcel plan while preserving the order stock hold. Same-key replay is stable, changed input returns 409, and a fresh attempt to re-dispatch or cancel an issued parcel returns 409. Legacy parcels lacking warehouse/line evidence cannot dispatch. Provider tracking, retry, RTO/inspection, loss and delivered finance posting follow their tasks.
+- **Validation rules** — Implemented actions are `dispatch`, `cancel` and `reconcile-booking`. Dispatch supports prepared Manual parcels and independently booked Pathao parcels; cancel remains Manual-only because a local state change cannot void an external booking. Require staff origin, CSRF, `shipments.transition`, Idempotency-Key and a nonempty reason; dispatch additionally requires a staff-verified `evidenceReference`. Lock order before shipment, recheck session/grant, risk, frozen payment, permanent holds and active warehouse, and use the saved parcel plan. Dispatch calls the existing FIFO cost service with the same transaction client, consuming only that parcel’s held quantities and storing original receipt-lot costs, stock movements, handover reference/time, audit and retry result atomically. Each parcel becomes dispatched; the order stays packed during partial handover and becomes dispatched once all ordered sale units are issued. No earned revenue or COGS is posted before delivery. Cancel is allowed only before handover/cost issues; it releases the parcel plan while preserving the order stock hold. Same-key replay is stable, changed input returns 409, and a fresh attempt to re-dispatch or cancel an issued parcel returns 409. Legacy parcels lacking warehouse/line evidence cannot dispatch. Pathao tracking evidence is available in API-197. Provider void, RTO/inspection, loss and delivered finance posting remain separate tasks.
+**Uncertain Pathao booking recovery** — Submit `{ "action": "reconcile-booking", "reason": "Merchant dashboard checked", "tracking": "provider consignment" }` with `shipments.transition`. It applies to a review attempt, or an initialization older than 60 seconds. The server independently queries Pathao and requires that both consignment and merchant reference match this shipment UUID before attaching the booking. Current session/grant, row locks and replay checks apply. A wrong reference or unavailable verification changes no record. The operation never sends another create-order request. A successful response includes id, packed status and tracking. Known external evidence is preserved even if the original interrupted request later resumes.
+
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7187,6 +7199,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
 | 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| 503 | UNAVAILABLE | Shipping provider unavailable | Reconciliation requires available independent provider verification |
 
 ### API-184
 
@@ -7688,11 +7701,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```json
 {
   "tracking": "TEST-104",
-  "status": "dispatched"
+  "status": "dispatched",
+  "providerStatus": "Pending"
 }
 ```
 
-- **Validation rules** — Use stored carrier reference and ignore stale events; on verified delivery post operational amounts, at COD collection verify collection separately.
+- **Validation rules** — Implemented for configured Pathao sandbox bookings with `shipping.sync`, staff origin, CSRF and Idempotency-Key. Query the stored consignment and verify its merchant reference against the local shipment UUID. Persist only bounded provider status evidence and observation time. Same-key replay returns its saved observation; a new key refreshes it. Renew an unauthorized cached token once for safe GET requests; create-order requests are never automatically retried. Current grants apply before the query and again before commit. `status` is the local fulfillment state and `providerStatus` is external evidence: a Delivered observation alone does not change order/parcel fulfillment, inventory valuation, earned revenue, COGS or COD collection. Verified delivery posting follows T-108; stale carrier events will be handled at that lifecycle boundary. Raw recipient details and authentication proofs are not returned.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7703,6 +7717,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
 | 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| 503 | UNAVAILABLE | Shipping provider unavailable | Gateway disabled or tracking could not be verified |
 
 ### API-198
 

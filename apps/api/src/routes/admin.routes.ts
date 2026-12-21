@@ -1,4 +1,5 @@
 import express from "express";
+import type { ShippingGateways } from "../modules/shipping/interfaces/shipping-provider.interface.ts";
 import { requireStaffPermission } from "../common/middleware/permissions.middleware.ts";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { ImageStorage } from "../infrastructure/storage/interfaces/storage-provider.interface.ts";
@@ -38,14 +39,15 @@ export function mountAdminRoutes(
   prisma: PrismaClient,
   sessionConfig: SessionConfig,
   imageStorage?: ImageStorage,
+  shippingGateways: ShippingGateways = {},
 ): void {
   app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
-  app.use("/api/v1/admin/shipments", createShipmentsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/shipments", createShipmentsRouter(prisma, sessionConfig, shippingGateways));
   app.use("/api/v1/admin/orders", createAdminOrdersRouter(prisma, sessionConfig));
   app.options(
     [
       "/api/v1/admin/orders/:id/actions",
-      "/api/v1/admin/shipments", "/api/v1/admin/shipments/:id/actions",
+      "/api/v1/admin/shipments", "/api/v1/admin/shipments/:id/actions", "/api/v1/admin/shipments/:id/sync",
       "/api/v1/admin/payments/:id/settlements",
       "/api/v1/admin/risk-reviews/:id/actions",
       "/api/v1/admin/risk-rules", "/api/v1/admin/risk-rules/:id",

@@ -1183,12 +1183,15 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 | warehouse_id | uuid | Yes | NULL | FK | Index | Source warehouse; nullable on historical rows |
 | handover_reference | text | Yes | NULL | — | — | Staff-verified physical handover evidence |
 | dispatched_at | timestamptz | Yes | NULL | — | — | Committed physical handover time |
+| provider_state | text | Yes | NULL | — | — | initializing, booked, review or failed; independent booking evidence |
+| provider_status | text | Yes | NULL | — | — | Last independently verified courier status |
+| provider_checked_at | timestamptz | Yes | NULL | — | — | Server observation time for tracking |
 | inspection | jsonb | Yes | NULL | — | — | Inspection |
 | delivered_at | timestamptz | Yes | NULL | — | — | Delivered at |
 
 **Indexes** — Primary key, order_id, warehouse_id, unique (carrier, tracking).
 
-**Implemented boundary** — Manual plans own explicit warehouse/line quantities, with order-row locking preventing overlapping allocations. Nullable historical fields are preserved; missing evidence never permits inferred dispatch. Carrier tracking, inspection and delivery fields remain planned beyond the Manual handover slice.
+**Implemented boundary** — Manual plans own explicit warehouse/line quantities, with order-row locking preventing overlapping allocations. Nullable historical fields are preserved; missing evidence never permits inferred dispatch. Pathao sandbox booking/tracking evidence is implemented separately from fulfillment transitions. Review attempts retain their planned quantities until independently reconciled; known failed attempts are cancelled. Carrier void, inspection and delivery finance transitions remain separate.
 
 **On delete / update** — Restrict referenced keys.
 

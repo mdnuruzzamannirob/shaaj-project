@@ -1,0 +1,10 @@
+export type PathaoBooking = {
+  warehouseId: string; reference: string; recipient: { name: string; phone: string; address: string };
+  cityId: number; zoneId: number; areaId?: number; units: number; weight: number; codPaisa: bigint;
+};
+export type PathaoGateway = {
+  stores: ReadonlyMap<string, number>;
+  book(input: PathaoBooking): Promise<{ tracking: string; reference: string; status: string }>;
+  track(tracking: string, reference: string): Promise<{ tracking: string; reference: string; status: string }>;
+};
+export type ShippingGateways = { pathao?: PathaoGateway };
