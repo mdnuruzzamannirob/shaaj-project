@@ -3,6 +3,7 @@ import { publicProduct } from "../products/services/publication.service.ts";
 import { priceCartLines } from "./cart-calculator.service.ts";
 import { guestProofHash, mergeGuestCartTx } from "./cart-merge.service.ts";
 import { CartError, type CartOwner } from "./cart-owner.ts";
+import { closeAbandonedEpisodes } from "./repositories/abandoned-cart.repository.ts";
 import { findCart } from "./cart.repository.ts";
 
 export const guestLifetimeMs = 30 * 24 * 60 * 60 * 1000;
@@ -62,6 +63,7 @@ export async function saveCartItem(prisma: PrismaClient, selected: CartOwner, ne
     if (!existing && await tx.cartLine.count({ where: { cartId: target.id } }) >= 100) throw new CartError(409);
     await tx.cartLine.upsert({ where: { cartId_variantId: { cartId: target.id, variantId: variantId } }, create: { cartId: target.id, variantId: variantId, quantity: quantity }, update: { quantity: quantity } });
     await tx.cart.update({ where: { id: target.id }, data: { lastActivityAt: now, ...(selected.guestHash ? { guestExpiresAt: new Date(now.getTime() + guestLifetimeMs) } : {}) } });
+    await closeAbandonedEpisodes(tx, target.id, "resumed");
     return cartResponse(tx, target.id);
   });
 }
@@ -75,5 +77,6 @@ export async function removeCartItem(prisma: PrismaClient, owner: CartOwner, var
     if (!removed.count) throw new CartError(404);
     const now = new Date();
     await tx.cart.update({ where: { id: cart.id }, data: { lastActivityAt: now, ...(owner.guestHash ? { guestExpiresAt: new Date(now.getTime() + guestLifetimeMs) } : {}) } });
+    await closeAbandonedEpisodes(tx, cart.id, "resumed");
   });
 }

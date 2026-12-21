@@ -1,0 +1,18 @@
+model AbandonedCart {
+  id             String    @id @default(uuid()) @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  cartId         String    @map("cart_id") @db.Uuid
+  activityAt     DateTime  @map("activity_at") @db.Timestamptz
+  status         String
+  detectedAt     DateTime  @map("detected_at") @db.Timestamptz
+  reminderState  String    @default("not_queued") @map("reminder_state")
+  recoveryDigest String?   @unique @map("recovery_digest")
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz
+  remindedAt     DateTime? @map("reminded_at") @db.Timestamptz
+  recoveredAt    DateTime? @map("recovered_at") @db.Timestamptz
+  cart           Cart      @relation(fields: [cartId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([cartId, activityAt])
+  @@index([status, detectedAt, id])
+  @@map("abandoned_carts")
+}

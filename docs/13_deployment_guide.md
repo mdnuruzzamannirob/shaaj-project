@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-21 |
 
 ## 1. Environments
 
@@ -28,6 +28,8 @@
 | Database | PostgreSQL | Pending | Private endpoint and backups |
 | Redis | Private Redis service | Pending | Separate queue keys from cache |
 | Media | S3 or R2 | Pending | Private writes and public renditions |
+
+The worker can optionally detect inactive carts when `CART_INACTIVITY_SECONDS` is set to an integer from 60 to 2,592,000. Missing or blank configuration disables detection; an invalid configured value fails startup. Each poll processes at most 25 new inactivity episodes and 25 expired guest carts. This option does not enable recovery messages. Set an approved production delay separately, and retain the reminder workflow disabled until its consent and frequency policies are implemented.
 
 ## 3. Pre-deploy Checklist
 

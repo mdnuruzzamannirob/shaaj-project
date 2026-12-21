@@ -1674,14 +1674,18 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 | id | uuid | No | App | PK | Unique | Record identity |
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | cart_id | uuid | No | Required | FK | Index | References carts.id |
+| activity_at | timestamptz | No | Required | — | Unique with cart_id | Activity timestamp identifying one inactivity episode |
 | status | text | No | Required | — | — | Recoverable cart lifecycle state |
+| reminder_state | text | No | not_queued | — | — | Reminder processing state; sending is a later task |
 | detected_at | timestamptz | No | Required | — | — | Detected at |
 | recovery_digest | text | Yes | NULL | — | Unique | Recovery digest |
 | expires_at | timestamptz | Yes | NULL | — | — | Expires at |
 | reminded_at | timestamptz | Yes | NULL | — | — | Reminded at |
 | recovered_at | timestamptz | Yes | NULL | — | — | Recovered at |
 
-**Indexes** — Primary key, cart_id, unique recovery_digest.
+**Indexes** — Primary key, unique (cart_id, activity_at), unique recovery_digest, status/detected_at/id. Carts also index status/last_activity_at/id for bounded detection.
+
+**Implemented behavior** — Detection locks eligible open, nonempty and unconverted carts and records each inactivity period once. Expired guest ownership is ineligible. Cart mutation, merge and checkout close prior detected episodes in their existing transaction. The optional worker handles at most 25 new episodes and 25 expired guest carts per poll; it never reserves stock or emits recovery messages.
 
 **On delete / update** — Restrict referenced keys.
 

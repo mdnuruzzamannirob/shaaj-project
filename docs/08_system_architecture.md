@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-20 |
+| Last updated | 2026-12-21 |
 
 ## 1. Context Diagram
 
@@ -41,7 +41,7 @@ flowchart TD
 | Store | Localized catalog and checkout | Next.js | Node container |
 | Admin | Restricted business operations | React and Vite | Static host |
 | API | One modular monolith for access, pricing and orders | Express.js on Node.js | Node container |
-| Worker and relay | Expire unpaid stock holds from PostgreSQL. Committed work retries, COD reconciliation, authorized reminders and retention jobs are planned. | Database-backed hold polling; BullMQ is planned for queued jobs | API codebase, worker process |
+| Worker and relay | Expire unpaid stock holds and optionally detect inactive nonempty carts from PostgreSQL. Committed work retries, COD reconciliation, authorized reminders and retention jobs are planned. | Database-backed hold polling; BullMQ is planned for queued jobs | API codebase, worker process |
 | Database | Durable records, outbox and deduplication | PostgreSQL | Private DB service |
 | Cache and queues | Ephemeral catalog reads and work delivery | Redis | Private cache service |
 | External adapters | Payments, couriers, images, messages and error monitoring | DOC-04 providers | Provider networks |

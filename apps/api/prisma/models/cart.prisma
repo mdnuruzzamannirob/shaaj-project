@@ -10,9 +10,11 @@ model Cart {
   lines          CartLine[]
   merge          CartMerge?
 
+  abandonedEpisodes AbandonedCart[]
   quotes    Quote[]
 
   @@index([customerId])
+  @@index([status, lastActivityAt, id])
   @@map("carts")
 }
 
