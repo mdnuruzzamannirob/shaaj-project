@@ -7542,7 +7542,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require a signed-in customer. List only the caller’s in-app notices. Order placement, cancellation, verified payment, carrier handover, RTO start and replacement handover enqueue events atomically. Email and SMS use the configured worker and are private delivery channels. Final delivered-order notifications follow verified delivery ingestion in T-108.
+- **Validation rules** — Require a signed-in customer. List only the caller’s in-app notices. Order placement, cancellation, verified payment, carrier handover, RTO start, return decisions and inspection, replacement reservation or handover, and verified refunds enqueue events atomically. Email and SMS use the configured worker and are private delivery channels. Final delivered-order notifications follow verified delivery ingestion in T-108.
 - **Idempotent?** Yes, read only.
 
 **Errors**

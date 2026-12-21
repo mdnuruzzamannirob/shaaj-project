@@ -117,6 +117,30 @@ test("customer preferences gate a durable SMS queue and concurrent submits", asy
     await processSmsNotifications(prisma, twilio);
     expect(await prisma.notification.findUniqueOrThrow({ where: { id: stale.id } })).toMatchObject({ status: "review" });
     expect(submissions).toBe(2);
+    let throttledCalls = 0;
+    const throttled = createTwilioProvider({ accountSid, authToken: "fixture-token", from: "+15550001111" }, async () => {
+      throttledCalls++;
+      return Response.json({ code: 20429 }, { status: 429 });
+    });
+    const retry = { ...sms, eventKey: randomUUID() };
+    expect(await enqueue(retry)).toBe(true);
+    const retryNotice = { eventKey: `sms:${buyer.userId}:${retry.eventKey}` };
+    await Promise.all([processSmsNotifications(prisma, throttled), processSmsNotifications(prisma, throttled)]);
+    expect(throttledCalls).toBe(1);
+    expect(await prisma.notification.findUniqueOrThrow({ where: retryNotice }))
+      .toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: expect.any(Date) });
+    await processSmsNotifications(prisma, throttled);
+    expect(throttledCalls).toBe(1);
+    for (let attempt = 2; attempt <= 3; attempt++) {
+      await prisma.notification.update({ where: retryNotice, data: { nextAttemptAt: new Date(0) } });
+      await processSmsNotifications(prisma, throttled);
+      expect(throttledCalls).toBe(attempt);
+    }
+    expect(await prisma.notification.findUniqueOrThrow({ where: retryNotice }))
+      .toMatchObject({ status: "failed", attempts: 3, nextAttemptAt: null });
+    await processSmsNotifications(prisma, throttled);
+    expect(throttledCalls).toBe(3);
+
     expect((await buyer.request({ smsEnabled: false, emailEnabled: true })).status).toBe(200);
     const order = await prisma.order.create({ data: { number: randomUUID(), status: "confirmed", customerId: buyer.customerId } });
     const queueOrder = () => prisma.$transaction((tx) => queueOrderNotice(tx, "order.placed", order.id));
@@ -142,6 +166,28 @@ test("customer preferences gate a durable SMS queue and concurrent submits", asy
     await Promise.all([processEmailNotifications(prisma, mail, limit), processEmailNotifications(prisma, mail, limit)]);
     expect(sent.filter((body) => body === message)).toHaveLength(1);
     expect(await prisma.notification.findUniqueOrThrow({ where: { id: queuedMail.id } })).toMatchObject({ status: "submitted" });
+
+    const afterSales = () => prisma.$transaction((tx) => queueOrderNotice(tx, "return.approved", order.id, "receipt-review"));
+    await Promise.all([afterSales(), afterSales()]);
+    const emailRetry = await prisma.notification.findUniqueOrThrow({
+      where: { eventKey: `email:${buyer.userId}:return.approved:receipt-review` },
+    });
+    let retryCalls = 0;
+    const temporarilyUnavailable = async (_to: string, message: string) => {
+      if (message !== emailRetry.message) return;
+      retryCalls++;
+      if (retryCalls === 1) throw Object.assign(new Error("Temporary SMTP rejection"), { responseCode: 450 });
+    };
+    await processEmailNotifications(prisma, temporarilyUnavailable);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: emailRetry.id } }))
+      .toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: expect.any(Date) });
+    await processEmailNotifications(prisma, temporarilyUnavailable);
+    expect(retryCalls).toBe(1);
+    await prisma.notification.update({ where: { id: emailRetry.id }, data: { nextAttemptAt: new Date(0) } });
+    await Promise.all([processEmailNotifications(prisma, temporarilyUnavailable), processEmailNotifications(prisma, temporarilyUnavailable)]);
+    expect(retryCalls).toBe(2);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: emailRetry.id } }))
+      .toMatchObject({ status: "submitted", attempts: 2, nextAttemptAt: null });
 
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
