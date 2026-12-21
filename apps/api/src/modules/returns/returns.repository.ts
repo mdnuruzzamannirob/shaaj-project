@@ -4,7 +4,7 @@ export function findReturnLine(database: Prisma.TransactionClient, lineId: strin
   return database.orderLine.findFirst({
     where: { id: lineId, order },
     select: {
-      id: true, orderId: true, quantity: true, variantId: true,
+      id: true, orderId: true, quantity: true, variantId: true, unitPrice: true, variant: { select: { productId: true } },
       shipmentLines: {
         where: { shipment: { status: "delivered" } },
         select: { quantity: true, shipment: { select: { id: true, deliveredAt: true } } },

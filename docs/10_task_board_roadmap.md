@@ -117,7 +117,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-087 | Check eligibility and claimable units | M-5 | F-12 | 1–2 days | Pending | Signed-in eligibility and claim submission backend done ([API-042](07_api_documentation.md#api-042)); storefront, production policy configuration and automatic delivery evidence pending. Guest assistance and approval follow T-088. |
 | T-088 | Add guest assistance and approval queue | M-5 | F-12 | 1–2 days | Pending | Staff backend done ([API-135](07_api_documentation.md#api-135), [API-184](07_api_documentation.md#api-184), [API-202](07_api_documentation.md#api-202)); admin UI and live operational contact verification pending. |
 | T-089 | Inspect received returns | M-5 | F-12 | 1–2 days | Pending | Receipt and condition inspection backend done ([API-184](07_api_documentation.md#api-184)); admin UI and cost-linked inventory and financial posting follow T-110 and T-111. |
-| T-090 | Reserve equal-price replacement variants | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-090 | Reserve equal-price replacement variants | M-5 | F-12 | 1–2 days | Pending | Customer exchange request and staff replacement hold backend done ([API-043](07_api_documentation.md#api-043), [API-185](07_api_documentation.md#api-185)); UI and replacement dispatch pending. |
 | T-091 | Track replacement dispatch | M-5 | F-12 | 1–2 days | Pending | To Do |
 | T-092 | Enforce refund caps and record provider proof | M-5 | F-12 | 1–2 days | Pending | To Do |
 | T-093 | Verify purchase before rating | M-5 | F-15 | 1–2 days | Pending | To Do |

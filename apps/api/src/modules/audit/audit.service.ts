@@ -61,6 +61,8 @@ const auditReasons = {
   "return.reject": "Customer return rejected",
   "return.receive": "Customer return receipt recorded",
   "return.inspect": "Returned garments inspected",
+  "exchange.reserve": "Same-price replacement stock reserved",
+  "exchange.reject": "Replacement request rejected and active hold released",
   "purchase-return.request": "Supplier return requested",
   "purchase-return.approve": "Supplier return claim approved",
   "purchase-return.reject": "Supplier return rejected",

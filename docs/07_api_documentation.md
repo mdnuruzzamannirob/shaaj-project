@@ -1876,7 +1876,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Create linked return and require same garment and price.
+- **Validation rules** — Require customer origin, CSRF, ownership and available delivered quantity under the same return policy and claim pool as API-042. Create the exchange and linked return atomically. The replacement must be a different active variant of the same product and its current effective item price must equal the original frozen unit price before discount and tax. The request does not hold replacement stock until staff reserve it after inspection.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7267,8 +7267,9 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body**
 ```json
 {
-  "action": "approve",
-  "reason": "Manual review"
+  "action": "reserve",
+  "reason": "Replacement ready",
+  "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810"
 }
 ```
 
@@ -7276,11 +7277,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "status": "approved"
+  "status": "reserved"
 }
 ```
 
-- **Validation rules** — Allowed actions by state and specific grant: approve, reject, reserve, dispatch, complete. Require sellable count on inspection and verified external proof before financial success.
+- **Validation rules** — Require staff origin, CSRF, `exchanges.transition`, Idempotency-Key and a reason. Reserve a requested replacement after its linked return is inspected. Recheck same-product price parity and use the actual received quantity. Lock active warehouse stock and reserve only available units. `reject` closes a requested or reserved exchange and releases any active replacement hold. Replacement dispatch and completion follow their own tasks.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

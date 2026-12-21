@@ -11,6 +11,7 @@ model Variant {
   stock         Stock[]
   orderLines    OrderLine[]
   cartLines     CartLine[]
+  exchanges Exchange[]
 
   @@unique([productId, options])
   @@map("variants")

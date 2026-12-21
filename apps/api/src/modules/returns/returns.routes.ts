@@ -3,11 +3,10 @@ import { rateLimit } from "express-rate-limit";
 import type { SessionConfig } from "../../config/jwt.config.ts";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { loadReturnPolicy } from "./policies/return-eligibility.policy.ts";
-import { createReturnsController } from "./returns.controller.ts";
+import { createReturnsController, identifyReturnCustomer } from "./returns.controller.ts";
 
-export function createReturnsRouter(prisma: PrismaClient, config: SessionConfig) {
+export function createReturnAccessRouter(config: SessionConfig, paths: string[]) {
   const router = express.Router();
-  const controller = createReturnsController(prisma, config, loadReturnPolicy(process.env));
   router.use((request, response, next) => {
     response.set("Cache-Control", "no-store");
     response.vary("Origin");
@@ -22,13 +21,20 @@ export function createReturnsRouter(prisma: PrismaClient, config: SessionConfig)
     }
     next();
   });
-  router.options(["/", "/eligibility/:lineId"], (_request, response) => {
+  router.options(paths, (_request, response) => {
     response.set("Access-Control-Allow-Methods", "GET, POST");
     response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token, Idempotency-Key");
     response.sendStatus(204);
   });
-  const limit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
-  router.get("/eligibility/:lineId", limit, controller.identify, controller.eligibility);
-  router.post("/", limit, controller.identify, express.json({ limit: "4kb" }), controller.create);
+  router.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }));
+  return router;
+}
+
+export function createReturnsRouter(prisma: PrismaClient, config: SessionConfig) {
+  const router = createReturnAccessRouter(config, ["/", "/eligibility/:lineId"]);
+  const controller = createReturnsController(prisma, loadReturnPolicy(process.env));
+  const identify = identifyReturnCustomer(prisma, config);
+  router.get("/eligibility/:lineId", identify, controller.eligibility);
+  router.post("/", identify, express.json({ limit: "4kb" }), controller.create);
   return router;
 }

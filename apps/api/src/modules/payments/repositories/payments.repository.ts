@@ -28,7 +28,7 @@ export function findCheckoutForPayment(
     where: {
       id, quoteId: { not: null }, ...owner, paymentMethod: provider, status: "awaiting_payment", expiresAt: { gt: now },
       ...(owner.guestHash ? { quote: { cart: { guestExpiresAt: { gt: now } } } } : {}),
-      lines: { some: { reservations: { some: { status: "active" } } } },
+      lines: { some: { reservations: { some: { status: "active", exchangeId: null } } } },
     },
     select: {
       id: true, number: true, total: true, expiresAt: true,

@@ -1254,7 +1254,7 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 | shipment_id | uuid | Yes | NULL | FK | Index | References shipments.id |
 | status | text | No | Required | — | — | Replacement selection state |
 
-**Indexes** — Primary key, unique return_id, variant_id, stock_id, shipment_id.
+**Indexes** — Primary key, unique return_id, variant_id, stock_id, shipment_id. Stock holds use the unique nullable `reservations.exchange_id`, keeping replacement holds distinct from sale holds while including both in stock.reserved.
 
 **On delete / update** — Restrict referenced keys.
 
