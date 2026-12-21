@@ -121,7 +121,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-091 | Track replacement dispatch | M-5 | F-12 | 1–2 days | Pending | Manual handover and owner tracking backend done ([API-185](07_api_documentation.md#api-185), [API-189](07_api_documentation.md#api-189)); UI and verified delivery posting pending. |
 | T-092 | Enforce refund caps and record provider proof | M-5 | F-12 | 1–2 days | Pending | Captured cap and manual verified evidence backend done ([API-044](07_api_documentation.md#api-044), [API-186](07_api_documentation.md#api-186)); UI, live payout acceptance and automatic provider verification pending. Financial ledger posting follows T-111. |
 | T-093 | Verify purchase before rating | M-5 | F-15 | 1–2 days | Pending | Buyer create/edit/history backend done ([API-045](07_api_documentation.md#api-045), [API-046](07_api_documentation.md#api-046), [API-191](07_api_documentation.md#api-191)); UI and public moderation follow separate work. |
-| T-094 | Moderate feedback and refresh the average | M-5 | F-15 | 1–2 days | Pending | To Do |
+| T-094 | Moderate feedback and refresh the average | M-5 | F-15 | 1–2 days | Pending | Moderation and approved-only public rating backend done ([API-171](07_api_documentation.md#api-171), [API-187](07_api_documentation.md#api-187)); storefront and admin UI pending. |
 | T-095 | Apply notification preferences and SMS delivery | M-5 | F-16 | 1–2 days | Pending | To Do |
 | T-096 | Send order, payment and delivery updates | M-5 | F-16 | 1–2 days | Pending | To Do |
 | T-097 | Send after-sales notices and test retries | M-5 | F-16 | 1–2 days | Pending | To Do |

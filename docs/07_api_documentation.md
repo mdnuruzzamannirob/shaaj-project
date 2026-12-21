@@ -6754,7 +6754,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Public readers see only approved reviews.
+- **Validation rules** — Requires a product UUID. Public listings include only approved reviews for a currently visible product. The product detail average uses the same approved set and returns null when no reviews are approved.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -7346,6 +7346,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```json
 {
   "action": "approve",
+  "revision": 1,
   "reason": "Manual review"
 }
 ```
@@ -7358,7 +7359,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Allowed actions by state and specific grant: approve, reject. Require sellable count on inspection and verified external proof before financial success.
+- **Validation rules** — Require staff origin, CSRF, `reviews.transition`, Idempotency-Key and the current revision number from staff review detail. Approve or reject a pending review, or withdraw an approved review by rejecting it. A customer edit starts a new pending revision and invalidates stale moderation. Only approved revisions contribute to the published rating average.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
