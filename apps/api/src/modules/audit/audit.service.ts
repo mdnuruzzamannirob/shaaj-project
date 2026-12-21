@@ -64,6 +64,7 @@ const auditReasons = {
   "return.reject": "Customer return rejected",
   "return.receive": "Customer return receipt recorded",
   "return.inspect": "Returned garments inspected",
+  "return.recover-cost": "Original return inventory recovered",
   "exchange.reserve": "Same-price replacement stock reserved",
   "exchange.dispatch": "Replacement handed over with FIFO cost evidence",
   "refund.approve": "Refund components and original collection approved",
