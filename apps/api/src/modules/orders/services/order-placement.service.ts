@@ -4,6 +4,7 @@ import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import type { CartOwner } from "../../cart/cart-owner.ts";
 import { QuoteError, requireFreshCheckoutQuote } from "../../checkout/services/checkout.service.ts";
 import { reserveOrderStock } from "../../inventory/services/stock-reservation.service.ts";
+import { assessOrderRisk } from "../../fraud-prevention/services/order-risk.service.ts";
 import { createCodCollection } from "../../payments/repositories/payments.repository.ts";
 import { localizedProductText } from "../../products/localized-product-text.ts";
 import { findPlacedOrder, readOrderLineMetadata, recordPlacedOrder, writeOrderSnapshot } from "../repositories/orders.repository.ts";
@@ -64,11 +65,15 @@ export async function placeOrder(
       await reserveOrderStock(tx, order.id, warehouseIds, null);
       await createCodCollection(tx, order.id, quote.total);
     }
+    const riskStatus = await assessOrderRisk(tx, {
+      id: order.id, customerId: owner.customerId, paymentMethod: input.provider, total: quote.total,
+      units: lines.reduce((count, line) => count + line.quantity, 0),
+    }, at);
     const status = cod ? "confirmed" : "awaiting_payment";
     await recordPlacedOrder(tx, order.id, quote.cartId, quote.couponId, status);
 
     const result = {
-      id: order.id, orderNumber: order.number, status, total: breakdown.total, riskStatus: "pending",
+      id: order.id, orderNumber: order.number, status, total: breakdown.total, riskStatus,
     };
     await tx.idempotency.create({
       data: { scope, key, requestHash, result, expiresAt: new Date(at.getTime() + 86_400_000) },
