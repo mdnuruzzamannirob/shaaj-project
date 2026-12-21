@@ -21,7 +21,7 @@ model Payment {
 
   settlement Settlement?
   refunds Refund[]
-  codBatchLines CodBatchLine[]
+  codBatchLine CodBatchLine?
 
   @@unique([provider, reference])
   @@unique([provider, transactionReference])

@@ -4,7 +4,7 @@ import { codStatementCarrier, codStatementDate } from "./record-cod-settlement.s
 
 export const filterCodSettlements = searchablePagination.omit({ q: true }).extend({
   carrier: codStatementCarrier.optional(),
-  status: z.literal("pending").optional(),
+  status: z.enum(["pending", "partial", "reconciled"]).optional(),
   from: codStatementDate.optional(),
   to: codStatementDate.optional(),
 }).refine(({ from, to }) => !from || !to || from <= to);

@@ -11,7 +11,7 @@ import { PaymentReconciliationError, recordOnlineSettlement } from "../services/
 import { findCodStatement, listCodStatements } from "../repositories/cod-settlements.repository.ts";
 import { filterCodSettlements } from "../schemas/filter-cod-settlements.schema.ts";
 import { recordCodSettlementInput } from "../schemas/record-cod-settlement.schema.ts";
-import { recordCodStatement } from "../services/cod-reconciliation.service.ts";
+import { reconcileCodStatement, recordCodStatement } from "../services/cod-reconciliation.service.ts";
 
 const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
@@ -79,5 +79,17 @@ export function createAdminPaymentsController(prisma: PrismaClient) {
       response.status(error.status).json(errors[error.status]);
     }
   };
-  return { list, detail, settlements, recordSettlement, codStatements, codStatement, createCodStatement };
+  const reconcileStatement: RequestHandler = async (request, response) => {
+    const id = paymentId.safeParse(request.params.id);
+    const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    if (!id.success || !key.success) { response.status(400).json(errors[400]); return; }
+    try {
+      const actor = response.locals.staffActor as { userId: string; sessionId: string };
+      response.json(await reconcileCodStatement(prisma, actor, id.data, key.data));
+    } catch (error) {
+      if (!(error instanceof PaymentReconciliationError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  };
+  return { list, detail, settlements, recordSettlement, codStatements, codStatement, createCodStatement, reconcileStatement };
 }

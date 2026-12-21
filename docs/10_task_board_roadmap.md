@@ -133,7 +133,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-103 | Run deployment and rollback rehearsal | M-5 | F-18 | 1–2 days | Pending | [Local rollout and rollback passed](13_deployment_guide.md#local-deployment-and-rollback-rehearsal); hosted staging rehearsal pending. |
 | T-104 | Execute end-to-end launch checks and record results | M-5 | F-09 | 1–2 days | Pending | [Backend launch checks passed locally](14_test_plan.md#backend-launch-evidence); browser, hosted, live-provider and T-127 acceptance remain pending. |
 | T-105 | Record COD statement headers and lines with arithmetic checks | M-5 | F-10 | 1–2 days | Pending | [Statement intake and reads implemented](07_api_documentation.md#api-230); admin UI pending. Matching follows T-106. |
-| T-106 | Match delivered COD collections and preserve unresolved lines | M-5 | F-10 | 1–2 days | Pending | To Do |
+| T-106 | Match delivered COD collections and preserve unresolved lines | M-5 | F-10 | 1–2 days | Pending | [Manual matching backend implemented](07_api_documentation.md#api-231); UI and live courier statement acceptance pending. Scheduled reconciliation follows T-107. |
 | T-107 | Schedule bounded unmatched-line reconciliation | M-5 | F-10 | 1–2 days | Pending | To Do |
 | T-108 | Post delivered order revenue and original cost events | M-5 | F-20 | 1–2 days | Pending | To Do |
 | T-109 | Post collection fees separately from earned revenue | M-5 | F-20 | 1–2 days | Pending | To Do |

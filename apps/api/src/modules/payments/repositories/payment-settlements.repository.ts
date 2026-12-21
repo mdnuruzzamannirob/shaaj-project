@@ -30,7 +30,7 @@ export function findSettlementRetry(database: Prisma.TransactionClient, scope: s
 }
 
 export function saveSettlementRetry(database: Prisma.TransactionClient,
-  data: { scope: string; key: string; requestHash: string; result: { id: string }; expiresAt: Date }) {
+  data: { scope: string; key: string; requestHash: string; result: Prisma.InputJsonObject; expiresAt: Date }) {
   return database.idempotency.upsert({ where: { scope_key: { scope: data.scope, key: data.key } }, create: data, update: data });
 }
 
