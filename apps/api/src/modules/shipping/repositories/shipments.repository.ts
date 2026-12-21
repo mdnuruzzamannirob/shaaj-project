@@ -239,3 +239,62 @@ export function updateProviderObservation(
     select: shipmentFields,
   });
 }
+
+export function readReturnCostIssues(database: Prisma.TransactionClient, shipmentId: string) {
+  return database.costIssue.findMany({
+    where: { shipmentId, role: "sale" },
+    select: {
+      id: true, lotId: true, orderLineId: true, quantity: true, unitCost: true,
+      lot: { select: { stockId: true, receiptLineId: true, unitCost: true, stock: { select: { warehouseId: true } } } },
+    },
+    orderBy: { id: "asc" },
+  });
+}
+
+export async function restoreReturnIssue(database: Prisma.TransactionClient, input: {
+  shipmentId: string; issueId: string; lotId: string; stockId: string; receiptLineId: string;
+  orderLineId: string; staffId: string; sellable: number; damaged: number; reason: string;
+}) {
+  await database.stockLot.update({ where: { id: input.lotId }, data: {
+    sellableQty: { increment: input.sellable }, damagedQty: { increment: input.damaged },
+  } });
+  if (input.sellable) {
+    await database.stock.update({ where: { id: input.stockId }, data: { onHand: { increment: input.sellable } } });
+  }
+  const movements = [
+    { kind: "rto_sellable", delta: input.sellable },
+    { kind: "rto_damaged", delta: input.damaged },
+  ].filter(({ delta }) => delta > 0);
+  await database.movement.createMany({ data: movements.map(({ kind, delta }) => ({
+    stockId: input.stockId, lotId: input.lotId, receiptLineId: input.receiptLineId, orderLineId: input.orderLineId,
+    staffId: input.staffId, reason: input.reason, reference: input.shipmentId,
+    operationKey: `${kind}:${input.issueId}`, kind, delta,
+  })) });
+}
+
+export function readReturnOrder(database: Prisma.TransactionClient, orderId: string) {
+  return database.order.findUniqueOrThrow({ where: { id: orderId }, select: {
+    status: true, paymentMethod: true,
+    lines: { select: { id: true, quantity: true } },
+    shipments: { where: { status: { in: ["returned", "delivered"] } },
+      select: { status: true, lines: { select: { orderLineId: true, quantity: true } } } },
+  } });
+}
+
+export function setReturnShipmentStatus(database: Prisma.TransactionClient, id: string, status: "rto" | "returned") {
+  return database.shipment.update({ where: { id }, data: { status }, select: { id: true, status: true } });
+}
+
+export async function recordReturnOrderEvent(database: Prisma.TransactionClient, orderId: string, reason: string,
+  orderStatus: "returned" | "partially_returned" | undefined, reviewRefund: boolean) {
+  if (orderStatus) await database.order.update({ where: { id: orderId }, data: { status: orderStatus } });
+  await database.orderEvent.createMany({ data: [
+    { orderId, reason, status: "rto" },
+    ...(orderStatus ? [{ orderId, reason, status: orderStatus }] : []),
+    ...(reviewRefund ? [{ orderId, reason, status: "rto_refund_review" }] : []),
+  ] });
+}
+
+export function recordRtoStart(database: Prisma.TransactionClient, orderId: string, reason: string) {
+  return database.orderEvent.create({ data: { orderId, reason, status: "rto_started" } });
+}

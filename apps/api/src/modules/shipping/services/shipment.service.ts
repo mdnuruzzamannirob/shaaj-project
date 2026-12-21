@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { applyReturnToOrigin } from "./return-to-origin.service.ts";
 import type { z } from "zod";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
@@ -144,12 +145,22 @@ export function transitionShipment(
       await lockShipment(tx, id);
       if (!(await shippingActor(tx, actor, "shipments.transition")))
         throw new ShipmentError(403);
+      if (input.action === "inspect-rto" && !(await shippingActor(tx, actor, "quality-control.inspect")))
+        throw new ShipmentError(403);
       const prior = await findOrderOperationRetry(tx, scope, key);
       if (prior && prior.expiresAt > new Date()) {
         if (prior.requestHash !== requestHash) throw new ShipmentError(409);
         return prior.result;
       }
       const shipment = (await readShipment(tx, id))!;
+      if (input.action === "start-rto" || input.action === "inspect-rto") {
+        const result = await applyReturnToOrigin(tx, shipment, actor.userId, input);
+        if (!result) throw new ShipmentError(409);
+        await recordStaffMutation(tx, actor.userId, `shipment.${input.action}`, `shipments/${id}`);
+        await recordOrderOperationRetry(tx, { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 86_400_000) });
+        return result;
+      }
+
       if (
         !["Manual", "Pathao", "Steadfast", "REDX"].includes(shipment.carrier) ||
         shipment.status !== "packed" ||

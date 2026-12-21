@@ -36,6 +36,8 @@ const auditReasons = {
   "shipment.create": "Shipment allocation prepared",
   "shipment.cancel": "Prepared manual shipment cancelled",
   "shipment.dispatch": "Shipment handed over with FIFO costs",
+  "shipment.start-rto": "Carrier return to origin started",
+  "shipment.inspect-rto": "Returned parcel inspected and original inventory cost recovered",
   "order.pack": "Risk-cleared order packed",
   "risk-rule.create": "Risk rule version created",
   "risk-rule.activate": "Risk rule activation changed",
