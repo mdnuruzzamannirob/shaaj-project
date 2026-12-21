@@ -88,6 +88,8 @@ The table records implementation and representative verification for each delive
 
 | T-077 | [Payment callback repository](../apps/api/src/modules/payments/repositories/payment-transactions.repository.ts) and [callback integration](../apps/api/test/integration/payment-webhook.integration-spec.ts) | Mounted HTTP tests with PostgreSQL cover concurrent replay, legacy orders without quotes, reused provider transaction references, late verified captures, expiry races and unavailable-verification retry for both gateways. Provider acceptance remains pending. |
 
+| T-078 | [Online payout service](../apps/api/src/modules/payments/services/payment-reconciliation.service.ts) and [settlement HTTP integration](../apps/api/test/integration/online-settlement.integration-spec.ts) | PostgreSQL covers scoped staff access, CSRF, arithmetic, verified payment eligibility, concurrent retry, exact large amounts, atomic audit and collection timestamps, and COD read status. Operators record verified external payout evidence; live provider payouts, UI, delivered COD statement matching and fee posting remain separate. |
+
 ## Findings corrected in this audit
 
 - Public catalog requests and account verification flows needed browser CORS handling. Registration, verification and resend now answer configured storefront preflights. Tests check both accepted and rejected origins.

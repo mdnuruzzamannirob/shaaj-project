@@ -105,7 +105,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-075 | Open SSLCommerz sandbox session | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-037](07_api_documentation.md#api-037)); billing UI and provider sandbox acceptance pending |
 | T-076 | Verify IPN independently | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-039](07_api_documentation.md#api-039)); provider sandbox acceptance pending |
 | T-077 | Test duplicate and late callback handling | M-4 | F-10 | 1–2 days | Pending | Backend fixture-tested ([API-039](07_api_documentation.md#api-039)); concurrent replay, legacy order locks, late capture, expiry race and reused transaction references covered; provider acceptance pending |
-| T-078 | Record verified online settlement and COD collection status | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-078 | Record verified online settlement and COD collection status | M-4 | F-10 | 1–2 days | Pending | Backend implemented ([online payout](07_api_documentation.md#api-040), [payment status](07_api_documentation.md#api-121), [history](07_api_documentation.md#api-199)); staff evidence recording and COD due/void status covered; UI and live payout acceptance pending; delivered COD matching follows T-105–107, fee posting T-109 |
 | T-079 | Version deterministic order risk rules and record assessment | M-4 | F-09 | 1–2 days | Pending | To Do |
 | T-080 | Build manual review queue and block packing while pending | M-4 | F-09 | 1–2 days | Pending | To Do |
 | T-081 | Detect inactive unconverted baskets and track reminder state | M-4 | F-07 | 1–2 days | Pending | To Do |

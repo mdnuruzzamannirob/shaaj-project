@@ -115,6 +115,8 @@ After applying migrations, run `corepack pnpm --filter @shaaj/api seed:inventory
 
 Grant inventory valuation access with `corepack pnpm --filter @shaaj/api seed:finance`, setting `DATABASE_URL` and `FINANCE_READER_ROLE` to an existing staff role. The finance endpoint reports receipt-lot cost by warehouse and condition, plus outstanding shipment cost attributed to its originating warehouse. Delivery and return lifecycle updates are planned separately.
 
+Grant payment operations access to an existing staff role with `corepack pnpm --filter @shaaj/api seed:payments`, setting `DATABASE_URL` and `PAYMENTS_ROLE`. This grants `payments.read` and `payments.reconcile` and revokes existing sessions for that role. Staff can inspect gateway attempts and COD due/void status and record a verified online payout reference, settled timestamp and exact gross/fee/net. Payout recording requires a paid, independently verified online payment and creates one immutable settlement with an audit record. It records operator-verified evidence; live payout acceptance, courier COD matching and fee posting remain separate.
+
 Grant staff order detail and invoice access with `corepack pnpm --filter @shaaj/api seed:orders`. Set `DATABASE_URL` and `ORDERS_READER_ROLE` to the database and an existing staff role.
 
 Grant staff order cancellation access with `corepack pnpm --filter @shaaj/api seed:order-transitions`. Set `DATABASE_URL` and `ORDERS_OPERATOR_ROLE` to the database and an existing staff role.

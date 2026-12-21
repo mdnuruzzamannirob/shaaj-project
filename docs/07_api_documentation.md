@@ -1742,7 +1742,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 ### API-040
 
-**`POST /admin/payments/{id}/settlements`** — Match COD or gateway funds.
+**`POST /admin/payments/{id}/settlements`** — Record a verified online payout.
 
 - **Auth / Role** — Staff session · payments.reconcile
 - **Path parameters** — id
@@ -1754,7 +1754,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
   "reference": "PO-101",
   "gross": 105000,
   "fee": 2000,
-  "net": 103000
+  "net": 103000,
+  "settledAt": "2026-12-21T06:00:00Z"
 }
 ```
 
@@ -1765,7 +1766,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — For online payments only. Verify amount and fee; use the COD statement workflow for courier collections.
+- **Validation rules** — Require `payments.reconcile`, the staff origin, CSRF proof and `Idempotency-Key`. An operator supplies the verified external payout reference and timestamp; this endpoint records that evidence and does not fetch a provider statement. Only a `paid` bKash or SSLCommerz payment with independent verification, a transaction reference, BDT currency and no review reason is eligible. `gross` must equal its frozen amount and `fee + net`; amounts are nonnegative integer paisa and gross is positive. Use decimal strings beyond the safe JSON integer range. `settledAt` must include an offset and cannot be in the future. One immutable settlement per payment; the reference may label several payments in a payout batch. Same-key replay returns the stored ID; changed input, a new attempt to settle the same payment, COD, pending and review payments return 409. Save settlement, collection timestamp, staff audit and retry result atomically. This operation does not post revenue or fees; fee posting follows T-109. COD collections use the courier statement workflow in T-105–107.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4828,6 +4829,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **`GET /admin/payments`** — List payments.
 
+**Implemented backend** — List persisted gateway attempts and COD collection records. Search `q` across order number, payment reference and transaction reference before stable pagination. Status accepts `initializing`, `pending`, `paid`, `void` or `review`. Responses include `currency`, `transactionReference`, `reviewReason`, `verifiedAt`, `collectedAt` and a safe settlement summary; callback proofs and hosted URLs are excluded. COD remains pending until the delivered courier collection workflow verifies it.
+
 - **Auth / Role** — Staff session · payments.read
 - **Path parameters** — None
 - **Query parameters** — q, status, page, limit
@@ -4866,6 +4869,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ### API-122
 
 **`GET /admin/payments/{id}`** — Inspect payments.
+
+**Implemented backend** — Return payment and collection status with verification timestamps, review reason and any online settlement summary. Enforce `payments.read`; callback proofs, session keys and hosted URLs are excluded.
 
 - **Auth / Role** — Staff session · payments.read
 - **Path parameters** — id
@@ -7721,6 +7726,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ### API-199
 
 **`GET /admin/settlements`** — List collections.
+
+**Implemented backend** — Return online settlement records with `paymentId` and `settledAt`, ordered by timestamp descending then ID. Optional `from` and `to` are inclusive ISO timestamps with offsets and must be ordered. Require `payments.reconcile`; amounts outside the safe JSON integer range are decimal strings. COD statements have their own endpoints.
 
 - **Auth / Role** — Staff session · payments.reconcile
 - **Path parameters** — None

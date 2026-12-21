@@ -15,6 +15,7 @@ export default defineConfig({
       "test/integration/stock-reservation.integration-spec.ts",
       "test/integration/bkash-checkout.integration-spec.ts",
       "test/integration/payment-webhook.integration-spec.ts",
+      "test/integration/online-settlement.integration-spec.ts",
       "test/integration/sslcommerz-checkout.integration-spec.ts",
       "test/integration/inventory-valuation.integration-spec.ts",
     ],
