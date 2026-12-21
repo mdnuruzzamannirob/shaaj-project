@@ -19,10 +19,12 @@ test("owned return claims consume only eligible delivered units across concurren
   const suffix = randomUUID();
   const product = await prisma.product.create({ data: {
     slug: `return-${suffix}`, names: {}, details: {}, descriptions: {},
-    variants: { create: [{ sku: `RETURN-${suffix.toUpperCase()}`, options: { size: "S" } }, { sku: `EXCLUDED-${suffix.toUpperCase()}`, options: { size: "M" } }] },
+    variants: { create: [{ sku: `RETURN-${suffix.toUpperCase()}`, options: { size: "S" } }, { sku: `EXCLUDED-${suffix.toUpperCase()}`, options: { size: "M" } },
+      { sku: `REPLACEMENT-${suffix.toUpperCase()}`, options: { size: "L" }, price: { create: { regular: 40_000n } } }] },
   }, include: { variants: true } });
   const variant = product.variants.find(({ sku }) => sku.startsWith("RETURN-"))!;
   const excluded = product.variants.find(({ sku }) => sku.startsWith("EXCLUDED-"))!;
+  const replacementVariant = product.variants.find(({ sku }) => sku.startsWith("REPLACEMENT-"))!;
   const originalDays = process.env.RETURN_WINDOW_DAYS;
   const originalExclusions = process.env.RETURN_EXCLUDED_VARIANT_IDS;
   process.env.RETURN_WINDOW_DAYS = "7";
@@ -136,7 +138,7 @@ test("owned return claims consume only eligible delivered units across concurren
     });
     expect(await (await owner.request(eligibility)).json()).toMatchObject({ claimableQuantity: 1 });
 
-    const reviewer = await staff(["returns.create", "returns.read", "returns.transition"]);
+    const reviewer = await staff(["returns.create", "returns.read", "returns.transition", "exchanges.read", "exchanges.transition"]);
     const reader = await staff(["returns.read"]);
     const guestOrder = await prisma.order.create({ data: {
       number: randomUUID(), status: "delivered", guestHash: randomUUID(), address: { phone: "+8801700000000" },
@@ -210,6 +212,53 @@ test("owned return claims consume only eligible delivered units across concurren
     const rejected = await reviewer.request(`${admin}/${active.id}/actions`, { action: "reject", reason: "Inspection request withdrawn" });
     expect(await rejected.json()).toEqual({ id: active.id, status: "rejected" });
     expect((await owner.request(eligibility)).status).toBe(200);
+
+    const exchangeOrder = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
+      lines: { create: { variantId: variant.id, quantity: 1, unitPrice: 40_000n } } }, include: { lines: true } });
+    const exchangeLine = exchangeOrder.lines[0].id;
+    await prisma.shipment.create({ data: { orderId: exchangeOrder.id, carrier: "Manual", status: "delivered", deliveredAt: new Date(),
+      lines: { create: { orderLineId: exchangeLine, quantity: 1 } } } });
+    const exchangeInput = { lineId: exchangeLine, quantity: 1, reason: "Larger size", variantId: replacementVariant.id };
+    const exchangePath = "/exchanges";
+    expect((await other.request(exchangePath, exchangeInput)).status).toBe(403);
+    expect((await owner.request(exchangePath, { ...exchangeInput, variantId: variant.id })).status).toBe(409);
+    await prisma.price.update({ where: { variantId: replacementVariant.id }, data: { regular: 40_001n } });
+    expect((await owner.request(exchangePath, exchangeInput)).status).toBe(409);
+    await prisma.price.update({ where: { variantId: replacementVariant.id }, data: { regular: 40_000n } });
+    const exchangeKey = randomUUID();
+    const exchangeResponse = await owner.request(exchangePath, exchangeInput, exchangeKey);
+    expect(exchangeResponse.status).toBe(200);
+    const openedExchange = await exchangeResponse.json();
+    expect(await (await owner.request(exchangePath, exchangeInput, exchangeKey)).json()).toEqual(openedExchange);
+    expect((await owner.request(create, { lineId: exchangeLine, quantity: 1, reason: "Duplicate claim" })).status).toBe(409);
+    const exchange = await prisma.exchange.findUniqueOrThrow({ where: { id: openedExchange.id } });
+    const exchangeAction = `/admin/exchanges/${exchange.id}/actions`;
+    const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId: replacementVariant.id, onHand: 1 } });
+    const reserve = { action: "reserve", warehouseId: warehouse.id, reason: "Fit replacement" };
+    expect((await reviewer.request(exchangeAction, reserve)).status).toBe(409);
+    const claimAction = `${admin}/${exchange.returnId}/actions`;
+    expect((await reviewer.request(claimAction, approve)).status).toBe(200);
+    expect((await reviewer.request(claimAction, receipt)).status).toBe(200);
+    await prisma.userRole.create({ data: { userId: reviewer.userId, roleId: qualityRole.id } });
+    expect((await reviewer.request(claimAction, inspection)).status).toBe(200);
+    await prisma.price.update({ where: { variantId: replacementVariant.id }, data: { regular: 39_999n } });
+    expect((await reviewer.request(exchangeAction, reserve)).status).toBe(409);
+    await prisma.price.update({ where: { variantId: replacementVariant.id }, data: { regular: 40_000n } });
+    expect((await reader.request(exchangeAction, reserve)).status).toBe(403);
+    const reserveKey = randomUUID();
+    const reserves = await Promise.all([reviewer.request(exchangeAction, reserve, reserveKey), reviewer.request(exchangeAction, reserve, reserveKey)]);
+    expect(reserves.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await (await reviewer.request(`/admin/exchanges/${exchange.id}`)).json())
+      .toMatchObject({ status: "reserved", reservation: { quantity: 1, status: "active" } });
+    expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 1, reserved: 1 });
+    expect(await prisma.reservation.count({ where: { exchangeId: exchange.id } })).toBe(1);
+    expect((await reviewer.request(exchangeAction, reserve)).status).toBe(409);
+    const rejectKey = randomUUID();
+    const rejectExchange = { action: "reject", reason: "Buyer declined replacement" };
+    expect(await (await reviewer.request(exchangeAction, rejectExchange, rejectKey)).json()).toMatchObject({ status: "rejected" });
+    expect(await (await reviewer.request(exchangeAction, rejectExchange, rejectKey)).json()).toMatchObject({ status: "rejected" });
+    expect(await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).toMatchObject({ onHand: 1, reserved: 0 });
+    expect(await prisma.reservation.findUniqueOrThrow({ where: { exchangeId: exchange.id } })).toMatchObject({ status: "released" });
 
     const legacy = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
       lines: { create: { variantId: variant.id, quantity: 1 } }, events: { create: { status: "delivered", reason: "Imported verified delivery" } } },
