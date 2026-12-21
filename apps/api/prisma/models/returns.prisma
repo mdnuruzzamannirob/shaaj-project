@@ -7,6 +7,13 @@ model ReturnClaim {
   status      String
   sellable    Int?
   receivedAt  DateTime? @map("received_at") @db.Timestamptz
+  receivedQuantity Int? @map("received_quantity")
+  receiptReason String? @map("receipt_reason")
+  damaged Int?
+  inspectionReason String? @map("inspection_reason")
+  inspectedAt DateTime? @map("inspected_at") @db.Timestamptz
+  inspectionWarehouseId String? @map("inspection_warehouse_id") @db.Uuid
+  inspectionWarehouse Warehouse? @relation(fields: [inspectionWarehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   contactEvidenceReference String? @map("contact_evidence_reference")
   reviewReason String? @map("review_reason")
   reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz
@@ -15,6 +22,7 @@ model ReturnClaim {
 
   @@index([lineId])
   @@index([status, createdAt, id])
+  @@index([inspectionWarehouseId])
   @@map("returns")
 }
 

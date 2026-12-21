@@ -17,6 +17,7 @@ type ProcurementWrite = {
   operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay" | "inspect" | "complete" | "cancel" | "damage" | "transition";
   targetCollection?: "receipts" | "movements" | "supplier-invoices" | "supplier-entries" | "inspections" | "damage-events";
   permission?: "quality-control.inspect";
+  additionalPermission?: "quality-control.inspect";
   id?: string;
   data: object;
 };
@@ -37,12 +38,13 @@ export async function writeProcurement(
   try {
     return await prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify([scope, key])}, 0))`;
+      const permissions = [write.permission ?? `${collection}.${operation}`, ...(write.additionalPermission ? [write.additionalPermission] : [])];
       const session = await transaction.session.findFirst({
         where: {
           id: actor.sessionId, userId: actor.userId, revokedAt: null, expiresAt: { gt: new Date() },
           user: {
             kind: "STAFF", status: "ACTIVE",
-            roles: { some: { role: { permissions: { some: { permission: { code: write.permission ?? `${collection}.${operation}` } } } } } },
+            AND: permissions.map((code) => ({ roles: { some: { role: { permissions: { some: { permission: { code } } } } } } })),
           },
         },
         select: { id: true },

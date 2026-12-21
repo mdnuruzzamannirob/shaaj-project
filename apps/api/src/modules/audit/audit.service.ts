@@ -59,6 +59,8 @@ const auditReasons = {
   "return.guest-request": "Guest return requested after contact verification",
   "return.approve": "Customer return approved",
   "return.reject": "Customer return rejected",
+  "return.receive": "Customer return receipt recorded",
+  "return.inspect": "Returned garments inspected",
   "purchase-return.request": "Supplier return requested",
   "purchase-return.approve": "Supplier return claim approved",
   "purchase-return.reject": "Supplier return rejected",
