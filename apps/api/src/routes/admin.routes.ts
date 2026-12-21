@@ -25,6 +25,7 @@ import { createCatalogRouter } from "../modules/products/admin-products.routes.t
 import { createPurchaseReturnsRouter } from "../modules/purchase-returns/purchase-returns.routes.ts";
 import { createAdminReturnsRouter } from "../modules/returns/admin-returns.routes.ts";
 import { createAdminReviewsRouter } from "../modules/reviews/admin-reviews.routes.ts";
+import { createAnalyticsRouter } from "../modules/analytics/analytics.routes.ts";
 import { createAdminRefundsRouter } from "../modules/refunds/refunds.routes.ts";
 import { createAdminExchangesRouter } from "../modules/exchanges/admin-exchanges.routes.ts";
 import { createPurchasesRouter } from "../modules/purchases/purchases.routes.ts";
@@ -46,6 +47,7 @@ export function mountAdminRoutes(
   shippingGateways: ShippingGateways = {},
 ): void {
   app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/reports", createAnalyticsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/shipments", createShipmentsRouter(prisma, sessionConfig, shippingGateways));
   app.use("/api/v1/admin/orders", createAdminOrdersRouter(prisma, sessionConfig));
   app.options(
