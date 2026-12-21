@@ -89,7 +89,7 @@ Provision named staff accounts with the smallest grant set needed for their duti
 | Receiving and stock | Purchase receiving, inventory and movement reads for stock operators. Assign inventory adjustment, transfer, disposal and quality inspection only to staff responsible for those operations. Keep supplier settlement under finance. |
 | Fulfillment | `orders.read`, `orders.transition`, `shipments.read`, `shipments.create`, `shipments.transition` for dispatch staff. Assign `shipping.sync` only to staff responsible for carrier bookings and status checks. |
 | After-sales and risk | Assign return, exchange and review grants by queue. Limit `fraud-prevention.review` and `fraud-prevention.decide` to risk reviewers who handle the corresponding duties. |
-| Finance and reporting | Assign `payments.read`, `payments.reconcile`, refund grants, finance and supplier payable access by duty. Restrict `refunds.transition` to designated refund operators. Use `analytics.read` for aggregate reporting. |
+| Finance and reporting | Assign `payments.read`, `payments.reconcile`, refund grants, finance and supplier payable access by duty. Restrict `refunds.transition` to designated refund operators. Use `analytics.read` for aggregate reporting. Assign `expenses.read`, `expenses.category`, `expenses.create` and `expenses.update` to the expense duties that require them. |
 | Audit and backups | Assign `audit.read` to auditors and `backup.read` to staff who review run metadata. Backup restore uses a separate restricted operator identity. |
 | Privacy and policy | Limit settings writes to designated policy editors. Reserve future `privacy.review` and `privacy.resolve` grants for designated reviewers when those routes ship. |
 

@@ -13,6 +13,7 @@ import { createAdminCouponsRouter } from "../modules/coupons/admin-coupons.route
 import { createFraudPreventionRouter } from "../modules/fraud-prevention/fraud-prevention.routes.ts";
 import { createAdminCartRouter } from "../modules/cart/admin-cart.routes.ts";
 import { createFinanceRouter } from "../modules/finance/finance.routes.ts";
+import { createExpensesRouter } from "../modules/expenses/expenses.routes.ts";
 import { listBackupRuns } from "../modules/health/admin-backup-runs.controller.ts";
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "../modules/inventory/admin-inventory.routes.ts";
 import { createAdminLookbooksRouter } from "../modules/lookbooks/admin-lookbooks.routes.ts";
@@ -55,6 +56,7 @@ export function mountAdminRoutes(
       "/api/v1/admin/orders/:id/actions",
       "/api/v1/admin/shipments", "/api/v1/admin/shipments/:id/actions", "/api/v1/admin/shipments/:id/sync",
       "/api/v1/admin/payments/:id/settlements", "/api/v1/admin/cod-settlements", "/api/v1/admin/cod-settlements/:id/reconcile",
+      "/api/v1/admin/expenses", "/api/v1/admin/expenses/:id", "/api/v1/admin/expense-categories", "/api/v1/admin/expense-categories/:id",
       "/api/v1/admin/risk-reviews/:id/actions",
       "/api/v1/admin/risk-rules", "/api/v1/admin/risk-rules/:id",
       "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",
@@ -100,6 +102,7 @@ export function mountAdminRoutes(
   app.use("/api/v1/admin", createAdminCartRouter(prisma, sessionConfig));
   app.use("/api/v1/admin", createFraudPreventionRouter(prisma, sessionConfig));
   app.use("/api/v1/admin", createAdminPaymentsRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin", createExpensesRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/returns", createAdminReturnsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/reviews", createAdminReviewsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/refunds", createAdminRefundsRouter(prisma, sessionConfig));

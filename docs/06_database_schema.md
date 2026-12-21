@@ -1637,10 +1637,11 @@ The primary key is `(return_id, cost_issue_id)`. At least one unit must be linke
 | --- | --- | --- | --- | --- | --- | --- |
 | id | uuid | No | App | PK | Unique | Record identity |
 | created_at | timestamptz | No | now() | — | — | Creation time |
-| name | text | No | Required | — | Unique | Name |
+| name | text | No | Required | — | — | Display name |
+| normalized_name | text | No | Required | — | Unique | Normalized category name |
 | active | boolean | No | Required | — | — | Active |
 
-**Indexes** — Primary key, unique name.
+**Indexes** — Primary key and unique normalized_name.
 
 **On delete / update** — No outgoing foreign keys.
 
@@ -1651,17 +1652,16 @@ The primary key is `(return_id, cost_issue_id)`. At least one unit must be linke
 | id | uuid | No | App | PK | Unique | Record identity |
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | category_id | uuid | No | Required | FK | Index | References expense_categories.id |
-| amount | bigint | No | Required | — | ≥ 0 | Amount in paisa |
+| amount | bigint | No | Required | — | > 0 | Amount in paisa |
 | description | text | No | Required | — | — | Description |
 | reference | text | No | Required | — | — | External or business identifier |
 | status | text | No | Required | — | — | Expense entry or correction state |
 | incurred_at | timestamptz | No | Required | — | — | Incurred at |
 | posted_at | timestamptz | Yes | NULL | — | — | Posted at |
 | actor_id | uuid | No | Required | FK | Index | References users.id |
-| reverses_id | uuid | Yes | NULL | FK | Index | References expenses.id |
-| corrected_from_id | uuid | Yes | NULL | FK | Index | References expenses.id |
+| corrected_from_id | uuid | Yes | NULL | FK | Unique | Identifies the reversed expense being corrected |
 
-**Indexes** — Primary key, category_id, actor_id, reverses_id, corrected_from_id.
+**Indexes** — Primary key, category_id, actor_id, (incurred_at, id) and unique corrected_from_id.
 
 **On delete / update** — Restrict referenced keys.
 
