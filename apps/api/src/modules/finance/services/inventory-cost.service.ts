@@ -3,7 +3,7 @@ import type { Prisma } from "../../../generated/prisma/client.ts";
 import { lockActiveStock } from "../../inventory/repositories/inventory.repository.ts";
 import { selectFifoSellableLots } from "../../inventory/repositories/stock-lot.repository.ts";
 import { ProcurementWriteError } from "../../procurement/procurement-write.ts";
-import { findShipmentOrder, listShipmentCostIssues, listShipmentHolds, lockShipmentOrder, persistShipmentCostIssues } from "../repositories/inventory-cost.repository.ts";
+import { decrementIssuedLot, decrementIssuedStock, updateIssuedReservation, findShipmentOrder, listShipmentCostIssues, listShipmentHolds, lockShipmentOrder, persistShipmentCostIssues } from "../repositories/inventory-cost.repository.ts";
 
 const id = z.uuid().transform((value) => value.toLowerCase());
 const lineInput = z.strictObject({ lineId: id, quantity: z.int().min(1).max(2_147_483_647) });
@@ -71,7 +71,7 @@ export async function postShipmentCostIssues(
   for (const { reservation, quantity } of portions) {
     const allocated = await selectFifoSellableLots(transaction, reservation.stockId, quantity);
     for (const { lot, quantity: units } of allocated) {
-      await transaction.stockLot.update({ where: { id: lot.id }, data: { sellableQty: { decrement: units } } });
+      await decrementIssuedLot(transaction, lot.id, units);
       const operationKey = `shipment:${shipmentId}:${reservation.id}:${lot.id}`;
       issues.push({
         lotId: lot.id, shipmentId, orderLineId: reservation.lineId, quantity: units,
@@ -83,17 +83,12 @@ export async function postShipmentCostIssues(
         reference: shipmentId, operationKey,
       });
     }
-    await transaction.reservation.update({
-      where: { id: reservation.id },
-      data: quantity === reservation.quantity
-        ? { status: "consumed", expiresAt: null }
-        : { quantity: { decrement: quantity }, expiresAt: null },
-    });
+    await updateIssuedReservation(transaction, reservation.id, quantity === reservation.quantity
+      ? { status: "consumed", expiresAt: null }
+      : { quantity: { decrement: quantity }, expiresAt: null });
   }
   for (const [stockId, quantity] of taken) {
-    await transaction.stock.update({
-      where: { id: stockId }, data: { onHand: { decrement: quantity }, reserved: { decrement: quantity } },
-    });
+    await decrementIssuedStock(transaction, stockId, quantity);
   }
   await persistShipmentCostIssues(transaction, movements, issues);
   return listShipmentCostIssues(transaction, shipmentId);
