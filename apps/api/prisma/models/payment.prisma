@@ -19,8 +19,25 @@ model Payment {
   reviewReason String? @map("review_reason")
   order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  settlement Settlement?
+
   @@unique([provider, reference])
   @@unique([provider, transactionReference])
   @@index([orderId])
   @@map("payments")
+}
+
+model Settlement {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  paymentId String   @unique @map("payment_id") @db.Uuid
+  reference String
+  gross     BigInt
+  fee       BigInt
+  net       BigInt
+  settledAt DateTime @map("settled_at") @db.Timestamptz
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([settledAt, id])
+  @@map("settlements")
 }
