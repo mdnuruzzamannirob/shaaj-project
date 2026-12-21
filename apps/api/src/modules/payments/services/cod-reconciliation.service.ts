@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
-import { insertCodStatement, lockCodStatementRetry } from "../repositories/cod-settlements.repository.ts";
+import {
+  findCodShipmentOrders, findCodStatement, insertCodStatement, lockCodShipmentOrders, lockCodStatement,
+  lockCodStatementRetry, markCodLineUnmatched, matchCodLine, readCodMatchCandidates, updateCodBatchStatus,
+} from "../repositories/cod-settlements.repository.ts";
 import { findReconciliationSession, findSettlementRetry, saveSettlementRetry } from "../repositories/payment-settlements.repository.ts";
 import type { CodStatementInput } from "../schemas/record-cod-settlement.schema.ts";
 import { PaymentReconciliationError } from "./payment-reconciliation.service.ts";
@@ -48,4 +51,86 @@ export async function recordCodStatement(
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new PaymentReconciliationError(409);
     throw error;
   }
+}
+
+type Candidate = Awaited<ReturnType<typeof readCodMatchCandidates>>[number];
+
+function matchCandidate(shipment: Candidate | undefined, gross: bigint, statementStart: Date) {
+  if (!shipment) return { reason: "tracking_not_found" } as const;
+  if (shipment.exchanges.length) return { reason: "replacement_shipment" } as const;
+  if (shipment.status !== "delivered" || !shipment.deliveredAt || shipment.order.status !== "delivered") {
+    return { reason: "delivery_unverified" } as const;
+  }
+  if (shipment.deliveredAt.getTime() >= statementStart.getTime() + 86_400_000) {
+    return { reason: "delivery_after_statement" } as const;
+  }
+  const [payment] = shipment.order.payments;
+  if (shipment.order.paymentMethod !== "cod" || shipment.order.payments.length !== 1 || payment.currency !== "BDT") {
+    return { reason: "cod_payment_unavailable" } as const;
+  }
+  if (payment.codBatchLine) return { reason: "payment_already_matched" } as const;
+  if (payment.amount !== gross || shipment.order.total !== gross) return { reason: "amount_mismatch" } as const;
+  const recordCollection = payment.status === "pending" && payment.collectedAt === null;
+  if (!recordCollection && (payment.status !== "paid" || !payment.collectedAt)) {
+    return { reason: "payment_not_collectible" } as const;
+  }
+  if (payment.collectedAt && payment.collectedAt.getTime() >= statementStart.getTime() + 86_400_000) {
+    return { reason: "collection_after_statement" } as const;
+  }
+  return {
+    match: {
+      shipmentId: shipment.id,
+      paymentId: payment.id,
+      collectedAt: payment.collectedAt ?? new Date(Math.max(shipment.deliveredAt.getTime(), statementStart.getTime())),
+      recordCollection,
+    },
+  } as const;
+}
+
+export async function reconcileCodStatement(
+  prisma: PrismaClient, actor: { userId: string; sessionId: string }, id: string, key: string,
+) {
+  const scope = `cod-statement-reconcile:${actor.userId}:${id}`;
+  return prisma.$transaction(async (tx) => {
+    await lockCodStatement(tx, id);
+    if (!await findReconciliationSession(tx, actor)) throw new PaymentReconciliationError(403);
+    const prior = await findSettlementRetry(tx, scope, key);
+    if (prior && prior.expiresAt > new Date()) return prior.result;
+    const batch = await findCodStatement(tx, id);
+    if (!batch) throw new PaymentReconciliationError(404);
+    const open = batch.lines.filter((line) => line.status === "unmatched");
+    if (!open.length) return { id, status: batch.status, matched: batch.lines.length, unmatched: 0 };
+    const tracking = open.map((line) => line.tracking);
+    const orders = await findCodShipmentOrders(tx, batch.carrier, tracking);
+    const lockedOrders = [...new Set(orders.map(({ orderId }) => orderId))];
+    if (lockedOrders.length) {
+      await lockCodShipmentOrders(tx, lockedOrders);
+      if (!await findReconciliationSession(tx, actor)) throw new PaymentReconciliationError(403);
+    }
+    const candidates = await readCodMatchCandidates(tx, batch.carrier, tracking);
+    const locked = new Set(lockedOrders);
+    const byTracking = new Map(candidates.filter(({ orderId }) => locked.has(orderId)).map((shipment) => [shipment.tracking, shipment]));
+    const statementStart = new Date(batch.statementDate.toISOString().slice(0, 10) + "T00:00:00+06:00");
+    if (statementStart > new Date()) throw new PaymentReconciliationError(409);
+    const claimed = new Set<string>();
+    let matched = batch.lines.length - open.length;
+    for (const line of open) {
+      const result = matchCandidate(byTracking.get(line.tracking), line.gross, statementStart);
+      if (!result.match) {
+        await markCodLineUnmatched(tx, line.id, result.reason);
+      } else if (claimed.has(result.match.paymentId)) {
+        await markCodLineUnmatched(tx, line.id, "payment_already_matched");
+      } else {
+        await matchCodLine(tx, line.id, result.match);
+        claimed.add(result.match.paymentId);
+        matched++;
+      }
+    }
+    const unmatched = batch.lines.length - matched;
+    const { status } = await updateCodBatchStatus(tx, id, unmatched ? "partial" : "reconciled");
+    const result = { id, status, matched, unmatched };
+    await recordStaffMutation(tx, actor.userId, "cod-statement.reconcile", `cod-settlements/${id}`);
+    await saveSettlementRetry(tx, { scope, key, requestHash: id, result, expiresAt: new Date(Date.now() + 86_400_000) });
+    return result;
+  });
 }

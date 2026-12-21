@@ -1,4 +1,4 @@
-import type { Prisma } from "../../../generated/prisma/client.ts";
+import { Prisma } from "../../../generated/prisma/client.ts";
 import type { CodStatementFilter } from "../schemas/filter-cod-settlements.schema.ts";
 
 export async function lockCodStatementRetry(database: Prisma.TransactionClient, scope: string, key: string) {
@@ -27,4 +27,61 @@ export function findCodStatement(database: Prisma.TransactionClient, id: string)
     where: { id },
     include: { lines: { orderBy: { tracking: "asc" } } },
   });
+}
+
+export async function lockCodStatement(database: Prisma.TransactionClient, id: string) {
+  await database.$queryRaw`SELECT id FROM cod_batches WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
+export function findCodShipmentOrders(database: Prisma.TransactionClient, carrier: string, tracking: string[]) {
+  return database.shipment.findMany({
+    where: { carrier, tracking: { in: tracking } }, select: { orderId: true },
+  });
+}
+
+export function lockCodShipmentOrders(database: Prisma.TransactionClient, ids: string[]) {
+  return database.$queryRaw`SELECT id FROM orders WHERE id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))}) ORDER BY id FOR UPDATE`;
+}
+
+export function readCodMatchCandidates(database: Prisma.TransactionClient, carrier: string, tracking: string[]) {
+  return database.shipment.findMany({
+    where: { carrier, tracking: { in: tracking } },
+    select: {
+      id: true, orderId: true, tracking: true, status: true, deliveredAt: true,
+      exchanges: { take: 1, select: { id: true } },
+      order: {
+        select: {
+          status: true, paymentMethod: true, total: true,
+          payments: {
+            where: { provider: "cod" }, take: 2,
+            select: {
+              id: true, currency: true, amount: true, status: true, collectedAt: true,
+              codBatchLine: { select: { id: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+export function markCodLineUnmatched(database: Prisma.TransactionClient, id: string, matchReason: string) {
+  return database.codBatchLine.update({ where: { id }, data: { matchReason } });
+}
+
+export async function matchCodLine(database: Prisma.TransactionClient, id: string,
+  data: { shipmentId: string; paymentId: string; collectedAt: Date; recordCollection: boolean }) {
+  await database.codBatchLine.update({
+    where: { id },
+    data: { shipmentId: data.shipmentId, paymentId: data.paymentId, status: "matched", matchReason: null, matchedAt: new Date() },
+  });
+  if (data.recordCollection) {
+    await database.payment.update({
+      where: { id: data.paymentId }, data: { status: "paid", collectedAt: data.collectedAt },
+    });
+  }
+}
+
+export function updateCodBatchStatus(database: Prisma.TransactionClient, id: string, status: string) {
+  return database.codBatch.update({ where: { id }, data: { status }, select: { id: true, status: true } });
 }

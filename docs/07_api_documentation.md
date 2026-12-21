@@ -8909,7 +8909,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Requires `payments.reconcile`. Filter by carrier, pending status and inclusive statement dates (`YYYY-MM-DD`). Results are ordered by date descending and ID ascending.
+- **Validation rules** — Requires `payments.reconcile`. Filter by carrier, status (`pending`, `partial` or `reconciled`) and inclusive statement dates (`YYYY-MM-DD`). Results are ordered by date descending and ID ascending.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8948,7 +8948,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Requires `payments.reconcile`. Return the statement header and lines sorted by tracking. New lines are unmatched with empty shipment and payment IDs. Difference reasons follow reconciliation in T-106.
+- **Validation rules** — Requires `payments.reconcile`. Return the statement header and lines sorted by tracking. New lines are unmatched with empty shipment and payment IDs. Unresolved lines expose a machine-readable `matchReason` after matching has been attempted.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9026,8 +9026,8 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Match carrier, delivered tracking, collected COD and amount. A payment can match one active statement line. Leave disputes unresolved and retry only unmatched lines; a mismatched collection remains unmatched. A reconciliation fee posts only on successfully matched line.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Require `payments.reconcile`, the staff origin, CSRF and an `Idempotency-Key`. Match exact carrier and tracking for a verified delivered original shipment on a delivered COD order. A single BDT COD payment must agree with the line gross and frozen order total. Eligible pending collections become paid atomically. An already collected payment keeps its original collection timestamp. Delivery and existing collection evidence must fall on or before the statement date in Asia/Dhaka. Future statement dates cannot reconcile. One payment can link to one statement line. Unresolved lines keep a `matchReason` and are eligible for a later retry. The response returns cumulative batch counts. Fee posting follows T-109.
+- **Idempotent?** Yes. A retry with the same key returns the saved batch outcome for 24 hours. After correcting evidence, submit a fresh key to retry unmatched lines.
 
 **Errors**
 
@@ -9036,7 +9036,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+| 409 | CONFLICT | Refresh before retrying | The statement date is in the future |
 
 ### API-232
 

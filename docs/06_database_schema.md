@@ -1679,15 +1679,16 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | batch_id | uuid | No | Required | FK | Index | References cod_batches.id |
 | shipment_id | uuid | Yes | NULL | FK | Index | References shipments.id |
-| payment_id | uuid | Yes | NULL | FK | Index | References payments.id |
+| payment_id | uuid | Yes | NULL | FK | Unique | References payments.id |
 | tracking | text | No | Required | — | — | Tracking |
 | gross | bigint | No | Required | — | ≥ 0 | Gross in paisa |
 | fee | bigint | No | Required | — | ≥ 0 | Fee in paisa |
 | net | bigint | No | Required | — | ≥ 0 | Net in paisa |
 | status | text | No | Required | — | — | Settlement match state. Intake creates unmatched. |
+| match_reason | text | Yes | NULL | — | — | Reason the last attempt left an unresolved line unmatched |
 | matched_at | timestamptz | Yes | NULL | — | — | Matched at |
 
-**Indexes** — Primary key, shipment_id, payment_id, unique (batch_id, tracking). The unique index also supports batch lookups.
+**Indexes** — Primary key, shipment_id, unique payment_id, unique (batch_id, tracking). The unique index also supports batch lookups.
 
 **On delete / update** — Restrict referenced keys.
 

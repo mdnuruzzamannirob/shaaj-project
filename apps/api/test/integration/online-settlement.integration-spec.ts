@@ -148,11 +148,97 @@ test("scoped operators record online settlements and COD statement evidence once
     expect(await prisma.payment.findUniqueOrThrow({ where: { id: cod.id } })).toMatchObject({ status: "pending", collectedAt: null });
     expect(await prisma.financialEvent.count({ where: { eventKey: { contains: batch.id } } })).toBe(0);
 
+
+    const statementDate = "2026-01-02";
+    const deliveredAt = new Date("2026-01-02T10:00:00Z");
+    const firstTracking = randomUUID();
+    const secondTracking = randomUUID();
+    const wrongTracking = randomUUID();
+    async function deliveredCod(tracking: string, status: string, amount = 50_000n) {
+      const record = await fixture("cod", "pending", amount, false);
+      await prisma.order.update({ where: { id: record.orderId }, data: { status } });
+      const shipment = await prisma.shipment.create({ data: {
+        carrier: "Pathao", orderId: record.orderId, tracking, status,
+        deliveredAt: status === "delivered" ? deliveredAt : null,
+      } });
+      return { record, shipment };
+    }
+    const first = await deliveredCod(firstTracking, "delivered");
+    const second = await deliveredCod(secondTracking, "dispatched");
+    const wrong = await deliveredCod(wrongTracking, "delivered", 40_000n);
+    const statementLine = (tracking: string) => ({ tracking, gross: 50_000, fee: 2500, net: 47_500 });
+    async function recordBatch(lines: ReturnType<typeof statementLine>[]) {
+      const created = await request(statements, "POST", {
+        carrier: "Pathao", reference: randomUUID(), statementDate,
+        gross: 50_000 * lines.length, fee: 2500 * lines.length, net: 47_500 * lines.length, lines,
+      }, randomUUID());
+      expect(created.status).toBe(200);
+      return (await created.json()).id as string;
+    }
+
+    const primary = await recordBatch([statementLine(firstTracking), statementLine(secondTracking)]);
+    const primaryPath = `${statements}/${primary}/reconcile`;
+    const invalid = await recordBatch([statementLine(wrongTracking), statementLine(randomUUID())]);
+    const reconcileKey = randomUUID();
+    expect((await request(primaryPath, "POST", undefined, reconcileKey, false)).status).toBe(403);
+    const reconciled = await Promise.all([
+      request(primaryPath, "POST", undefined, reconcileKey),
+      request(primaryPath, "POST", undefined, reconcileKey),
+    ]);
+    expect(reconciled.map(({ status }) => status)).toEqual([200, 200]);
+    const partial = { id: primary, status: "partial", matched: 1, unmatched: 1 };
+    expect(await reconciled[0].json()).toEqual(partial);
+    expect(await reconciled[1].json()).toEqual(partial);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: first.record.id } }))
+      .toMatchObject({ status: "paid", collectedAt: deliveredAt });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: second.record.id } }))
+      .toMatchObject({ status: "pending", collectedAt: null });
+    expect(await (await request(`${statements}/${primary}`)).json()).toMatchObject({ lines: expect.arrayContaining([
+      expect.objectContaining({ tracking: firstTracking, status: "matched", paymentId: first.record.id, shipmentId: first.shipment.id }),
+      expect.objectContaining({ tracking: secondTracking, status: "unmatched", matchReason: "delivery_unverified" }),
+    ]) });
+    expect(await (await request(`${statements}/${invalid}/reconcile`, "POST", undefined, randomUUID())).json())
+      .toEqual({ id: invalid, status: "partial", matched: 0, unmatched: 2 });
+    expect(await (await request(`${statements}/${invalid}`)).json()).toMatchObject({ lines: expect.arrayContaining([
+      expect.objectContaining({ tracking: wrongTracking, matchReason: "amount_mismatch" }),
+      expect.objectContaining({ matchReason: "tracking_not_found" }),
+    ]) });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: wrong.record.id } }))
+      .toMatchObject({ status: "pending", collectedAt: null });
+
+    await prisma.order.update({ where: { id: second.record.orderId }, data: { status: "delivered" } });
+    await prisma.shipment.update({ where: { id: second.shipment.id }, data: { status: "delivered", deliveredAt } });
+    expect(await (await request(primaryPath, "POST", undefined, reconcileKey)).json()).toEqual(partial);
+    expect(await (await request(primaryPath, "POST", undefined, randomUUID())).json())
+      .toEqual({ id: primary, status: "reconciled", matched: 2, unmatched: 0 });
+
+    const duplicate = await recordBatch([statementLine(firstTracking)]);
+    expect(await (await request(`${statements}/${duplicate}/reconcile`, "POST", undefined, randomUUID())).json())
+      .toEqual({ id: duplicate, status: "partial", matched: 0, unmatched: 1 });
+    expect(await (await request(`${statements}/${duplicate}`)).json())
+      .toMatchObject({ lines: [{ matchReason: "payment_already_matched", paymentId: null }] });
+    expect(await prisma.codBatchLine.count({ where: { paymentId: first.record.id } })).toBe(1);
+    expect(await prisma.financialEvent.count({ where: { eventKey: { contains: primary } } })).toBe(0);
+    const contestedTracking = randomUUID();
+    const contested = await deliveredCod(contestedTracking, "delivered");
+    const competingIds = await Promise.all([
+      recordBatch([statementLine(contestedTracking)]), recordBatch([statementLine(contestedTracking)]),
+    ]);
+    const competing = await Promise.all(competingIds.map(async (id) => {
+      const response = await request(`${statements}/${id}/reconcile`, "POST", undefined, randomUUID());
+      expect(response.status).toBe(200);
+      return response.json();
+    }));
+    expect(competing.map(({ matched }) => matched).sort()).toEqual([0, 1]);
+    expect(await prisma.codBatchLine.count({ where: { paymentId: contested.record.id } })).toBe(1);
+
+
     await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permission: { code: "payments.reconcile" } } });
     expect((await request(path, "POST", input, retry)).status).toBe(403);
     expect((await request("/admin/settlements")).status).toBe(403);
     expect((await request(statements, "POST", statement, statementRetry)).status).toBe(403);
     expect((await request(statements)).status).toBe(403);
+    expect((await request(primaryPath, "POST", undefined, reconcileKey)).status).toBe(403);
     expect((await request(`${statements}/${batch.id}`)).status).toBe(403);
     expect((await request(`/admin/payments/${payment.id}`)).status).toBe(200);
     await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });

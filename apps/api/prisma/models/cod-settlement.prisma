@@ -20,19 +20,19 @@ model CodBatchLine {
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
   batchId    String    @map("batch_id") @db.Uuid
   shipmentId String?   @map("shipment_id") @db.Uuid
-  paymentId  String?   @map("payment_id") @db.Uuid
+  paymentId  String?   @unique @map("payment_id") @db.Uuid
   tracking   String
   gross      BigInt
   fee        BigInt
   net        BigInt
   status     String
   matchedAt  DateTime? @map("matched_at") @db.Timestamptz
+  matchReason String?   @map("match_reason")
   batch      CodBatch  @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   shipment   Shipment? @relation(fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   payment    Payment?  @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([batchId, tracking])
   @@index([shipmentId])
-  @@index([paymentId])
   @@map("cod_batch_lines")
 }
