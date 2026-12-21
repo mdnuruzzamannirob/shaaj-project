@@ -26,7 +26,7 @@ import { createPurchasesRouter } from "../modules/purchases/purchases.routes.ts"
 import { createQualityControlRouter } from "../modules/quality-control/quality-control.routes.ts";
 import { createRolesRouter } from "../modules/roles/roles.routes.ts";
 import { createAdminSettingsRouter } from "../modules/settings/admin-settings.routes.ts";
-import { createShippingAdminRouter } from "../modules/shipping/admin-shipping.routes.ts";
+import { createShipmentsRouter, createShippingAdminRouter } from "../modules/shipping/admin-shipping.routes.ts";
 import { createAdminSizeGuidesRouter } from "../modules/size-guides/admin-size-guides.routes.ts";
 import { createSupplierPayablesRouter } from "../modules/supplier-payables/supplier-payables.routes.ts";
 import { createSuppliersRouter } from "../modules/suppliers/suppliers.routes.ts";
@@ -40,10 +40,12 @@ export function mountAdminRoutes(
   imageStorage?: ImageStorage,
 ): void {
   app.use("/api/v1/admin/finance", createFinanceRouter(prisma, sessionConfig));
+  app.use("/api/v1/admin/shipments", createShipmentsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/orders", createAdminOrdersRouter(prisma, sessionConfig));
   app.options(
     [
       "/api/v1/admin/orders/:id/actions",
+      "/api/v1/admin/shipments", "/api/v1/admin/shipments/:id/actions",
       "/api/v1/admin/payments/:id/settlements",
       "/api/v1/admin/risk-reviews/:id/actions",
       "/api/v1/admin/risk-rules", "/api/v1/admin/risk-rules/:id",
