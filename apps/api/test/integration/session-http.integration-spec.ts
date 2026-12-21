@@ -3091,6 +3091,7 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   const winner = contenders[winnerIndex];
   const order = await results[winnerIndex].json();
   expect(order).toMatchObject({ status: "confirmed", total: 25_400, riskStatus: "pending" });
+  expect(await prisma.riskReview.count({ where: { orderId: order.id } })).toBe(1);
   const replay = await winner.client.request(path, "POST", winner.input, true, winner.key);
   expect(await replay.response.json()).toEqual(order);
   expect((await winner.client.request(path, "POST", winner.input, true, randomUUID())).response.status).toBe(409);

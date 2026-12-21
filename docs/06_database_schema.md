@@ -1727,7 +1727,7 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 | conditions | jsonb | No | Required | — | — | Conditions |
 | active | boolean | No | Required | — | — | Active |
 
-**Indexes** — Primary key, unique (name, version).
+**Indexes** — Primary key, unique (name, version), and at most one active version per name via a partial unique index. Conditions remain immutable; activation changes do not rewrite historical assessments.
 
 **On delete / update** — No outgoing foreign keys.
 

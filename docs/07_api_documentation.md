@@ -8588,10 +8588,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "name": "Repeated COD refusal",
+      "name": "Repeated COD returns",
       "version": 1,
       "conditions": {
-        "maxFailedDeliveries": 2
+        "maxFailedDeliveries": 2,
+        "windowDays": 90
       },
       "active": false
     }
@@ -8602,7 +8603,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Include disabled and previous versions.
+- **Validation rules** — Include disabled and previous versions. Search by name, filter active with `true` or `false`, and use stable name/version pagination. Require `fraud-prevention.rules.read`.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8623,9 +8624,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body**
 ```json
 {
-  "name": "Repeated COD refusal",
+  "name": "Repeated COD returns",
   "conditions": {
-    "maxFailedDeliveries": 2
+    "maxFailedDeliveries": 2,
+        "windowDays": 90
   },
   "active": false
 }
@@ -8639,7 +8641,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Whitelist deterministic operational signals and bounded thresholds. A change creates a new version; do not use protected characteristics.
+- **Validation rules** — Require the configured staff origin, CSRF, `Idempotency-Key` and `fraud-prevention.rules.update`. Create the next immutable version for the trimmed, case-sensitive name; default `active` is false. Activating a version retires the previously active version of that name atomically. Threshold fields combine as OR: `maxFailedDeliveries` (1–100) is reached at that many distinct prior COD orders with a persisted final `rto` event in the inclusive window, `windowDays` (1–365, default 90); `maxTotalPaisa` is exceeded above a positive paisa amount; `maxUnits` (1–1000) is exceeded above that unit count. Optional `paymentMethod` limits the whole rule to `cod`, `bkash` or `sslcommerz`. At least one threshold is required. No protected traits or arbitrary expressions are accepted. COD history uses only the current verified customer account, never phone-number matching. Guests requiring repeat-history evidence remain pending manual review. Payment failures, expiry and transient delivery retries do not count as final COD returns.
+- **Assessment** — Placement stores the evaluated rule IDs, versions, conditions, signal counts and hits in the same transaction as the order and stock hold. Any hit flags the order. No active rules, invalid persisted conditions or insufficient account history leave risk pending; otherwise it is cleared. Old assessment evidence never changes when rules are edited or activated. High-risk provider evidence can still flag the order independently. Carrier workflows will produce verified final RTO events in their delivery tasks. Existing orders keep their previous risk state and enter the manual review workflow in T-080. Production thresholds are explicit operator configuration, with no automatically enabled rule.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -8673,7 +8676,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Record activation in audit. Existing order assessment evidence remains immutable.
+- **Validation rules** — Accept only `active`; conditions and name changes require a new version. Record activation in audit, retain prior conditions and order assessments, and serialize against placement assessment. Same-key replay returns the stored result; a changed body returns 409. Current permission and session checks apply to replay too.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
