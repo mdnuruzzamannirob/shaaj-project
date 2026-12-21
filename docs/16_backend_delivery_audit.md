@@ -86,6 +86,8 @@ The table records implementation and representative verification for each delive
 | T-075 | [SSLCommerz v4 adapter](../apps/api/src/integrations/payment/sslcommerz/sslcommerz.provider.ts) | [Integration fixtures](../apps/api/test/integration/sslcommerz-checkout.integration-spec.ts) cover BDT amount, explicit billing fields, merchant reference, stored session key and same-key replay. Billing UI and provider acceptance remain pending. |
 | T-076 | [Payment verification service](../apps/api/src/modules/payments/services/payment-verification.service.ts) | SSLCommerz fixtures verify server-side IPN validation, unrelated reference rejection, amount mismatch review, and high-risk captures retaining stock. Provider sandbox acceptance remains pending. |
 
+| T-077 | [Payment callback repository](../apps/api/src/modules/payments/repositories/payment-transactions.repository.ts) and [callback integration](../apps/api/test/integration/payment-webhook.integration-spec.ts) | Mounted HTTP tests with PostgreSQL cover concurrent replay, legacy orders without quotes, reused provider transaction references, late verified captures, expiry races and unavailable-verification retry for both gateways. Provider acceptance remains pending. |
+
 ## Findings corrected in this audit
 
 - Public catalog requests and account verification flows needed browser CORS handling. Registration, verification and resend now answer configured storefront preflights. Tests check both accepted and rejected origins.
@@ -93,3 +95,5 @@ The table records implementation and representative verification for each delive
 - A generated name for the supplier-payment allocation index differed from the applied migration. An additive rename preserves the constraint while aligning it with Prisma. The integration runner now checks migration drift directly.
 - The backup-run filter and response mapper now use their scaffolded schema and DTO files. The search query uses its scaffolded validator. T-036's remaining popularity option now ranks by delivered quantity for matching variants.
 - Failed Redis readiness probes now follow the API's generic error reporting without printing the dependency address.
+
+- Payment callbacks now lock legacy orders without a quote as well as current checkout orders. Concurrent verified callbacks previously could create multiple confirmation events for a quote-less order.
