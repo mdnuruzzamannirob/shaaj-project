@@ -8482,7 +8482,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
       "cartId": "11db933b-f87d-4a12-b0b6-16febb171810",
       "status": "detected",
       "detectedAt": "2027-01-02T12:00:00Z",
-      "reminderEligible": true
+      "activityAt": "2027-01-02T11:00:00Z",
+      "reminderState": "not_queued",
+      "remindedAt": null,
+      "recoveredAt": null,
+      "reminderEligible": false
     }
   ],
   "page": 1,
@@ -8491,7 +8495,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Exclude converted carts; omit contact details for staff without customer access.
+- **Validation rules** — Require `cart.recovery.read`. List persisted inactivity episodes, excluding carts currently converted. Filter status (`detected`, `resumed`, `merged`, `expired`, `recovered`) and inclusive ISO `from`/`to` detection timestamps, in descending detectedAt/ascending ID order. Return lifecycle and reminder timestamps/state only, without customer contact, guest ownership proof or recovery digest. One episode per cart activity timestamp. Edits close detected episodes as resumed, merge closes the source as merged and target as resumed, and checkout closes detected episodes as converted in the same transaction. The optional worker expires guest episodes in bounded batches. `reminderEligible` stays false in this slice: no reminder is queued or sent until the consent, cap and recovery-link workflow in T-116.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8504,6 +8508,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ### API-220
 
 **`POST /admin/abandoned-carts/{id}/remind`** — Queue a recovery reminder.
+
+**Planned** — Reminder queueing is T-116; T-081 implements detection and read-only state tracking only.
 
 - **Auth / Role** — Staff session · cart.recovery.send
 - **Path parameters** — id
