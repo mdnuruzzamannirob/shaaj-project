@@ -8,6 +8,7 @@ const messages = {
   "order.cancelled": "Your SHAAJ order was cancelled",
   "payment.verified": "Payment verified for your SHAAJ order",
   "shipment.dispatched": "A parcel was dispatched for your SHAAJ order",
+  "order.delivered": "Your SHAAJ order was delivered",
   "shipment.rto": "A parcel is returning to SHAAJ for your order",
   "return.approved": "Your return request was approved for SHAAJ order",
   "return.rejected": "Your return request was declined for SHAAJ order",
@@ -17,6 +18,7 @@ const messages = {
   "exchange.rejected": "Your replacement request was closed for SHAAJ order",
   "refund.verified": "We verified your refund for SHAAJ order",
   "exchange.dispatched": "Your SHAAJ replacement was dispatched for order",
+  "exchange.delivered": "Your SHAAJ replacement was delivered for order",
 } as const;
 
 export async function queueOrderNotice(tx: Prisma.TransactionClient, event: keyof typeof messages, orderId: string, sourceId = orderId) {

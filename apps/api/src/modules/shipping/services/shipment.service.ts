@@ -1,5 +1,6 @@
 import { queueOrderNotice } from "../../notifications/services/notifications.service.ts";
 import { createHash } from "node:crypto";
+import { applyShipmentDelivery } from "./shipment-delivery.service.ts";
 import { applyReturnToOrigin } from "./return-to-origin.service.ts";
 import type { z } from "zod";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
@@ -154,8 +155,10 @@ export function transitionShipment(
         return prior.result;
       }
       const shipment = (await readShipment(tx, id))!;
-      if (input.action === "start-rto" || input.action === "inspect-rto") {
-        const result = await applyReturnToOrigin(tx, shipment, actor.userId, input);
+      if (input.action === "deliver" || input.action === "start-rto" || input.action === "inspect-rto") {
+        const result = input.action === "deliver"
+          ? await applyShipmentDelivery(tx, shipment, input)
+          : await applyReturnToOrigin(tx, shipment, actor.userId, input);
         if (!result) throw new ShipmentError(409);
         await recordStaffMutation(tx, actor.userId, `shipment.${input.action}`, `shipments/${id}`);
         await recordOrderOperationRetry(tx, { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 86_400_000) });

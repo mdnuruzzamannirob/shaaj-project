@@ -1188,6 +1188,7 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 | provider_checked_at | timestamptz | Yes | NULL | — | — | Server observation time for tracking |
 | inspection | jsonb | Yes | NULL | — | — | Inspection |
 | delivered_at | timestamptz | Yes | NULL | — | — | Delivered at |
+| delivery_reference | text | Yes | NULL | — | — | Staff-verified proof of delivery reference |
 
 **Indexes** — Primary key, order_id, warehouse_id, unique (carrier, tracking).
 
