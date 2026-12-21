@@ -65,3 +65,31 @@ export function saveHostedCheckout(
     select: { id: true },
   });
 }
+
+export const staffPaymentFields = {
+  id: true, orderId: true, amount: true, currency: true, provider: true, status: true, reference: true,
+  transactionReference: true, reviewReason: true, verifiedAt: true, collectedAt: true,
+  settlement: { select: { id: true, reference: true, gross: true, fee: true, net: true, settledAt: true } },
+} satisfies Prisma.PaymentSelect;
+
+export async function listStaffPayments(database: Prisma.TransactionClient,
+  query: { q: string; status?: string; page: number; limit: number }) {
+  const where: Prisma.PaymentWhereInput = {
+    status: query.status,
+    ...(query.q ? { OR: [
+      { reference: { contains: query.q, mode: "insensitive" } },
+      { transactionReference: { contains: query.q, mode: "insensitive" } },
+      { order: { number: { contains: query.q, mode: "insensitive" } } },
+    ] } : {}),
+  };
+  const [items, total] = await Promise.all([
+    database.payment.findMany({ where, select: staffPaymentFields, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      skip: (query.page - 1) * query.limit, take: query.limit }),
+    database.payment.count({ where }),
+  ]);
+  return { items, total, page: query.page, limit: query.limit };
+}
+
+export function findStaffPayment(database: Prisma.TransactionClient, id: string) {
+  return database.payment.findUnique({ where: { id }, select: staffPaymentFields });
+}
