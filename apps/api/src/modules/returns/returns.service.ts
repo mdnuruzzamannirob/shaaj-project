@@ -6,6 +6,7 @@ import { lockReservationWarehouses } from "../inventory/repositories/stock-reser
 import { findOrderOperationRetry, lockOrderForTransition, recordOrderOperationRetry } from "../orders/repositories/orders.repository.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
 import { eligibleReturnAllocations, type ReturnPolicy } from "./policies/return-eligibility.policy.ts";
+import { linkInspectedReturnCosts } from "./return-cost-link.service.ts";
 import { createReturnClaim, findReturnLine, findReturnOrderId, findReturnToReview, saveReturnInspection, saveReturnReceipt, saveReturnReview } from "./returns.repository.ts";
 import type { inspectReturnInput, receiveReturnInput } from "./schemas/receive-return.schema.ts";
 import type { reviewReturnInput } from "./schemas/approve-return.schema.ts";
@@ -101,7 +102,8 @@ export function transitionReturn(prisma: PrismaClient, actor: StaffActor, key: s
     if (input.action === "inspect") {
       if (current.status !== "received" || input.sellable + input.damaged !== current.receivedQuantity
         || !(await lockReservationWarehouses(tx, [input.warehouseId])).length) throw new ProcurementWriteError(409);
-      const result = await saveReturnInspection(tx, id, input);
+      const costLinkStatus = await linkInspectedReturnCosts(tx, id, input.sellable, input.damaged);
+      const result = await saveReturnInspection(tx, id, { ...input, costLinkStatus });
       await queueOrderNotice(tx, "return.inspected", current.line.orderId, id);
       return result;
     }

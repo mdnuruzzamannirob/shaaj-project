@@ -43,7 +43,9 @@ const staffReturnSelect = {
 
 export function findStaffReturn(database: Prisma.TransactionClient, id: string) {
   return database.returnClaim.findUnique({ where: { id }, select: { ...staffReturnSelect, contactEvidenceReference: true, receivedAt: true, receivedQuantity: true, receiptReason: true,
-    sellable: true, damaged: true, inspectionReason: true, inspectedAt: true, inspectionWarehouseId: true } });
+    sellable: true, damaged: true, inspectionReason: true, inspectedAt: true, inspectionWarehouseId: true,
+    costLinkStatus: true, costLinks: { select: { costIssueId: true, sellable: true, damaged: true }, orderBy: { costIssueId: "asc" } },
+  } });
 }
 
 export async function listStaffReturns(prisma: PrismaClient, query: { q: string; status?: string; page: number; limit: number }) {
@@ -82,9 +84,47 @@ export function saveReturnReceipt(database: Prisma.TransactionClient, id: string
 }
 
 export function saveReturnInspection(database: Prisma.TransactionClient, id: string,
-  input: { sellable: number; damaged: number; reason: string; warehouseId: string }) {
+  input: { sellable: number; damaged: number; reason: string; warehouseId: string; costLinkStatus: "linked" | "unavailable" }) {
   return database.returnClaim.update({ where: { id }, data: {
     status: "inspected", sellable: input.sellable, damaged: input.damaged, inspectionReason: input.reason,
-    inspectionWarehouseId: input.warehouseId, inspectedAt: new Date(),
+    inspectionWarehouseId: input.warehouseId, inspectedAt: new Date(), costLinkStatus: input.costLinkStatus,
   }, select: { id: true, status: true } });
+}
+
+export function readReturnCostSources(database: Prisma.TransactionClient, id: string) {
+  return database.returnClaim.findUniqueOrThrow({
+    where: { id },
+    select: {
+      lineId: true,
+      allocations: { select: {
+        quantity: true, shipmentId: true,
+        shipment: { select: { status: true, deliveredAt: true } },
+      } },
+    },
+  });
+}
+
+export function readOriginalIssueCapacity(database: Prisma.TransactionClient, lineId: string, shipmentIds: string[]) {
+  return database.costIssue.findMany({
+    where: { orderLineId: lineId, shipmentId: { in: shipmentIds }, role: "sale" },
+    select: {
+      id: true, shipmentId: true, quantity: true,
+      returnLinks: { select: { sellable: true, damaged: true } },
+    },
+    orderBy: [{ lot: { receivedAt: "asc" } }, { id: "asc" }],
+  });
+}
+
+export function readUnlinkedReturnAllocations(database: Prisma.TransactionClient, id: string, lineId: string, shipmentIds: string[]) {
+  return database.returnClaimAllocation.findMany({
+    where: { returnId: { not: id }, shipmentId: { in: shipmentIds }, claim: {
+      lineId, status: { in: ["inspected", "completed"] }, costLinks: { none: {} },
+    } },
+    select: { quantity: true, shipmentId: true },
+  });
+}
+
+export function saveReturnCostLinks(database: Prisma.TransactionClient, returnId: string,
+  links: { costIssueId: string; sellable: number; damaged: number }[]) {
+  return database.returnCostLink.createMany({ data: links.map((link) => ({ ...link, returnId })) });
 }

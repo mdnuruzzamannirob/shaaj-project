@@ -27,6 +27,8 @@ model CostIssue {
   orderLine    OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   shipment     Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  returnLinks  ReturnCostLink[]
+
   @@index([lotId])
   @@index([orderLineId])
   @@index([shipmentId])

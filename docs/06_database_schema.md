@@ -1243,6 +1243,17 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 
 The `(return_id, shipment_id)` primary key links each claim to the delivered parcel units it consumes. Quantity must be positive. Both foreign keys restrict updates and deletes. The shipment’s verified `delivered_at` determines its return window. The parent order lock serializes allocation across claims.
 
+### Table: return_cost_links
+
+| Column | Type | Constraint | Description |
+| --- | --- | --- | --- |
+| return_id | uuid | FK | Inspected return claim |
+| cost_issue_id | uuid | FK, index | Original sale FIFO issue |
+| sellable | integer | Nonnegative | Recovered eligible units assigned to this issue |
+| damaged | integer | Nonnegative | Recovered damaged units assigned to this issue |
+
+The primary key is `(return_id, cost_issue_id)`. At least one unit must be linked. The order transaction serializes allocation against earlier linked claims. The return's `cost_link_status` is linked or unavailable after inspection. Older inspections can have no status or links. The replacement exchange's return and shipment references preserve the relationship between original and replacement costs.
+
 ### Table: exchanges
 
 | Column | Type | Null | Default | Key | Constraint / Index | Description |

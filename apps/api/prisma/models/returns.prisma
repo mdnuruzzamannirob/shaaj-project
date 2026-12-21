@@ -19,6 +19,8 @@ model ReturnClaim {
   reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz
   line        OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   allocations ReturnClaimAllocation[]
+  costLinks   ReturnCostLink[]
+  costLinkStatus String? @map("cost_link_status")
   exchange Exchange?
   refund Refund?
 
@@ -38,4 +40,17 @@ model ReturnClaimAllocation {
   @@id([returnId, shipmentId])
   @@index([shipmentId])
   @@map("return_claim_allocations")
+}
+
+model ReturnCostLink {
+  returnId    String      @map("return_id") @db.Uuid
+  costIssueId String      @map("cost_issue_id") @db.Uuid
+  sellable    Int
+  damaged     Int
+  claim       ReturnClaim @relation(fields: [returnId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  costIssue   CostIssue   @relation(fields: [costIssueId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([returnId, costIssueId])
+  @@index([costIssueId])
+  @@map("return_cost_links")
 }
