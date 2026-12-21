@@ -21,6 +21,7 @@ export default defineConfig({
       "test/integration/fraud-prevention.integration-spec.ts",
       "test/integration/risk-review.integration-spec.ts",
       "test/integration/abandoned-cart.integration-spec.ts",
+      "test/integration/shipment-handover.integration-spec.ts",
       "test/integration/sslcommerz-checkout.integration-spec.ts",
       "test/integration/inventory-valuation.integration-spec.ts",
     ],
