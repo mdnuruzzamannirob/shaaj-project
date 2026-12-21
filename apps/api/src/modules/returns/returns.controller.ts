@@ -15,8 +15,8 @@ const errors = {
   409: { error: { code: "CONFLICT", message: "Return quantity unavailable or retry request changed" } },
 };
 
-export function createReturnsController(prisma: PrismaClient, config: SessionConfig, policy: ReturnPolicy) {
-  const identify: RequestHandler = async (request, response, next) => {
+export function identifyReturnCustomer(prisma: PrismaClient, config: SessionConfig): RequestHandler {
+  return async (request, response, next) => {
     try {
       const owner = await ownerFor(prisma, config.key, parseCookie(request.get("cookie") ?? ""));
       if (!owner?.customerId || (request.method === "POST" && !hasValidCsrfProof(request, "CUSTOMER", config.key))) {
@@ -30,7 +30,9 @@ export function createReturnsController(prisma: PrismaClient, config: SessionCon
       response.status(403).json(errors[403]);
     }
   };
+}
 
+export function createReturnsController(prisma: PrismaClient, policy: ReturnPolicy) {
   const eligibility: RequestHandler = async (request, response) => {
     const id = returnLineId.safeParse(request.params.lineId);
     if (!id.success) { response.status(400).json(errors[400]); return; }
@@ -48,5 +50,5 @@ export function createReturnsController(prisma: PrismaClient, config: SessionCon
     response.json(result.body);
   };
 
-  return { identify, eligibility, create };
+  return { eligibility, create };
 }

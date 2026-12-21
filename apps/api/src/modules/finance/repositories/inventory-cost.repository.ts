@@ -29,7 +29,7 @@ export function listShipmentCostIssues(transaction: Prisma.TransactionClient, sh
 export function listShipmentHolds(transaction: Prisma.TransactionClient, orderId: string, warehouseId: string, lineIds: string[]) {
   return transaction.reservation.findMany({
     where: {
-      lineId: { in: lineIds }, line: { orderId: orderId }, status: "active", stock: { warehouseId },
+      lineId: { in: lineIds }, line: { orderId: orderId }, status: "active", exchangeId: null, stock: { warehouseId },
     },
     select: { id: true, quantity: true, lineId: true, stockId: true, line: { select: { variantId: true } } },
     orderBy: [{ stockId: "asc" }, { id: "asc" }],

@@ -53,7 +53,7 @@ export function findFulfillmentOrder(
           id: true,
           quantity: true,
           reservations: {
-            where: { status: "active" },
+            where: { status: "active", exchangeId: null },
             select: {
               quantity: true,
               expiresAt: true,

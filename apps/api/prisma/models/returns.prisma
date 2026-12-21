@@ -19,6 +19,7 @@ model ReturnClaim {
   reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz
   line        OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   allocations ReturnClaimAllocation[]
+  exchange Exchange?
 
   @@index([lineId])
   @@index([status, createdAt, id])

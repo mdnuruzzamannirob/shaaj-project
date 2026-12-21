@@ -32,7 +32,7 @@ export function readPaymentVerificationState(transaction: Prisma.TransactionClie
         id: true, number: true, total: true, status: true, expiresAt: true, paymentMethod: true,
         lines: { select: {
           quantity: true,
-          reservations: { where: { status: "active", expiresAt: { gt: now } }, select: { quantity: true } },
+          reservations: { where: { status: "active", exchangeId: null, expiresAt: { gt: now } }, select: { quantity: true } },
         } },
       } },
     },
@@ -47,7 +47,7 @@ export async function confirmVerifiedOrder(
     where: { id: paymentId }, data: { ...evidence, status: "paid", checkoutUrl: null },
   });
   await transaction.reservation.updateMany({
-    where: { line: { orderId }, status: "active" }, data: { expiresAt: null },
+    where: { line: { orderId }, status: "active", exchangeId: null }, data: { expiresAt: null },
   });
   await transaction.order.update({
     where: { id: orderId }, data: { status: "confirmed", expiresAt: null, ...(flagged ? { riskStatus: "flagged" } : {}) },

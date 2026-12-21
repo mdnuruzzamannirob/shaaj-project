@@ -52,7 +52,7 @@ export async function persistStockHold(
 export async function releaseActiveStockHolds(
   transaction: Prisma.TransactionClient, orderId: string, status: "expired" | "released",
 ) {
-  const where = { line: { orderId }, status: "active" };
+  const where = { line: { orderId }, status: "active", exchangeId: null };
   const holds = await transaction.reservation.groupBy({
     by: ["stockId"], where, _sum: { quantity: true }, orderBy: { stockId: "asc" },
   });

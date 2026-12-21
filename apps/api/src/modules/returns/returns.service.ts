@@ -18,19 +18,26 @@ export async function readReturnEligibility(prisma: PrismaClient, customerId: st
 
 export function requestReturn(prisma: PrismaClient, customerId: string, key: string,
   input: z.infer<typeof createReturnInput>, policy: ReturnPolicy) {
+  return writeCustomerReturn(prisma, customerId, key, input, "return-request", (tx, line, now) =>
+    allocateClaim(tx, line, input, policy, now));
+}
+
+export function writeCustomerReturn(prisma: PrismaClient, customerId: string, key: string,
+  input: z.infer<typeof createReturnInput>, operation: "return-request" | "exchange-request",
+  create: (tx: Prisma.TransactionClient, line: ReturnLine, now: Date) => Promise<{ id: string } | null>) {
   return prisma.$transaction(async (tx) => {
     const reference = await findReturnOrderId(tx, input.lineId, { customerId });
     if (!reference || !await lockOrderForTransition(tx, reference.orderId)) return { status: 403 } as const;
     const line = await findReturnLine(tx, input.lineId, { customerId });
     if (!line) return { status: 403 } as const;
-    const scope = `return-request:${customerId}:${line.orderId}`;
+    const scope = `${operation}:${customerId}:${line.orderId}`;
     const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
     const now = new Date();
     const prior = await findOrderOperationRetry(tx, scope, key);
     if (prior && prior.expiresAt > now) {
       return prior.requestHash === requestHash ? { status: 200, body: prior.result } as const : { status: 409 } as const;
     }
-    const result = await allocateClaim(tx, line, input, policy, now);
+    const result = await create(tx, line, now);
     if (!result) return { status: 409 } as const;
     await recordOrderOperationRetry(tx, { scope, key, requestHash, result, expiresAt: new Date(now.getTime() + 86_400_000) });
     return { status: 200, body: result } as const;
@@ -41,7 +48,7 @@ export function requestReturn(prisma: PrismaClient, customerId: string, key: str
 type StaffActor = { userId: string; sessionId: string };
 type ReturnLine = NonNullable<Awaited<ReturnType<typeof findReturnLine>>>;
 
-async function allocateClaim(tx: Prisma.TransactionClient, line: ReturnLine,
+export async function allocateClaim(tx: Prisma.TransactionClient, line: ReturnLine,
   input: z.infer<typeof createReturnInput> & { contactEvidenceReference?: string }, policy: ReturnPolicy, now: Date) {
   let remaining = input.quantity;
   const allocations = [];
@@ -52,7 +59,8 @@ async function allocateClaim(tx: Prisma.TransactionClient, line: ReturnLine,
     if (!remaining) break;
   }
   if (remaining) return null;
-  return createReturnClaim(tx, { ...input, allocations });
+  return createReturnClaim(tx, { lineId: input.lineId, quantity: input.quantity, reason: input.reason,
+    contactEvidenceReference: input.contactEvidenceReference, allocations });
 }
 
 export function requestGuestReturn(prisma: PrismaClient, actor: StaffActor, key: string,

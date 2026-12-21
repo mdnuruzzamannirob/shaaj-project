@@ -83,7 +83,7 @@ export function findOrderToPack(transaction: Prisma.TransactionClient, id: strin
   return transaction.order.findUnique({ where: { id }, select: {
     id: true, status: true, riskStatus: true, paymentMethod: true, total: true,
     payments: { select: { provider: true, status: true, amount: true, currency: true, verifiedAt: true, reviewReason: true } },
-    lines: { select: { quantity: true, reservations: { where: { status: "active", expiresAt: null }, select: { quantity: true } } } },
+    lines: { select: { quantity: true, reservations: { where: { status: "active", expiresAt: null, exchangeId: null }, select: { quantity: true } } } },
     shipments: { where: { OR: [{ status: { not: "cancelled" } }, { costIssues: { some: {} } }] }, select: { id: true } },
   } });
 }

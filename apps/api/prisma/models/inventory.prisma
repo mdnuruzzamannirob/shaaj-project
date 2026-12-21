@@ -11,6 +11,7 @@ model Stock {
   lots        StockLot[]
   movements   Movement[]
   reservations Reservation[]
+  exchanges Exchange[]
 
   @@unique([warehouseId, variantId])
   @@index([variantId])
@@ -78,6 +79,8 @@ model Reservation {
   quantity  Int
   status    String
   expiresAt DateTime? @map("expires_at") @db.Timestamptz
+  exchangeId String? @unique @map("exchange_id") @db.Uuid
+  exchange Exchange? @relation(fields: [exchangeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   line      OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   stock     Stock     @relation(fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
