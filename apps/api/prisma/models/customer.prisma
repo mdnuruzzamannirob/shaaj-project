@@ -13,6 +13,7 @@ model Customer {
   cartMerges  CartMerge[]
   wishlist    Wishlist[]
   orders      Order[]
+  reviews Review[]
 
   @@map("customers")
 }
