@@ -1,0 +1,33 @@
+model ExpenseCategory {
+  id             String    @id @default(uuid()) @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  name           String
+  normalizedName String    @unique @map("normalized_name")
+  active         Boolean   @default(true)
+  expenses       Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id              String          @id @default(uuid()) @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  categoryId      String          @map("category_id") @db.Uuid
+  amount          BigInt
+  description     String
+  reference       String
+  status          String          @default("draft")
+  incurredAt      DateTime        @map("incurred_at") @db.Timestamptz
+  postedAt        DateTime?       @map("posted_at") @db.Timestamptz
+  actorId         String          @map("actor_id") @db.Uuid
+  correctedFromId String?         @unique @map("corrected_from_id") @db.Uuid
+  category        ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor           User            @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  correctedFrom   Expense?        @relation("ExpenseCorrection", fields: [correctedFromId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  correction      Expense?        @relation("ExpenseCorrection")
+
+  @@index([categoryId])
+  @@index([actorId])
+  @@index([incurredAt, id])
+  @@map("expenses")
+}

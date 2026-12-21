@@ -9875,7 +9875,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Filter active or archived categories.
+- **Validation rules** — Filter by active or archived status, name and pagination.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9907,7 +9907,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Unique normalized category name.
+- **Validation rules** — Category names are unique after Unicode normalization, whitespace normalization and lowercase conversion. New categories are active.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -9941,7 +9941,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Archive referenced categories without deleting history.
+- **Validation rules** — Set `active: false` to archive a category while preserving expense history. The name and active state can be edited independently.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -9981,7 +9981,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Filter financial scope and local dates.
+- **Validation rules** — Filter by category, status and inclusive incurred dates (`YYYY-MM-DD`). The amount is an integer number of paisa or a decimal string above the safe JSON integer range.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -10014,7 +10014,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Include correction links and history.
+- **Validation rules** — Includes the original expense and replacement links where applicable.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -10052,7 +10052,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Positive amount, active category; exclude inventory purchases, supplier settlement and already recorded carrier fees; reversesId is optional and must identify a reversed expense if supplied.
+- **Validation rules** — Require a positive amount in paisa and an active category. Use this endpoint for operating costs. Inventory purchases, supplier settlements and carrier fees have their own records. Optional `reversesId` must identify a reversed expense and creates a unique `correctedFromId` link. Draft creation writes audit and retry evidence without posting a ledger event.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -10087,7 +10087,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Only a draft may be edited.
+- **Validation rules** — Only drafts may be edited. At least one editable field is required. Changing category requires an active destination category. Other fields of an existing draft with an archived category can still be edited. Posting follows API-262.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

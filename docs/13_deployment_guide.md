@@ -55,6 +55,8 @@ Order notices use the worker’s `SMTP_URL` and `MAIL_FROM` for email. The worke
 
 Enable scheduled COD reconciliation on the worker with `COD_RECONCILIATION_ENABLED=true` after approving the courier statement workflow. Each poll processes up to four due statements. Unresolved batches retry after 15 minutes and stop scheduling after 12 automatic attempts. Operators can retry exhausted statements through the staff API. Statement list and detail show last attempt, next scheduled attempt and automatic attempt count.
 
+Run `pnpm --filter @shaaj/api seed:expenses` with `EXPENSE_EDITOR_ROLE` set to the designated operating expense editor role. The seed grants category and draft permissions. Assign read-only access separately as needed.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.
