@@ -13,6 +13,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "generate": "prisma generate",
     "bootstrap:staff": "node --env-file-if-exists=.env prisma/seeds/admin.seed.ts",
+    "seed:payments": "node --env-file-if-exists=.env prisma/seeds/payments.seed.ts",
     "seed:settings": "node --env-file-if-exists=.env prisma/seeds/settings.seed.ts",
     "seed:audit": "node --env-file-if-exists=.env prisma/seeds/permissions.seed.ts",
     "seed:backup": "node --env-file-if-exists=.env prisma/seeds/backup.seed.ts",

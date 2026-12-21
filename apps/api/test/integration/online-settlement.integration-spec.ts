@@ -1,0 +1,112 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { parseSetCookie } from "cookie";
+import { expect, test } from "vitest";
+import { createApp } from "../../src/app.ts";
+import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
+import { createSession } from "../../src/modules/auth/services/session.service.ts";
+import { signAccessToken } from "../../src/modules/auth/services/token.service.ts";
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
+
+test("online settlement requires verified payment and a scoped operator, and records a payout once", async () => {
+  const prisma = createPrismaClient(url);
+  const key = randomBytes(32);
+  const origin = "https://payments.example.test";
+  const server = createApp(prisma, undefined, {
+    origins: new Map([[origin, "STAFF"]]), key, secureCookies: false,
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
+  const cookies = new Map<string, string>();
+  let csrf = "";
+  async function request(path: string, method = "GET", body?: object, retry?: string, proof = true) {
+    const headers = new Headers({ Origin: origin, Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; ") });
+    if (proof) headers.set("X-CSRF-Token", csrf);
+    if (body) headers.set("Content-Type", "application/json");
+    if (retry) headers.set("Idempotency-Key", retry);
+    return fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
+  }
+  async function fixture(provider = "bkash", status = "paid", amount = 1000n, verified = true) {
+    const order = await prisma.order.create({ data: { number: randomUUID(), status: "confirmed", total: amount, paymentMethod: provider } });
+    return prisma.payment.create({ data: {
+      orderId: order.id, provider, amount, currency: "BDT", status, reference: provider === "cod" ? order.id : randomUUID(),
+      verifiedAt: verified ? new Date() : null, transactionReference: verified ? randomUUID() : null,
+    } });
+  }
+  try {
+    const grants = await Promise.all(["payments.read", "payments.reconcile"].map((code) =>
+      prisma.permission.upsert({ where: { code }, update: {}, create: { code, description: code } })));
+    const role = await prisma.role.create({ data: { name: randomUUID(), permissions: { create: grants.map(({ id }) => ({ permissionId: id })) } } });
+    const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, passwordHash: "unused",
+      kind: "STAFF", status: "ACTIVE", verifiedAt: new Date(), roles: { create: { roleId: role.id } } } });
+    const { session } = await createSession(prisma, user.id);
+    cookies.set("shaaj_staff_access", await signAccessToken(key, user.id, session.id, "STAFF", new Date(Date.now() + 600_000)));
+    const csrfResponse = await request("/auth/csrf");
+    expect(csrfResponse.status).toBe(200);
+    csrf = (await csrfResponse.json()).csrfToken;
+    for (const header of csrfResponse.headers.getSetCookie()) {
+      const cookie = parseSetCookie(header);
+      if (cookie?.value) cookies.set(cookie.name, cookie.value);
+    }
+    const preflight = await fetch(base + `/admin/payments/${randomUUID()}/settlements`, { method: "OPTIONS", headers: { Origin: origin } });
+    expect(preflight.status).toBe(204);
+    const payment = await fixture();
+    const path = `/admin/payments/${payment.id}/settlements`;
+    const input = { reference: `payout-${randomUUID()}`, gross: 1000, fee: 25, net: 975, settledAt: new Date().toISOString() };
+    const retry = randomUUID();
+    expect((await request(path, "POST", input, retry, false)).status).toBe(403);
+    expect((await request(path, "POST", { ...input, net: 976 }, retry)).status).toBe(400);
+    expect((await request(path, "POST", { ...input, gross: 999, net: 974 }, retry)).status).toBe(409);
+    expect((await request(path, "POST", { ...input, settledAt: new Date(Date.now() + 60_000).toISOString() }, retry)).status).toBe(400);
+    const concurrent = await Promise.all([request(path, "POST", input, retry), request(path, "POST", input, retry)]);
+    expect(concurrent.map(({ status }) => status)).toEqual([200, 200]);
+    const result = await concurrent[0].json();
+    expect(await concurrent[1].json()).toEqual(result);
+    expect(await (await request(path, "POST", input, retry)).json()).toEqual(result);
+    expect((await request(path, "POST", { ...input, reference: "changed" }, retry)).status).toBe(409);
+    expect((await request(path, "POST", input, randomUUID())).status).toBe(409);
+    expect(await prisma.settlement.count({ where: { paymentId: payment.id } })).toBe(1);
+    expect(await prisma.audit.count({ where: { actorId: user.id, action: "payment.settlement", target: `settlements/${result.id}` } })).toBe(1);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }))
+      .toMatchObject({ status: "paid", collectedAt: new Date(input.settledAt) });
+    expect(await prisma.financialEvent.count({ where: { eventKey: { contains: result.id } } })).toBe(0);
+    expect(await (await request(`/admin/payments/${payment.id}`)).json()).toMatchObject({
+      amount: 1000, status: "paid", collectedAt: input.settledAt,
+      settlement: { id: result.id, reference: input.reference, gross: 1000, fee: 25, net: 975 },
+    });
+    expect(await (await request(`/admin/payments?q=${payment.reference}&status=paid&limit=1`)).json())
+      .toMatchObject({ total: 1, page: 1, limit: 1, items: [{ id: payment.id }] });
+    expect(await (await request(`/admin/settlements?from=${encodeURIComponent(input.settledAt)}&to=${encodeURIComponent(input.settledAt)}`)).json())
+      .toMatchObject({ total: 1, items: [{ id: result.id, paymentId: payment.id, gross: 1000 }] });
+    expect((await request("/admin/settlements?from=2027-01-01T00:00:00Z&to=2026-01-01T00:00:00Z")).status).toBe(400);
+    expect((await request(`/admin/payments/${randomUUID()}`)).status).toBe(404);
+    expect((await request(`/admin/payments/${randomUUID()}/settlements`, "POST", input, randomUUID())).status).toBe(404);
+    for (const [provider, status, verified] of [["cod", "pending", false], ["bkash", "pending", false], ["sslcommerz", "review", true], ["bkash", "paid", false]] as const) {
+      const blocked = await fixture(provider, status, 1000n, verified);
+      expect((await request(`/admin/payments/${blocked.id}/settlements`, "POST", input, randomUUID())).status).toBe(409);
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: blocked.id } })).collectedAt).toBeNull();
+      if (provider === "cod") expect(await (await request(`/admin/payments/${blocked.id}`)).json())
+        .toMatchObject({ provider: "cod", status: "pending", collectedAt: null, settlement: null });
+    }
+    // Decimal strings preserve amounts beyond JS's exact integer range.
+    const large = await fixture("sslcommerz", "paid", 9007199254740993n);
+    expect((await request(`/admin/payments/${large.id}/settlements`, "POST", {
+      ...input, gross: "9007199254740993", fee: "1", net: "9007199254740992",
+    }, randomUUID())).status).toBe(200);
+    expect(await (await request(`/admin/payments/${large.id}`)).json()).toMatchObject({
+      amount: "9007199254740993", settlement: { gross: "9007199254740993", fee: 1, net: "9007199254740992" },
+    });
+    await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permission: { code: "payments.reconcile" } } });
+    expect((await request(path, "POST", input, retry)).status).toBe(403);
+    expect((await request("/admin/settlements")).status).toBe(403);
+    expect((await request(`/admin/payments/${payment.id}`)).status).toBe(200);
+    await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
+    expect((await request(`/admin/payments/${payment.id}`)).status).toBe(403);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await prisma.$disconnect();
+  }
+});

@@ -15,6 +15,7 @@ import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } 
 import { createAdminLookbooksRouter } from "../modules/lookbooks/admin-lookbooks.routes.ts";
 import { createMediaRouter } from "../modules/media/media.routes.ts";
 import { createAdminOrdersRouter } from "../modules/orders/admin-orders.routes.ts";
+import { createAdminPaymentsRouter } from "../modules/payments/admin-payments.routes.ts";
 import { createPermissionsRouter } from "../modules/permissions/permissions.routes.ts";
 import { createPricingRouter } from "../modules/pricing/pricing.routes.ts";
 import { createCatalogRouter } from "../modules/products/admin-products.routes.ts";
@@ -41,6 +42,7 @@ export function mountAdminRoutes(
   app.options(
     [
       "/api/v1/admin/orders/:id/actions",
+      "/api/v1/admin/payments/:id/settlements",
       "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",
       "/api/v1/admin/purchase-returns", "/api/v1/admin/purchase-returns/:id/actions",
       "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",
@@ -77,6 +79,7 @@ export function mountAdminRoutes(
       response.sendStatus(204);
     },
   );
+  app.use("/api/v1/admin", createAdminPaymentsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/purchase-returns", createPurchaseReturnsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/quality-control/inspections", createQualityControlRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/movements", createMovementsRouter(prisma, sessionConfig));

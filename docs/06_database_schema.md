@@ -345,7 +345,7 @@ BACKUP_RUNS {
 | [reservations](#table-reservations) | Allocated units | inventory |
 | [redemptions](#table-redemptions) | Coupon usage ledger | coupons |
 | [payments](#table-payments) | Collection attempt | payments |
-| [settlements](#table-settlements) | Matched provider or COD payout | payments |
+| [settlements](#table-settlements) | Matched online provider payout; COD uses statement lines | payments |
 | [shipments](#table-shipments) | Parcel handover and tracking | shipping |
 | [shipment_events](#table-shipment_events) | Carrier history | shipping |
 | [returns](#table-returns) | Requested units and inspection | returns |
@@ -1158,12 +1158,14 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 | created_at | timestamptz | No | now() | — | — | Creation time |
 | payment_id | uuid | No | Required | FK | Unique | References payments.id |
 | reference | text | No | Required | — | — | External or business identifier |
-| gross | bigint | No | Required | — | ≥ 0 | Gross in paisa |
+| gross | bigint | No | Required | — | > 0 | Gross in paisa |
 | fee | bigint | No | Required | — | ≥ 0 | Fee in paisa |
 | net | bigint | No | Required | — | ≥ 0 | Net in paisa |
 | settled_at | timestamptz | No | Required | — | — | Settled at |
 
-**Indexes** — Primary key, unique payment_id.
+**Indexes** — Primary key, unique payment_id, settled_at and id for stable history.
+
+**Implemented invariants** — Gross equals fee plus net. Online payments must already be independently verified and paid before operator reconciliation. The immutable external reference may identify a shared payout batch. Collection timestamp, audit and retry result commit with the settlement. COD statement matching remains separate.
 
 **On delete / update** — Restrict referenced keys.
 
