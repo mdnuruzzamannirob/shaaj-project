@@ -195,7 +195,7 @@ export async function listShipments(
 export function insertProviderAttempt(
   database: Prisma.TransactionClient,
   data: {
-    carrier: "Pathao" | "Steadfast";
+    carrier: "Pathao" | "Steadfast" | "REDX";
     orderId: string;
     warehouseId: string;
     lines: { orderLineId: string; quantity: number }[];

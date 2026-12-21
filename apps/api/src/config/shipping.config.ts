@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createRedxSandboxProvider } from "../integrations/shipping/redx/redx.provider.ts";
 import { createPathaoSandboxProvider } from "../integrations/shipping/pathao/pathao.provider.ts";
 import { createSteadfastProvider } from "../integrations/shipping/steadfast/steadfast.provider.ts";
 const settings = z.object({
@@ -60,5 +61,18 @@ export function loadSteadfast(env: NodeJS.ProcessEnv) {
     apiKey: parsed.data.STEADFAST_API_KEY,
     secretKey: parsed.data.STEADFAST_SECRET_KEY,
     warehouseId: parsed.data.STEADFAST_WAREHOUSE_ID.toLowerCase(),
+  });
+}
+
+export function loadRedxSandbox(env: NodeJS.ProcessEnv) {
+  if (!env.REDX_SANDBOX_ENABLED || env.REDX_SANDBOX_ENABLED === "false") return undefined;
+  const parsed = z.object({
+    REDX_ACCESS_TOKEN: z.string().trim().regex(/^\S+$/),
+    REDX_WAREHOUSE_STORES: settings.shape.PATHAO_WAREHOUSE_STORES,
+  }).safeParse(env);
+  if (env.REDX_SANDBOX_ENABLED !== "true" || !parsed.success) throw new Error("Configure REDX sandbox token and warehouse/store mapping");
+  return createRedxSandboxProvider({
+    token: parsed.data.REDX_ACCESS_TOKEN,
+    stores: new Map(Object.entries(parsed.data.REDX_WAREHOUSE_STORES).map(([id, store]) => [id.toLowerCase(), store])),
   });
 }

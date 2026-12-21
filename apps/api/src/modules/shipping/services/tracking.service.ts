@@ -32,7 +32,7 @@ export async function syncProviderTracking(
       ? gateways.pathao
       : shipment.carrier === "Steadfast"
         ? gateways.steadfast
-        : undefined;
+        : shipment.carrier === "REDX" ? gateways.redx : undefined;
   if (!provider)
     throw new ShipmentError(shipment.carrier === "Manual" ? 409 : 503);
   const scope = `shipment-sync:${actor.userId}:${id}`;

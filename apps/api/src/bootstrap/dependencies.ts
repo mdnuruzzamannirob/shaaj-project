@@ -5,7 +5,7 @@ import {
   loadBkashSandbox,
   loadSslcommerzSandbox,
 } from "../config/payment.config.ts";
-import { loadPathaoSandbox, loadSteadfast } from "../config/shipping.config.ts";
+import { loadPathaoSandbox, loadRedxSandbox, loadSteadfast } from "../config/shipping.config.ts";
 import { createPrismaClient } from "../infrastructure/database/prisma.service.ts";
 import { createAccountMailer } from "../infrastructure/mail/mail.service.ts";
 import { loadImageStorage } from "../infrastructure/storage/providers/s3-compatible.provider.ts";
@@ -45,7 +45,7 @@ export function createHttpDependencies(env: NodeJS.ProcessEnv) {
       sslcommerzHoldSeconds: sslcommerz?.holdSeconds,
     },
     { bkash: bkash?.provider, sslcommerz: sslcommerz?.provider },
-    { pathao: loadPathaoSandbox(env), steadfast: loadSteadfast(env) },
+    { pathao: loadPathaoSandbox(env), steadfast: loadSteadfast(env), redx: loadRedxSandbox(env) },
   );
   return { app, prisma };
 }

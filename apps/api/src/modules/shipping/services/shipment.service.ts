@@ -151,7 +151,7 @@ export function transitionShipment(
       }
       const shipment = (await readShipment(tx, id))!;
       if (
-        !["Manual", "Pathao", "Steadfast"].includes(shipment.carrier) ||
+        !["Manual", "Pathao", "Steadfast", "REDX"].includes(shipment.carrier) ||
         shipment.status !== "packed" ||
         (await shipmentIssuedCosts(tx, id))
       )
