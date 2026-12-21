@@ -22,6 +22,7 @@ model Order {
   events    OrderEvent[]
   shipments Shipment[]
   payments  Payment[]
+  riskReviews RiskReview[]
   redemption Redemption?
 
   @@index([status, expiresAt, id])

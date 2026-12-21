@@ -11,6 +11,7 @@ model User {
   tokens       Token[]
   sessions     Session[]
   roles        UserRole[]
+  riskReviews  RiskReview[]
   auditEvents  Audit[]
   receipts Receipt[]
   supplierEntries SupplierEntry[]
