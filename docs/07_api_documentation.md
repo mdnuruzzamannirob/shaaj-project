@@ -1910,7 +1910,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Derive amount from eligible owned return and original payment.
+- **Validation rules** — Require customer origin, CSRF and ownership of an inspected return. Resolve the sole verified BDT capture matching the original order and derive merchandise and tax from the received quantity and frozen line totals. Shipping defaults to zero at request. Each inspected claim can open one refund. An active or fulfilled replacement makes its linked return unavailable for a second benefit.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7307,6 +7307,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
   "action": "verify",
   "reason": "Provider confirmed",
   "reference": "RF-104",
+  "sourceReference": "ORIGINAL-CAPTURE-012",
   "merchandiseCredit": 100000,
   "shippingCredit": 5000,
   "taxCredit": 0
@@ -7321,7 +7322,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Allowed actions by state and specific grant: approve, reject, process, verify. Require sellable count on inspection and verified external proof before financial success; verify component amounts against captured line totals and post refund impact once; process only approved amount, verify external reference and split merchandise, shipping and tax credits.
+- **Validation rules** — Require staff origin, CSRF, `refunds.transition`, a reason and Idempotency-Key. `approve` reserves explicit merchandise, shipping and tax components against the inspected units, frozen line totals, shipping charge and outstanding captured balance. `reject` releases a requested or approved refund. `process` records that the approved amount has been released for finance staff to process externally. Before `verify`, staff independently confirm the reference and exact amount in the provider merchant console. The submitted `sourceReference` must match the original collected payment, and credited components must match approval. The server prevents reuse of the same provider refund reference, serializes concurrent refunds and records the resulting payment status. Provider API automation, live acceptance and financial ledger posting remain separate. [SSLCOMMERZ refund status documentation](https://sslcommerz.com/integration-document/#query-the-refund-status).
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
