@@ -44,3 +44,13 @@ export async function persistShipmentCostIssues(
   await transaction.movement.createMany({ data: movements });
   await transaction.costIssue.createMany({ data: issues });
 }
+
+export function decrementIssuedLot(transaction: Prisma.TransactionClient, id: string, quantity: number) {
+  return transaction.stockLot.update({ where: { id }, data: { sellableQty: { decrement: quantity } } });
+}
+export function updateIssuedReservation(transaction: Prisma.TransactionClient, id: string, data: Prisma.ReservationUpdateInput) {
+  return transaction.reservation.update({ where: { id }, data });
+}
+export function decrementIssuedStock(transaction: Prisma.TransactionClient, id: string, quantity: number) {
+  return transaction.stock.update({ where: { id }, data: { onHand: { decrement: quantity }, reserved: { decrement: quantity } } });
+}

@@ -4,7 +4,7 @@
 
 **Delivery evidence updated** 2026-12-21
 
-**Scope** Setup and delivered backend work through the T-081 backend implementation, with live-provider, UI and paid-cancellation gates identified separately.
+**Scope** Setup and delivered backend work through the T-082 backend implementation, with live-provider, UI and paid-cancellation gates identified separately.
 
 ## Architecture baseline
 
@@ -69,7 +69,7 @@ The table records implementation and representative verification for each delive
 | T-056 | [Stock movement service](../apps/api/src/modules/inventory/services/stock-movement.service.ts) | Warehouse transfer HTTP checks preserve receipt-lot cost and provenance. |
 | T-057 | [Supplier return service](../apps/api/src/modules/purchase-returns/services/purchase-returns.service.ts) | HTTP checks cover requests, approval, reserved conditions and cancellation. |
 | T-058 | [Supplier return status service](../apps/api/src/modules/purchase-returns/services/purchase-return-status.service.ts) | HTTP checks cover completion evidence, atomic credit and repeated handover. |
-| T-059 | [Shipment cost service](../apps/api/src/modules/finance/services/inventory-cost.service.ts) | PostgreSQL covers FIFO posting, original lot cost and replay. Carrier handover integration follows T-082. |
+| T-059 | [Shipment cost service](../apps/api/src/modules/finance/services/inventory-cost.service.ts) | PostgreSQL covers FIFO posting, original lot cost and replay. Manual carrier handover HTTP integration is covered in T-082. |
 | T-060 | [Inventory valuation](../apps/api/src/modules/finance/services/inventory-valuation.service.ts) | [Valuation integration](../apps/api/test/integration/inventory-valuation.integration-spec.ts) covers warehouse, condition and outstanding shipment cost. |
 | T-061 | [Shipping zone service](../apps/api/src/modules/shipping/services/shipping-zone.service.ts) | HTTP checks cover closest coverage, inactive zones, rate changes and address validation. Live rates require configuration. |
 | T-062 | [Cart service](../apps/api/src/modules/cart/cart.service.ts) and guest ownership | HTTP checks cover isolated proofs, expiry, current pricing and item changes without reservations. |
@@ -92,11 +92,13 @@ The table records implementation and representative verification for each delive
 
 | T-078 | [Online payout service](../apps/api/src/modules/payments/services/payment-reconciliation.service.ts) and [settlement HTTP integration](../apps/api/test/integration/online-settlement.integration-spec.ts) | PostgreSQL covers scoped staff access, CSRF, arithmetic, verified payment eligibility, concurrent retry, exact large amounts, atomic audit and collection timestamps, and COD read status. Operators record verified external payout evidence; live provider payouts, UI, delivered COD statement matching and fee posting remain separate. |
 
-| T-079 | [Risk assessment service](../apps/api/src/modules/fraud-prevention/services/order-risk.service.ts), [rule HTTP integration](../apps/api/test/integration/fraud-prevention.integration-spec.ts) and [policy tests](../apps/api/test/order-risk.test.ts) | Version creation, concurrent replay, immutable assessments, activation, bounded signals, verified-account COD history, guest fallback, permission revocation and checkout assessment are covered. Rules default disabled. Manual decisions and fulfillment gates follow T-080/T-082. |
+| T-079 | [Risk assessment service](../apps/api/src/modules/fraud-prevention/services/order-risk.service.ts), [rule HTTP integration](../apps/api/test/integration/fraud-prevention.integration-spec.ts) and [policy tests](../apps/api/test/order-risk.test.ts) | Version creation, concurrent replay, immutable assessments, activation, bounded signals, verified-account COD history, guest fallback, permission revocation and checkout assessment are covered. Rules default disabled. Manual decisions and fulfillment gates are covered in T-080/T-082. |
 
-| T-080 | [Risk decisions](../apps/api/src/modules/fraud-prevention/services/risk-review.service.ts), [packing service](../apps/api/src/modules/orders/services/order-fulfillment.service.ts) and [review HTTP integration](../apps/api/test/integration/risk-review.integration-spec.ts) | Covers reviewer grants, append-only evidence, concurrent retry, packing gate, payment/hold checks, COD cancellation, paid rejection with retained hold and refund-review evidence, carrier booking conflicts and repeatable legacy backfill. Review UI, handover and finance-approved paid cancellation remain separate. |
+| T-080 | [Risk decisions](../apps/api/src/modules/fraud-prevention/services/risk-review.service.ts), [packing service](../apps/api/src/modules/orders/services/order-fulfillment.service.ts) and [review HTTP integration](../apps/api/test/integration/risk-review.integration-spec.ts) | Covers reviewer grants, append-only evidence, concurrent retry, packing gate, payment/hold checks, COD cancellation, paid rejection with retained hold and refund-review evidence, carrier booking conflicts and repeatable legacy backfill. Review UI, live carrier booking and finance-approved paid cancellation remain separate. |
 
 | T-081 | [Inactive-cart processor](../apps/api/src/modules/cart/processors/abandoned-cart.processor.ts), [repository](../apps/api/src/modules/cart/repositories/abandoned-cart.repository.ts) and [integration](../apps/api/test/integration/abandoned-cart.integration-spec.ts) | Covers configurable cutoff, concurrent detection, guest expiry, exclusion of recent/empty/converted carts, once-per-activity episodes, transactional edit/merge/checkout closure, rollback and staff response redaction. Detection defaults off. Reminder queueing/sending, recovery links, approved policy and UI remain separate. |
+
+| T-082 | [Shipment service](../apps/api/src/modules/shipping/services/shipment.service.ts), [FIFO persistence](../apps/api/src/modules/finance/repositories/inventory-cost.repository.ts) and [handover HTTP integration](../apps/api/test/integration/shipment-handover.integration-spec.ts) | Covers multi-warehouse plans, over-allocation rejection, competing creates and dispatch replay, manual plan cancellation, risk and warehouse rechecks, original FIFO costs, partial dispatch, legacy evidence gaps and grant revocation. Inline FIFO persistence moved to its existing repository. Live courier booking/tracking and delivery/return finance posting remain separate. |
 
 ## Findings corrected in this audit
 

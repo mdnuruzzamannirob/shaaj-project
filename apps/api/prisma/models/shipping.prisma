@@ -6,10 +6,16 @@ model Shipment {
   tracking  String?
   status    String
   order     Order       @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouseId String? @map("warehouse_id") @db.Uuid
+  warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  handoverReference String? @map("handover_reference")
+  dispatchedAt DateTime? @map("dispatched_at") @db.Timestamptz
+  lines ShipmentLine[]
   costIssues CostIssue[]
 
   @@unique([carrier, tracking])
   @@index([orderId])
+  @@index([warehouseId])
   @@map("shipments")
 }
 
@@ -50,4 +56,17 @@ model ShippingMethod {
 
   @@index([zoneId])
   @@map("shipping_methods")
+}
+
+model ShipmentLine {
+  id String @id @default(uuid()) @db.Uuid
+  shipmentId String @map("shipment_id") @db.Uuid
+  orderLineId String @map("order_line_id") @db.Uuid
+  quantity Int
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderLine OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([shipmentId, orderLineId])
+  @@index([orderLineId])
+  @@map("shipment_lines")
 }

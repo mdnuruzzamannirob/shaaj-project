@@ -6,6 +6,10 @@ import { methodResponse, zoneResponse } from "../dto/shipping-method-response.dt
 import { findShippingMethod, listConfiguredShippingMethods } from "../repositories/shipping-methods.repository.ts";
 import { findShippingZone, listConfiguredZones } from "../repositories/shipping-zones.repository.ts";
 import { methodSchema, methodUpdate, shippingId, shippingIdempotencyKey, zoneSchema, zoneUpdate } from "../schemas/create-shipping-zone.schema.ts";
+import { listShipments, readShipment } from "../repositories/shipments.repository.ts";
+import { createShipmentInput, shipmentId } from "../schemas/create-shipment.schema.ts";
+import { updateShipmentStatusInput } from "../schemas/update-shipment-status.schema.ts";
+import { createPreparedShipment, ShipmentError, transitionShipment } from "../services/shipment.service.ts";
 import { saveShippingConfiguration } from "../services/shipping-rate.service.ts";
 
 const errors = {
@@ -78,4 +82,35 @@ export function createShippingAdminController(prisma: PrismaClient, kind: "zones
   };
 
   return { listConfigured, getConfigured, write };
+}
+
+export function createShipmentsController(prisma: PrismaClient) {
+  const list: RequestHandler = async (request, response) => {
+    const query = searchablePagination.safeParse(request.query);
+    if (!query.success) { response.status(400).json(errors[400]); return; }
+    response.json(await listShipments(prisma, query.data));
+  };
+  const detail: RequestHandler = async (request, response) => {
+    const id = shipmentId.safeParse(request.params.id);
+    if (!id.success) { response.status(400).json(errors[400]); return; }
+    const shipment = await readShipment(prisma, id.data);
+    if (!shipment) { response.status(404).json(errors[404]); return; }
+    response.json(shipment);
+  };
+  const create: RequestHandler = async (request, response) => {
+    const input = createShipmentInput.safeParse(request.body);
+    const key = shippingIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    if (!input.success || !key.success) { response.status(400).json(errors[400]); return; }
+    try { response.json(await createPreparedShipment(prisma, response.locals.staffActor, key.data, input.data)); }
+    catch (error) { if (!(error instanceof ShipmentError)) throw error; response.status(error.status).json(errors[error.status]); }
+  };
+  const transition: RequestHandler = async (request, response) => {
+    const id = shipmentId.safeParse(request.params.id);
+    const input = updateShipmentStatusInput.safeParse(request.body);
+    const key = shippingIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    if (!id.success || !input.success || !key.success) { response.status(400).json(errors[400]); return; }
+    try { response.json(await transitionShipment(prisma, response.locals.staffActor, id.data, key.data, input.data)); }
+    catch (error) { if (!(error instanceof ShipmentError)) throw error; response.status(error.status).json(errors[error.status]); }
+  };
+  return { list, detail, create, transition };
 }

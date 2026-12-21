@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-21 |
 
 ## 1. Overview
 
@@ -347,6 +347,7 @@ BACKUP_RUNS {
 | [payments](#table-payments) | Collection attempt | payments |
 | [settlements](#table-settlements) | Matched online provider payout; COD uses statement lines | payments |
 | [shipments](#table-shipments) | Parcel handover and tracking | shipping |
+| [shipment_lines](#table-shipment_lines) | Per-parcel allocation of held order quantities | shipping |
 | [shipment_events](#table-shipment_events) | Carrier history | shipping |
 | [returns](#table-returns) | Requested units and inspection | returns |
 | [exchanges](#table-exchanges) | Replacement selection | exchanges |
@@ -1179,12 +1180,28 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 | carrier | text | No | Required | — | — | Carrier |
 | tracking | text | Yes | NULL | — | — | Tracking |
 | status | text | No | Required | — | — | Parcel handover and tracking state |
+| warehouse_id | uuid | Yes | NULL | FK | Index | Source warehouse; nullable on historical rows |
+| handover_reference | text | Yes | NULL | — | — | Staff-verified physical handover evidence |
+| dispatched_at | timestamptz | Yes | NULL | — | — | Committed physical handover time |
 | inspection | jsonb | Yes | NULL | — | — | Inspection |
 | delivered_at | timestamptz | Yes | NULL | — | — | Delivered at |
 
-**Indexes** — Primary key, order_id, unique (carrier, tracking).
+**Indexes** — Primary key, order_id, warehouse_id, unique (carrier, tracking).
+
+**Implemented boundary** — Manual plans own explicit warehouse/line quantities, with order-row locking preventing overlapping allocations. Nullable historical fields are preserved; missing evidence never permits inferred dispatch. Carrier tracking, inspection and delivery fields remain planned beyond the Manual handover slice.
 
 **On delete / update** — Restrict referenced keys.
+
+### Table: shipment_lines
+
+| Column | Type | Null | Default | Key | Constraint / Index | Description |
+| --- | --- | --- | --- | --- | --- | --- |
+| id | uuid | No | App | PK | Unique | Plan line identity |
+| shipment_id | uuid | No | Required | FK | Unique with order_line_id | Parcel identity |
+| order_line_id | uuid | No | Required | FK | Index | Frozen order-line identity |
+| quantity | integer | No | Required | — | > 0 | Planned quantity from the parcel warehouse hold |
+
+**On delete / update** — Restrict referenced keys. Cancelled plans remain for evidence; they stop consuming planning capacity. Actual handover consumes reservations and records cost issues against these quantities.
 
 ### Table: shipment_events
 
@@ -1880,6 +1897,8 @@ Stores each published version, a content digest and its publication timestamp. A
 | orders | payments.order_id | 1 → 0..* | Restrict |
 | payments | settlements.payment_id | 1 → 0..1 | Restrict |
 | orders | shipments.order_id | 1 → 0..* | Restrict |
+| shipments | shipment_lines.shipment_id | 1 → 0..* | Restrict |
+| order_lines | shipment_lines.order_line_id | 1 → 0..* | Restrict |
 | shipments | shipment_events.shipment_id | 1 → 0..* | Restrict |
 | order_lines | returns.line_id | 1 → 0..* | Restrict |
 | returns | exchanges.return_id | 1 → 0..1 | Restrict |
@@ -1997,7 +2016,7 @@ Available = on_hand − reserved. In Extended, on_hand contains sellable units o
 
 ### Cost, liabilities and profit
 
-The proposed operational cost policy is documented in [ADR-0003](adr/0003-cost-recognition.md). Use the original receipt lot unit cost in paisa. A transfer preserves provenance and changes no revenue or COGS. During handover the FIFO posting service uses the shipment’s reserved order lines, consumes their stock holds and records immutable cost issues with quantity, unit cost and parcel. A retry of the same handover returns the recorded issues. The dispatch HTTP workflow connects this service in T-082. For an undelivered parcel, treat issued cost as in-transit inventory until verified delivery or physical return. On delivery recognize merchandise net of discounts, earned shipping charge excluding tax, and COGS from issued units. A size replacement earns no second merchandise revenue. Its delivered cost is an additional COGS posting. On receipt of returned units, map recovered quantities to original cost issues. Restore their carrying cost to the original receipt lot at the receiving site. Reverse previously recognized COGS for physically recovered units, including damaged units quarantined for disposition. Returned damaged stock stays separate at historical cost until disposal. Disposal removes cost and posts stock loss once. A credit without physical receipt does not reverse COGS. An RTO received before delivery returns cost from in-transit inventory without a COGS reversal. A lost undelivered parcel is written off only after verified loss; no revenue is recognized. Affected paid orders enter refund review. A flagged paid order retains its hold while staff review it; the scheduler alerts on overdue risk reviews rather than silently dispatching or returning stock.
+The proposed operational cost policy is documented in [ADR-0003](adr/0003-cost-recognition.md). Use the original receipt lot unit cost in paisa. A transfer preserves provenance and changes no revenue or COGS. During handover the FIFO posting service uses the shipment’s reserved order lines, consumes their stock holds and records immutable cost issues with quantity, unit cost and parcel. A retry of the same handover returns the recorded issues. T-082 connects the Manual dispatch HTTP workflow to this service using the same transaction client, with per-warehouse parcel plans and partial handover tracking. For an undelivered parcel, treat issued cost as in-transit inventory until verified delivery or physical return. On delivery recognize merchandise net of discounts, earned shipping charge excluding tax, and COGS from issued units. A size replacement earns no second merchandise revenue. Its delivered cost is an additional COGS posting. On receipt of returned units, map recovered quantities to original cost issues. Restore their carrying cost to the original receipt lot at the receiving site. Reverse previously recognized COGS for physically recovered units, including damaged units quarantined for disposition. Returned damaged stock stays separate at historical cost until disposal. Disposal removes cost and posts stock loss once. A credit without physical receipt does not reverse COGS. An RTO received before delivery returns cost from in-transit inventory without a COGS reversal. A lost undelivered parcel is written off only after verified loss; no revenue is recognized. Affected paid orders enter refund review. A flagged paid order retains its hold while staff review it; the scheduler alerts on overdue risk reviews rather than silently dispatching or returning stock.
 
 A completed supplier return posts at most one credit per return and original receipt. Supplier obligation arises from owned counted receipt units at frozen purchase cost, including quarantined and defective units. Invoice matching links evidence to those obligations without creating a second liability. Payment and completed supplier-return credits reduce the supplier balance; negative balance is supplier credit. A payment allocation cannot exceed the original receipt obligation less previously applied payments and supplier credits. Rejected receipts that never enter ownership require no liability.
 

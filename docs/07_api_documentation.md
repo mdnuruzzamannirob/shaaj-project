@@ -5250,20 +5250,26 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "carrier": "Pathao",
-      "tracking": "TEST-104",
-      "status": "pending"
+      "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "carrier": "Manual",
+      "tracking": "MANUAL-104",
+      "status": "packed",
+      "dispatchedAt": null,
+      "lines": [
+        {
+          "orderLineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+          "quantity": 1
+        }
+      ]
     }
   ],
   "page": 1,
   "limit": 20,
-  "total": 1,
-  "status": "booked",
-  "tracking": "TEST-104"
+  "total": 1
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Require `shipments.read`. Search tracking or frozen order number before stable createdAt/ID pagination. Return warehouse, planned quantities and handover time; do not expose acquisition unit costs, payment proofs or handover evidence references.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -5288,13 +5294,21 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "carrier": "Pathao",
-  "status": "booked",
-  "tracking": "TEST-104"
+  "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "carrier": "Manual",
+  "tracking": "MANUAL-104",
+  "status": "packed",
+  "dispatchedAt": null,
+  "lines": [
+    {
+      "orderLineId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "quantity": 1
+    }
+  ]
 }
 ```
 
-- **Validation rules** — Restrict access to permitted records.
+- **Validation rules** — Require `shipments.read`. Return the persisted parcel plan and handover state, with legacy warehouse/plan data left null/empty rather than inferred. Costs and internal handover evidence are omitted.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -5317,7 +5331,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```json
 {
   "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "carrier": "Pathao"
+  "carrier": "Manual",
+  "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+  "tracking": "MANUAL-104",
+  "lines": [{ "orderLineId": "11db933b-f87d-4a12-b0b6-16febb171810", "quantity": 1 }]
 }
 ```
 
@@ -5328,7 +5345,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Require a packed order and an eligible carrier.
+- **Validation rules** — Implemented for a staff-verified `Manual` reference; live carrier booking follows T-083–085. Require staff origin, CSRF, `shipments.create`, Idempotency-Key, a packed order, cleared/approved risk and eligible frozen BDT payment. Specify an active warehouse, a nonempty tracking reference and unique owned order-line IDs with positive quantities. Quantities cannot exceed remaining permanent holds at that warehouse after subtracting other prepared parcel plans. Serialize with all order fulfillment changes; one line may be split across warehouses/parcels without double allocation. Planning changes no stock or cost. Legacy active shipments without warehouse/line evidence block further planning until reconciled; the API never guesses their allocation. Record an audit and stable retry result in the same transaction. A provider or reference uniqueness conflict returns 409.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7146,7 +7163,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```json
 {
   "action": "dispatch",
-  "reason": "Parcel handed over"
+  "reason": "Parcel handed over",
+  "evidenceReference": "HANDOVER-104"
 }
 ```
 
@@ -7158,7 +7176,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Allowed actions by state and specific grant: dispatch, retry, rto, inspect. Require sellable count on inspection and verified external proof before financial success; handover requires risk clearance and captures FIFO lot cost; delivered status triggers one revenue and COGS posting; record restored units against original cost issue and inspect condition before sellable restoration; allowed actions dispatch, retry, rto, inspect, lost; lost requires verified loss and closes only the affected parcel; for inspect supply warehouseId and inspection array with orderLineId, sellable and damaged; for lost supply verified carrier evidence (submit inspected counts per returned line on inspection).
+- **Validation rules** — Implemented actions are `dispatch` and `cancel` for prepared Manual parcels. Require staff origin, CSRF, `shipments.transition`, Idempotency-Key and a nonempty reason; dispatch additionally requires a staff-verified `evidenceReference`. Lock order before shipment, recheck session/grant, risk, frozen payment, permanent holds and active warehouse, and use the saved parcel plan. Dispatch calls the existing FIFO cost service with the same transaction client, consuming only that parcel’s held quantities and storing original receipt-lot costs, stock movements, handover reference/time, audit and retry result atomically. Each parcel becomes dispatched; the order stays packed during partial handover and becomes dispatched once all ordered sale units are issued. No earned revenue or COGS is posted before delivery. Cancel is allowed only before handover/cost issues; it releases the parcel plan while preserving the order stock hold. Same-key replay is stable, changed input returns 409, and a fresh attempt to re-dispatch or cancel an issued parcel returns 409. Legacy parcels lacking warehouse/line evidence cannot dispatch. Provider tracking, retry, RTO/inspection, loss and delivered finance posting follow their tasks.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
