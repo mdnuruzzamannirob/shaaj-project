@@ -124,7 +124,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-094 | Moderate feedback and refresh the average | M-5 | F-15 | 1–2 days | Pending | Moderation and approved-only public rating backend done ([API-171](07_api_documentation.md#api-171), [API-187](07_api_documentation.md#api-187)); storefront and admin UI pending. |
 | T-095 | Apply notification preferences and SMS delivery | M-5 | F-16 | 1–2 days | Pending | Preferences, durable SMS queue and fixture-verified Twilio worker done ([API-047](07_api_documentation.md#api-047)); live sender/handset acceptance, UI and order event wiring pending. |
 | T-096 | Send order, payment and delivery updates | M-5 | F-16 | 1–2 days | Pending | Current order, verified payment, dispatch and RTO event producers, inbox and worker delivery implemented ([API-192](07_api_documentation.md#api-192)); final delivery confirmation follows T-108, provider acceptance and UI pending. |
-| T-097 | Send after-sales notices and test retries | M-5 | F-16 | 1–2 days | Pending | To Do |
+| T-097 | Send after-sales notices and test retries | M-5 | F-16 | 1–2 days | Pending | Return, exchange and refund notices plus bounded email/SMS retries done ([API-192](07_api_documentation.md#api-192)); live provider and UI acceptance pending. |
 | T-098 | Aggregate net receipts with local date boundaries | M-5 | F-17 | 1–2 days | Pending | To Do |
 | T-099 | Calculate visit conversion and top sellers | M-5 | F-17 | 1–2 days | Pending | To Do |
 | T-100 | Render charts and customer reports | M-5 | F-17 | 1–2 days | Pending | To Do |

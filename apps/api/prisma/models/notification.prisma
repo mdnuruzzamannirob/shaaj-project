@@ -7,6 +7,8 @@ model Notification {
   eventKey          String    @unique @map("event_key")
   message           String
   status            String
+  attempts          Int       @default(0)
+  nextAttemptAt     DateTime? @map("next_attempt_at") @db.Timestamptz
   providerReference String?   @map("provider_reference")
   providerStatus    String?   @map("provider_status")
   readAt            DateTime? @map("read_at") @db.Timestamptz

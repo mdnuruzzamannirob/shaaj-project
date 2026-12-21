@@ -15,6 +15,7 @@ export function createTwilioProvider(settings: { accountSid: string; authToken: 
       if (!/^\+[1-9]\d{7,14}$/.test(to) || !body.trim() || body.length > 480) return { outcome: "failed" };
       try {
         const response = await request(to, body);
+        if (response.status === 429) return { outcome: "retry" };
         if (!response.ok) return { outcome: response.status >= 400 && response.status < 500 ? "failed" : "review" };
         const parsed = message.safeParse(await response.json());
         if (!parsed.success) return { outcome: "review" };

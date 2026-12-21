@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
+import { queueOrderNotice } from "../notifications/services/notifications.service.ts";
 import { lockReservationWarehouses } from "../inventory/repositories/stock-reservation.repository.ts";
 import { findOrderOperationRetry, lockOrderForTransition, recordOrderOperationRetry } from "../orders/repositories/orders.repository.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
@@ -93,18 +94,25 @@ export function transitionReturn(prisma: PrismaClient, actor: StaffActor, key: s
     if (!current) throw new ProcurementWriteError(409);
     if (input.action === "receive") {
       if (current.status !== "approved" || input.receivedQuantity > current.quantity) throw new ProcurementWriteError(409);
-      return saveReturnReceipt(tx, id, input.receivedQuantity, input.reason);
+      const result = await saveReturnReceipt(tx, id, input.receivedQuantity, input.reason);
+      await queueOrderNotice(tx, "return.received", current.line.orderId, id);
+      return result;
     }
     if (input.action === "inspect") {
       if (current.status !== "received" || input.sellable + input.damaged !== current.receivedQuantity
         || !(await lockReservationWarehouses(tx, [input.warehouseId])).length) throw new ProcurementWriteError(409);
-      return saveReturnInspection(tx, id, input);
+      const result = await saveReturnInspection(tx, id, input);
+      await queueOrderNotice(tx, "return.inspected", current.line.orderId, id);
+      return result;
     }
     if (current.status !== "requested") throw new ProcurementWriteError(409);
     if (input.action === "approve" && (
       current.allocations.some(({ shipment }) => shipment.status !== "delivered") ||
       current.allocations.reduce((sum, part) => sum + part.quantity, 0) !== current.quantity
     )) throw new ProcurementWriteError(409);
-    return saveReturnReview(tx, id, input.action === "approve" ? "approved" : "rejected", input.reason);
+    const status = input.action === "approve" ? "approved" : "rejected";
+    const result = await saveReturnReview(tx, id, status, input.reason);
+    await queueOrderNotice(tx, `return.${status}`, current.line.orderId, id);
+    return result;
   });
 }

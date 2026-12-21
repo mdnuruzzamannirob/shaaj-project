@@ -9,6 +9,13 @@ const messages = {
   "payment.verified": "Payment verified for your SHAAJ order",
   "shipment.dispatched": "A parcel was dispatched for your SHAAJ order",
   "shipment.rto": "A parcel is returning to SHAAJ for your order",
+  "return.approved": "Your return request was approved for SHAAJ order",
+  "return.rejected": "Your return request was declined for SHAAJ order",
+  "return.received": "We received your return for SHAAJ order",
+  "return.inspected": "We inspected your return for SHAAJ order",
+  "exchange.reserved": "We reserved your replacement for SHAAJ order",
+  "exchange.rejected": "Your replacement request was closed for SHAAJ order",
+  "refund.verified": "We verified your refund for SHAAJ order",
   "exchange.dispatched": "Your SHAAJ replacement was dispatched for order",
 } as const;
 
@@ -24,4 +31,10 @@ export async function queueOrderNotice(tx: Prisma.TransactionClient, event: keyo
     if (preferences.emailEnabled) await insertNotification(tx, customer.userId, key, message, "email");
     if (preferences.smsEnabled) await queueSmsNotification(tx, { userId: customer.userId, eventKey: key, message });
   }
+}
+
+
+export function retryNotification(attempts: number) {
+  if (attempts >= 3) return { status: "failed" };
+  return { status: "queued", nextAttemptAt: new Date(Date.now() + 30_000 * 2 ** (attempts - 1)) };
 }

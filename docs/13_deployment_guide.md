@@ -49,7 +49,7 @@ Run `pnpm --filter @shaaj/api seed:reviews` with `REVIEWS_ROLE` configured for t
 
 SMS delivery defaults off. Set `TWILIO_SMS_ENABLED=true` on the worker with the account SID, token and authorized E.164 sender. The worker records the provider submission reference and reported status. A timeout, malformed response or abandoned submission goes to review so a retry cannot cause a second SMS. Verify the authorized sender and an opted-in test recipient before live acceptance. [Twilio Message resource](https://www.twilio.com/docs/messaging/api/message-resource).
 
-Order notices use the worker’s `SMTP_URL` and `MAIL_FROM` for email. The worker resolves the current verified email and preference before sending. Keep email, SMS and stock expiry loops independent. A failed or interrupted submission requires operator review until the retry workflow is enabled.
+Order notices use the worker’s `SMTP_URL` and `MAIL_FROM` for email. The worker resolves the current verified email and preference before sending. Keep email, SMS and stock expiry loops independent. The worker retries explicitly rejected temporary submissions up to three attempts with 30- and 60-second backoff. Twilio HTTP 429 and explicit SMTP 4xx replies are retryable. Interrupted submissions or replies that leave acceptance uncertain require operator review. The worker rechecks preference and current contact before each attempt. [Twilio rate limits](https://www.twilio.com/docs/api/errors/20429), [Nodemailer error reference](https://nodemailer.com/errors).
 
 ## 3. Pre-deploy Checklist
 

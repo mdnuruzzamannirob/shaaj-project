@@ -370,6 +370,10 @@ test("owned return claims consume only eligible delivered units across concurren
     expect(JSON.stringify(refundHistory)).not.toContain(paymentRef);
     expect(await (await other.request("/me/refunds")).json()).toMatchObject({ total: 0 });
     expect(await prisma.audit.count({ where: { action: "refund.verify", target: `refunds/${firstRefund.id}` } })).toBe(1);
+    expect(await prisma.notification.findMany({ where: { eventKey: { endsWith: `refund.verified:${firstRefund.id}` } },
+      select: { channel: true }, orderBy: { channel: "asc" } })).toEqual([{ channel: "email" }, { channel: "in_app" }]);
+    expect(await prisma.notification.count({ where: { eventKey: { endsWith: `exchange.reserved:${exchange.id}` }, channel: "in_app" } })).toBe(1);
+    expect(await prisma.notification.count({ where: { eventKey: { endsWith: `return.inspected:${exchange.returnId}` }, channel: "in_app" } })).toBe(1);
 
     const legacy = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
       lines: { create: { variantId: variant.id, quantity: 1 } }, events: { create: { status: "delivered", reason: "Imported verified delivery" } } },
