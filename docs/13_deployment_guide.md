@@ -33,6 +33,8 @@ The worker can optionally detect inactive carts when `CART_INACTIVITY_SECONDS` i
 
 Pathao is sandbox-only and disabled by default. Set `PATHAO_SANDBOX_ENABLED=true`, `PATHAO_CLIENT_ID`, `PATHAO_CLIENT_SECRET`, `PATHAO_USERNAME`, `PATHAO_PASSWORD` and `PATHAO_WAREHOUSE_STORES` (a JSON object mapping local warehouse UUIDs to authorized integer store IDs). Invalid enabled configuration fails startup. Do not place credentials in tracked files or expose them to clients. Use an isolated fixture environment, configure matching pickup stores and verify destination IDs/weight before enabling booking. COD requires an exact whole-taka amount in one complete parcel; prepaid parcels request zero collection. Review uncertain attempts through merchant evidence and the server-verified reconciliation action; do not manually resubmit the create request.
 
+Steadfast is disabled by default. Configure `STEADFAST_ENABLED=true`, `STEADFAST_API_KEY`, `STEADFAST_SECRET_KEY` and `STEADFAST_WAREHOUSE_ID` only after confirming the merchant account's pickup location matches the indicated warehouse. Enabling the adapter sends real bookings to the merchant API. Store credentials in the API environment and use an explicitly authorized parcel for provider acceptance.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.
