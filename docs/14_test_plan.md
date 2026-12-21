@@ -104,7 +104,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-066 | F-10 | Expired hold | Expire order, then verify a successful callback | Funds enter review and inventory stays free | High | Not run | — |
 | TC-067 | F-09 | Guest isolation | Open receipt number without its cookie | No customer data returned | High | Pass (API integration) | Missing and unrelated proofs are denied. Account history lists only the caller's orders. |
 | TC-068 | F-11 | Successful COD | Receive SKU into quarantine, accept inspection, order, clear risk, pack, hand over, deliver and reconcile COD | One dispatch cost issue per allocated lot and one matched collection | High | Not run | — |
-| TC-069 | F-12 | Size change | Inspect original M, reserve L and dispatch replacement | M restored once, L dispatched once | High | Not run | — |
+| TC-069 | F-12 | Size change | Inspect original M, reserve L and dispatch replacement | M restored once, L dispatched once | High | Replacement handover passed in PostgreSQL, original restoration pending T-110/T-111 | [HTTP integration](../apps/api/test/integration/return-eligibility.integration-spec.ts) |
 | TC-070 | F-01 | Logout | Replay a revoked refresh token | No new session | High | Not run | — |
 | TC-071 | F-10 | Online purchase | Pay through sandbox, verify server response, refresh receipt | One paid attempt and one confirmed order | High | Not run | — |
 | TC-072 | F-06 | Inspection concurrency | Claim 6 of 10 quarantined units, then try claiming another 5 concurrently | At most 10 total claimed; sellable stock remains unchanged until completion | High | Not run | — |

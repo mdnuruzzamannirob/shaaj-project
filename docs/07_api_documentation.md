@@ -7281,7 +7281,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require staff origin, CSRF, `exchanges.transition`, Idempotency-Key and a reason. Reserve a requested replacement after its linked return is inspected. Recheck same-product price parity and use the actual received quantity. Lock active warehouse stock and reserve only available units. `reject` closes a requested or reserved exchange and releases any active replacement hold. Replacement dispatch and completion follow their own tasks.
+- **Validation rules** — Require staff origin, CSRF, `exchanges.transition`, Idempotency-Key and a reason. Reserve a requested replacement after its linked return is inspected. Recheck same-product price parity and use the actual received quantity. Lock active warehouse stock and reserve only available units. `reject` closes a requested or reserved exchange and releases any active replacement hold. Submit `dispatch` with `reason`, `tracking` and `evidenceReference` after verified manual carrier handover. It consumes the replacement hold, records FIFO issues with role `replacement` and links a dispatched parcel to the exchange. Same-key replay returns the saved parcel and tracking. Replacement delivery verification and cost recognition follow T-108.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7420,7 +7420,8 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "status": "pending"
+      "status": "dispatched",
+      "shipment": { "tracking": "REPLACEMENT-123", "status": "dispatched" }
     }
   ],
   "page": 1,
@@ -7429,7 +7430,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Only records belonging to caller.
+- **Validation rules** — Require a signed-in customer and filter by ownership before pagination. Tracking is available after handover; `shipment` is null before dispatch.
 - **Idempotent?** Yes, read only.
 
 **Errors**
