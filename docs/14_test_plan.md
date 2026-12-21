@@ -84,7 +84,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-046 | F-15 | An undelivered order | I submit a rating | The store rejects it | Medium | Not run | — |
 | TC-047 | F-16 | A shipped order | The event replays | No second inbox entry appears | High | Not run | — |
 | TC-048 | F-16 | An unavailable mail service | An order completes | The order persists for notification retry | High | Not run | — |
-| TC-049 | F-17 | One paid order of BDT 900 | A BDT 100 refund succeeds | Net receipts show BDT 800 | Medium | Not run | — |
+| TC-049 | F-17 | One paid order of BDT 900 | A BDT 100 refund succeeds | Net receipts show BDT 800 | Medium | Passed against isolated PostgreSQL | [Sales report HTTP integration](../apps/api/test/integration/net-receipts.integration-spec.ts) |
 | TC-050 | F-17 | Zero visits | I view conversion | The chart shows unavailable | Medium | Not run | — |
 | TC-051 | F-18 | An authorized policy change | I save it | An audit entry identifies the editor | High | Not run | — |
 | TC-052 | F-18 | A public visitor | They request audit history | Access is denied | High | Not run | — |

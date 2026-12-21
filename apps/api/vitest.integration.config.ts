@@ -25,6 +25,7 @@ export default defineConfig({
       "test/integration/return-eligibility.integration-spec.ts",
       "test/integration/verified-review.integration-spec.ts",
       "test/integration/notification-preferences.integration-spec.ts",
+      "test/integration/net-receipts.integration-spec.ts",
       "test/integration/pathao-booking.integration-spec.ts",
       "test/integration/sslcommerz-checkout.integration-spec.ts",
       "test/integration/inventory-valuation.integration-spec.ts",
