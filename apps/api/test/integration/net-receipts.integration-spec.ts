@@ -10,13 +10,14 @@ import { signAccessToken } from "../../src/modules/auth/services/token.service.t
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("staff sales report separates verified cash movement across Dhaka midnight", async () => {
+test("staff reports separate cash movement, visit cohorts and product quantities across Dhaka midnight", async () => {
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://reports.example.test";
-  const server = createApp(prisma, undefined, { origins: new Map([[origin, "STAFF"]]), key, secureCookies: false }).listen(0, "127.0.0.1");
+  const storefront = "https://store.example.test";
+  const server = createApp(prisma, undefined, { origins: new Map([[origin, "STAFF"], [storefront, "CUSTOMER"]]), key, secureCookies: false }).listen(0, "127.0.0.1");
   await once(server, "listening");
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/admin/reports/sales`;
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
   async function staff(canRead: boolean) {
     const permission = await prisma.permission.upsert({ where: { code: "analytics.read" }, update: {},
       create: { code: "analytics.read", description: "Read analytics" } });
@@ -26,7 +27,7 @@ test("staff sales report separates verified cash movement across Dhaka midnight"
       passwordHash: "unused", roles: { create: { roleId: role.id } } } });
     const { session } = await createSession(prisma, user.id);
     const token = await signAccessToken(key, user.id, session.id, "STAFF", new Date(Date.now() + 600_000));
-    return (query: string) => fetch(`${base}?${query}`, { headers: { Origin: origin, Cookie: `shaaj_staff_access=${token}` } });
+    return (query: string, kind = "sales") => fetch(`${base}/admin/reports/${kind}?${query}`, { headers: { Origin: origin, Cookie: `shaaj_staff_access=${token}` } });
   }
   async function payment(provider: "bkash" | "cod", status: string, amount: bigint, date: string, evidence = true) {
     const order = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", paymentMethod: provider, total: amount } });
@@ -81,6 +82,57 @@ test("staff sales report separates verified cash movement across Dhaka midnight"
       grossReceipts: "9007199254740993", revenue: "9007199254740993",
       series: [{ date: `${year}-01-05`, amount: "9007199254740993" }],
     });
+
+
+    const visitKey = randomUUID();
+    const submit = (key: string) => fetch(`${base}/visits`, {
+      method: "POST", headers: { Origin: storefront, "Content-Type": "application/json" },
+      body: JSON.stringify({ visitKey: key }),
+    });
+    expect((await submit("invalid")).status).toBe(400);
+    expect((await fetch(`${base}/visits`, { method: "OPTIONS", headers: { Origin: storefront } }))
+      .headers.get("access-control-allow-origin")).toBe(storefront);
+    const repeats = await Promise.all([submit(visitKey), submit(visitKey.toUpperCase())]);
+    expect(repeats.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await prisma.visit.count({ where: { visitKey } })).toBe(1);
+    await prisma.visit.update({ where: { visitKey }, data: { createdAt: new Date(`${previous}T18:00:00.000Z`), orderId: paid.orderId } });
+    await prisma.visit.create({ data: { visitKey: randomUUID(), createdAt: new Date(`${first}T17:59:59.999Z`) } });
+    await prisma.visit.create({ data: { visitKey: randomUUID(), createdAt: new Date(`${first}T18:00:00.000Z`) } });
+    expect((await denied(day(first), "conversion")).status).toBe(403);
+    expect((await denied(day(first), "products")).status).toBe(403);
+    expect(await (await allowed(day(first), "conversion")).json()).toEqual({
+      visits: 2, convertedVisits: 1, conversionRate: 0.5,
+      series: [{ date: first, visits: 2, convertedVisits: 1, conversionRate: 0.5 }],
+    });
+    expect(await (await allowed(day(second), "conversion")).json()).toMatchObject({ visits: 1, convertedVisits: 0, conversionRate: 0 });
+    expect(await (await allowed(day(`${year}-01-04`), "conversion")).json()).toEqual({
+      visits: 0, convertedVisits: 0, conversionRate: null, series: [],
+    });
+
+    const product = await prisma.product.create({
+      data: { slug: randomUUID(), names: {}, descriptions: {}, details: {},
+        variants: { create: [{ sku: randomUUID().toUpperCase(), options: { size: "M" } }, { sku: randomUUID().toUpperCase(), options: { size: "L" } }] } },
+      include: { variants: true },
+    });
+    const other = await prisma.product.create({
+      data: { slug: randomUUID(), names: {}, descriptions: {}, details: {},
+        variants: { create: { sku: randomUUID().toUpperCase(), options: {} } } },
+      include: { variants: true },
+    });
+    async function productOrder(status: string, time: string, lines: { variantId: string; quantity: number }[]) {
+      await prisma.order.create({ data: { number: randomUUID(), status, createdAt: new Date(time), lines: { create: lines } } });
+    }
+    await productOrder("confirmed", `${previous}T18:00:00.000Z`, [
+      ...product.variants.map(({ id }) => ({ variantId: id, quantity: 2 })),
+      { variantId: other.variants[0].id, quantity: 3 },
+    ]);
+    await productOrder("cancelled", `${first}T00:00:00.000Z`, [{ variantId: other.variants[0].id, quantity: 20 }]);
+    await productOrder("awaiting_payment", `${first}T00:00:00.000Z`, [{ variantId: other.variants[0].id, quantity: 20 }]);
+    await productOrder("delivered", `${first}T18:00:00.000Z`, [{ variantId: other.variants[0].id, quantity: 20 }]);
+    expect(await (await allowed(day(first), "products")).json()).toEqual({ items: [
+      { productId: product.id, slug: product.slug, units: 4 },
+      { productId: other.id, slug: other.slug, units: 3 },
+    ] });
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();

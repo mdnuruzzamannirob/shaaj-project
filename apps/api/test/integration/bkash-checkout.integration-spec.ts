@@ -112,24 +112,33 @@ test("bKash sandbox opens and independently verifies payment against the frozen 
     const warehouse = await prisma.warehouse.create({ data: { code: `BKASH-${token}`, name: "bKash fixture", active: true } });
     const stock = await prisma.stock.create({ data: { variantId, warehouseId: warehouse.id, onHand: 3 } });
     const address = { locationId: location.id, recipient: "Asha", street: "Road 4", phone: "+8801700000000" };
-    async function place(client: ReturnType<typeof guest>) {
+    async function place(client: ReturnType<typeof guest>, visitKey?: string) {
       await client.initialize();
       expect((await client.request(`/cart/items/${variantId}`, "PUT", { quantity: 1 })).status).toBe(200);
       const quote = await client.request("/checkout/quotes", "POST", { address, methodId: method.id }, randomUUID());
       expect(quote.status).toBe(200);
       const priced = await quote.json();
       expect(priced).toMatchObject({ methods: ["bkash"], total: 2746 });
-      const placed = await client.request("/orders", "POST", { quoteId: priced.id, provider: "bkash" }, randomUUID());
+      const orderKey = randomUUID();
+      const body = { quoteId: priced.id, provider: "bkash", visitKey };
+      const placed = await client.request("/orders", "POST", body, orderKey);
       expect(placed.status).toBe(200);
       const order = await placed.json();
       expect(order).toMatchObject({ status: "awaiting_payment", total: 2746 });
+      if (visitKey) {
+        const replay = await client.request("/orders", "POST", body, orderKey);
+        expect(await replay.json()).toEqual(order);
+      }
       return { orderId: order.id as string, provider: "bkash" };
     }
 
     const shopper = guest();
     const stranger = guest();
-    const request = await place(shopper);
-    const differentOrder = await place(stranger);
+    const visitKey = randomUUID();
+    await prisma.visit.create({ data: { visitKey } });
+    const request = await place(shopper, visitKey);
+    const differentOrder = await place(stranger, visitKey);
+    expect(await prisma.visit.findUnique({ where: { visitKey } })).toMatchObject({ orderId: request.orderId });
     const disputedBuyer = guest();
     const disputedOrder = await place(disputedBuyer);
     const key = randomUUID();
