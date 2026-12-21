@@ -5393,7 +5393,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
       "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
       "quantity": 1,
       "reason": "Wrong size",
-      "status": "pending"
+      "status": "requested"
     }
   ],
   "page": 1,
@@ -5402,7 +5402,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Apply staff scope before pagination.
+- **Validation rules** — Require `returns.read`. Use `status=requested` for the approval queue. The optional `q` matches an order number or claim reason. Filter before oldest-first pagination.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -5429,11 +5429,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
   "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "quantity": 1,
   "reason": "Wrong size",
-  "status": "pending"
+  "status": "requested"
 }
 ```
 
-- **Validation rules** — Restrict access to permitted records.
+- **Validation rules** — Require `returns.read`. Detail includes the review reason and time when available, and the opaque contact evidence reference for staff-assisted guest claims.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -7242,7 +7242,8 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Allowed actions by state and specific grant: approve, reject, receive, inspect. Require sellable count on inspection and verified external proof before financial success; record restored units against original cost issue and inspect condition before sellable restoration (receive uses receivedQuantity; inspect uses sellable and damaged counts totaling receivedQuantity and a warehouseId).
+- **Current backend** — `approve` and `reject` are available for a requested claim. Require staff origin, CSRF proof, `returns.transition`, Idempotency-Key and a reason. Approval checks the saved allocation still covers all units in delivered parcels. Rejection releases claimable capacity. Review evidence and audit write in the same transaction.
+- **Follow-up scope** — Allowed actions by state and specific grant: approve, reject, receive, inspect. Require sellable count on inspection and verified external proof before financial success; record restored units against original cost issue and inspect condition before sellable restoration (receive uses receivedQuantity; inspect uses sellable and damaged counts totaling receivedQuantity and a warehouseId).
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -7890,7 +7891,8 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 {
   "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "quantity": 1,
-  "reason": "Wrong size"
+  "reason": "Wrong size",
+  "contactEvidenceReference": "TICKET-163"
 }
 ```
 
@@ -7901,7 +7903,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Verify buyer proof through the registered order contact and audit the review. Apply normal return eligibility.
+- **Validation rules** — Require staff origin, CSRF proof and `returns.create`. Staff verify the buyer using the phone saved on the guest order and supply the opaque reference for the completed contact check. The API requires a guest order with a recorded phone and applies normal window, exclusion and delivered-quantity rules. The claim holds its allocated units while awaiting review. Contact evidence and the staff audit are saved without copying the buyer phone or verification secret into the return record.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
