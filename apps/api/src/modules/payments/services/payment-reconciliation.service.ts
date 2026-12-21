@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
+import { postSettlementFee } from "../../finance/services/finance.service.ts";
 import { lockPaymentOrder } from "../repositories/payment-transactions.repository.ts";
 import {
   findReconciliationSession, findSettlementRetry, insertSettlement, markPaymentCollected,
@@ -39,6 +40,7 @@ export async function recordOnlineSettlement(prisma: PrismaClient, actor: { user
         reference: input.reference, gross: BigInt(input.gross), fee: BigInt(input.fee), net: BigInt(input.net), settledAt,
       });
       await markPaymentCollected(tx, id, settledAt);
+      await postSettlementFee(tx, "settlement", result.id, BigInt(input.fee), settledAt);
       await recordStaffMutation(tx, actor.userId, "payment.settlement", `settlements/${result.id}`);
       await saveSettlementRetry(tx, { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 86_400_000) });
       return result;
