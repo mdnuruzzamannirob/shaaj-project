@@ -3,9 +3,9 @@ import { orderPaymentSummary } from "../../payments/repositories/payments.reposi
 
 const summary = { id: true, number: true, status: true, total: true } as const;
 
-const lines = {
+const receiptLines = {
   orderBy: { id: "asc" },
-  select: { variantId: true, quantity: true, unitPrice: true },
+  select: { id: true, variantId: true, quantity: true, unitPrice: true },
 } as const;
 
 const timeline = {
@@ -29,7 +29,7 @@ export function findOwnedOrderReceipt(prisma: PrismaClient, id: string, ownershi
     where: { id, quoteId: { not: null }, OR: ownership },
     select: {
       ...summary, scopedGuestReceipt: true, guestHash: true,
-      lines,
+      lines: receiptLines,
       events: timeline,
       payments: orderPaymentSummary,
       shipments: {
@@ -43,7 +43,7 @@ export function findOwnedOrderReceipt(prisma: PrismaClient, id: string, ownershi
 export function findStaffOrderDetail(prisma: PrismaClient, id: string) {
   return prisma.order.findFirst({
     where: { id, quoteId: { not: null } },
-    select: { ...summary, address: true, lines, events: timeline, payments: orderPaymentSummary },
+    select: { ...summary, address: true, lines: receiptLines, events: timeline, payments: orderPaymentSummary },
   });
 }
 
@@ -58,7 +58,7 @@ export function findOrderInvoice(
     select: {
       number: true, guestHash: true, scopedGuestReceipt: true, address: true,
       subtotal: true, discount: true, tax: true, shipping: true, total: true,
-      lines: { ...lines, select: { ...lines.select, name: true, sku: true } },
+      lines: { orderBy: receiptLines.orderBy, select: { variantId: true, quantity: true, unitPrice: true, name: true, sku: true } },
     },
   });
 }
