@@ -128,7 +128,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-098 | Aggregate net receipts with local date boundaries | M-5 | F-17 | 1–2 days | Pending | Sales report backend done ([API-050](07_api_documentation.md#api-050)); analytics UI pending. Conversion and top sellers follow T-099. |
 | T-099 | Calculate visit conversion and top sellers | M-5 | F-17 | 1–2 days | Pending | Backend implemented ([visit capture](07_api_documentation.md#api-049), [conversion and top sellers](07_api_documentation.md#api-050)); storefront instrumentation and report UI pending. |
 | T-100 | Render charts and customer reports | M-5 | F-17 | 1–2 days | Pending | Customer report backend implemented ([API-050](07_api_documentation.md#api-050)); chart rendering and customer report UI pending. |
-| T-101 | Confirm release permissions and retention | M-5 | F-18 | 1–2 days | Pending | To Do |
+| T-101 | Confirm release permissions and retention | M-5 | F-18 | 1–2 days | Done | [Role allocation and retention schedule](12_security_note.md#release-staff-permissions) documented. Production grant verification follows release rehearsal and automated cleanup follows T-123. |
 | T-102 | Rehearse isolated restore and queue recovery | M-5 | F-18 | 1–2 days | Pending | To Do |
 | T-103 | Run deployment and rollback rehearsal | M-5 | F-18 | 1–2 days | Pending | To Do |
 | T-104 | Execute end-to-end launch checks and record results | M-5 | F-09 | 1–2 days | Pending | To Do |

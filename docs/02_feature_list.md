@@ -592,8 +592,8 @@ The release covers F-01 through F-20. Block launch if staff cannot receive and i
 | 2 | How long may an unpaid order hold stock? | Nirob | Deployment configuration via `STOCK_HOLD_SECONDS`; production value pending |
 | 3 | What tax, rounding and promotion stacking rules apply? | Nirob | Pending |
 | 4 | Which return periods, exclusions, shipping credits and exchange charges apply? | Nirob | Pending |
-| 5 | Which providers, staff grants and refund approval limits go live? | Nirob | Pending |
-| 6 | What data retention periods and recovery objectives apply? | Nirob | Pending |
+| 5 | Which providers, staff grants and refund approval limits go live? | Nirob | [Staff grant allocation defined](12_security_note.md#release-staff-permissions). Production assignments, provider activation and refund limits remain release decisions. |
+| 6 | What data retention periods and recovery objectives apply? | Nirob | [Retention schedule defined](12_security_note.md#release-retention-schedule). Recovery targets await the isolated rehearsal. |
 | 7 | Which inspection criteria, supplier invoice matching and return-credit policies apply? | Nirob | Pending |
 | 8 | Confirm FIFO costing, operating revenue recognition, fee allocation and expense classifications. | Nirob | Pending |
 | 9 | Which COD risk thresholds and manual review limits apply? | Nirob | Delegated v1: configurable, disabled-by-default rules; final COD RTO events on the verified account, 90-day default window; explicit operator activation and manual review for insufficient evidence. Review queue follows T-080. |
