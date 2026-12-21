@@ -41,7 +41,9 @@ export function mountRoutes(
   gateways: PaymentGateways = {},
 ): void {
   app.use("/api/v1/health", createHealthRouter(readinessConfig));
-  if (prisma && gateways.bkash) app.use("/api/v1/payments", createPaymentWebhooksRouter(prisma, gateways.bkash));
+  if (prisma && (gateways.bkash || gateways.sslcommerz)) {
+    app.use("/api/v1/payments", createPaymentWebhooksRouter(prisma, gateways));
+  }
   if (prisma) {
     const browser = publicReadCors(sessionConfig);
     app.use("/api/v1/shipping-methods", browser, createShippingMethodsRouter(prisma));

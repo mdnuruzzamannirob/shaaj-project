@@ -12,6 +12,7 @@ model Payment {
   initKey     String?   @map("init_key")
   checkoutUrl String?   @map("checkout_url")
   gatewaySessionKey String? @map("gateway_session_key")
+  gatewayValidationId String? @map("gateway_validation_id")
   callbackProof String? @map("callback_proof")
   executionStartedAt DateTime? @map("execution_started_at") @db.Timestamptz
   transactionReference String? @map("transaction_reference")
