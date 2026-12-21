@@ -11,7 +11,7 @@ import { createSslcommerzProvider } from "../../src/integrations/payment/sslcomm
 const connectionString = process.env.TEST_DATABASE_URL;
 if (!connectionString || new URL(connectionString).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("SSLCommerz sandbox opens a single hosted session for an owned order at its frozen total", async () => {
+test("SSLCommerz sandbox opens a single session and validates IPN independently", async () => {
   const prisma = createPrismaClient(connectionString);
   const suffix = randomUUID();
   const origin = "https://checkout.example.test";
@@ -26,8 +26,25 @@ test("SSLCommerz sandbox opens a single hosted session for an owned order at its
     name: "Asha", email: "buyer@example.test", address: "Road 2", city: "Dhaka", postcode: "1205", phone: "+8801700000000",
   };
   const forms: URLSearchParams[] = [];
+  const validations: string[] = [];
+  let validationReference = "";
+  let validationAmount = "27.46";
   const sslcommerz = createSslcommerzProvider({ storeId: "fixture-store", password: "fixture-password", ...callbacks },
     async (input, init) => {
+      const endpoint = new URL(String(input));
+      if (endpoint.pathname.endsWith("/validator/api/validationserverAPI.php")) {
+        expect(endpoint.origin).toBe("https://sandbox.sslcommerz.com");
+        expect(init?.redirect).toBe("error");
+        expect(endpoint.searchParams.get("store_id")).toBe("fixture-store");
+        expect(endpoint.searchParams.get("store_passwd")).toBe("fixture-password");
+        const id = endpoint.searchParams.get("val_id")!;
+        validations.push(id);
+        return Response.json({
+          status: id === "second-validation" ? "VALIDATED" : "VALID", APIConnect: "DONE",
+          tran_id: validationReference, val_id: id, bank_tran_id: `fixture-bank-${id}`,
+          amount: "27.46", currency: "BDT", currency_type: "BDT", currency_amount: validationAmount, risk_level: "1",
+        });
+      }
       expect(String(input)).toBe("https://sandbox.sslcommerz.com/gwprocess/v4/api.php");
       expect(init?.method).toBe("POST");
       expect(init?.redirect).toBe("error");
@@ -78,24 +95,33 @@ test("SSLCommerz sandbox opens a single hosted session for an owned order at its
     });
     const variantId = product.variants[0].id;
     const warehouse = await prisma.warehouse.create({ data: { code: `SSL-${suffix}`, name: "SSLCommerz fixture", active: true } });
-    await prisma.stock.create({ data: { variantId, warehouseId: warehouse.id, onHand: 1 } });
+    await prisma.stock.create({ data: { variantId, warehouseId: warehouse.id, onHand: 2 } });
     const address = { locationId: location.id, recipient: billing.name, street: billing.address, phone: billing.phone };
 
-    csrf = (await (await request("/auth/csrf", "GET")).json()).csrfToken;
-    expect((await request(`/cart/items/${variantId}`, "PUT", { quantity: 1 })).status).toBe(200);
-    const quote = await request("/checkout/quotes", "POST", { address, methodId: method.id }, randomUUID());
-    expect(quote.status).toBe(200);
-    const priced = await quote.json();
-    expect(priced).toMatchObject({ methods: ["sslcommerz"], total: 2746 });
-    const placed = await request("/orders", "POST", { quoteId: priced.id, provider: "sslcommerz" }, randomUUID());
-    expect(placed.status).toBe(200);
-    const order = await placed.json();
-    expect(order).toMatchObject({ status: "awaiting_payment", total: 2746 });
+    async function place() {
+      cookies.clear();
+      csrf = undefined;
+      csrf = (await (await request("/auth/csrf", "GET")).json()).csrfToken;
+      expect((await request(`/cart/items/${variantId}`, "PUT", { quantity: 1 })).status).toBe(200);
+      const quote = await request("/checkout/quotes", "POST", { address, methodId: method.id }, randomUUID());
+      expect(quote.status).toBe(200);
+      const priced = await quote.json();
+      expect(priced).toMatchObject({ methods: ["sslcommerz"], total: 2746 });
+      const placed = await request("/orders", "POST", { quoteId: priced.id, provider: "sslcommerz" }, randomUUID());
+      expect(placed.status).toBe(200);
+      const order = await placed.json();
+      expect(order).toMatchObject({ status: "awaiting_payment", total: 2746 });
+      return order.id as string;
+    }
+    const disputedOrder = await place();
+    const disputedCookies = new Map(cookies);
+    const disputedCsrf = csrf;
+    const order = await place();
     await prisma.price.update({ where: { variantId }, data: { regular: 12_000n } });
 
     const path = "/payments/init";
     const key = randomUUID();
-    const input = { orderId: order.id, provider: "sslcommerz", billing };
+    const input = { orderId: order, provider: "sslcommerz", billing };
     expect((await request(path, "POST", { ...input, billing: { ...billing, postcode: "" } }, key)).status).toBe(400);
     const attempts = await Promise.all([request(path, "POST", input, key), request(path, "POST", input, key)]);
     expect(attempts.some(({ status }) => status === 200)).toBe(true);
@@ -111,11 +137,46 @@ test("SSLCommerz sandbox opens a single hosted session for an owned order at its
       success_url: callbacks.successUrl, ipn_url: callbacks.ipnUrl,
     });
     expect(await prisma.payment.findMany({
-      where: { orderId: order.id }, select: { id: true, provider: true, status: true, amount: true,
+      where: { orderId: order }, select: { id: true, provider: true, status: true, amount: true,
         reference: true, gatewaySessionKey: true, verifiedAt: true },
     })).toEqual([{ id: result.id, provider: "sslcommerz", status: "pending", amount: 2746n,
       reference: forms[0].get("tran_id"), gatewaySessionKey: "fixture-session", verifiedAt: null }]);
-    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("awaiting_payment");
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order } })).status).toBe("awaiting_payment");
+
+    async function ipn(reference: string, id: string) {
+      return fetch(base + "/payments/sslcommerz/callback", {
+        method: "POST", body: new URLSearchParams({ tran_id: reference, val_id: id, amount: "1.00", currency: "USD", risk_level: "0" }),
+      });
+    }
+    const reference = forms[0].get("tran_id")!;
+    validationReference = "differentorder";
+    expect((await ipn(reference, "first-validation")).status).toBe(403);
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: result.id } })).status).toBe("pending");
+    validationReference = reference;
+    expect((await ipn(reference, "first-validation")).status).toBe(200);
+    expect((await ipn(reference, "first-validation")).status).toBe(200);
+    expect((await ipn(reference, "unrelated-validation")).status).toBe(403);
+    expect(validations).toEqual(["first-validation", "first-validation"]);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: result.id } })).toMatchObject({
+      status: "paid", gatewayValidationId: "first-validation", verifiedAt: expect.any(Date),
+    });
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: order } })).toMatchObject({
+      status: "confirmed", riskStatus: "flagged", expiresAt: null,
+    });
+    expect(await prisma.orderEvent.count({ where: { orderId: order, status: "confirmed" } })).toBe(1);
+    expect(await prisma.reservation.findMany({ where: { line: { orderId: order } }, select: { expiresAt: true, status: true } }))
+      .toEqual([{ expiresAt: null, status: "active" }]);
+
+    cookies.clear();
+    for (const [name, value] of disputedCookies) cookies.set(name, value);
+    csrf = disputedCsrf;
+    expect((await request(path, "POST", { ...input, orderId: disputedOrder }, randomUUID())).status).toBe(200);
+    validationReference = forms[1].get("tran_id")!;
+    validationAmount = "27.45";
+    expect((await ipn(validationReference, "second-validation")).status).toBe(409);
+    expect(await prisma.payment.findFirstOrThrow({ where: { orderId: disputedOrder } }))
+      .toMatchObject({ status: "review", reviewReason: "verification_mismatch", verifiedAt: null });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: disputedOrder } })).status).toBe("awaiting_payment");
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();

@@ -1,9 +1,10 @@
 import type { Prisma } from "../../../generated/prisma/client.ts";
 
-export function findBkashAttempt(database: Prisma.TransactionClient, reference: string) {
+export function findGatewayAttempt(database: Prisma.TransactionClient, provider: "bkash" | "sslcommerz", reference: string) {
   return database.payment.findUnique({
-    where: { provider_reference: { provider: "bkash", reference } },
-    select: { id: true, orderId: true, status: true, verifiedAt: true, callbackProof: true },
+    where: { provider_reference: { provider, reference } },
+    select: { id: true, orderId: true, status: true, verifiedAt: true, callbackProof: true,
+      reviewReason: true, gatewayValidationId: true },
   });
 }
 
@@ -17,11 +18,11 @@ export function claimBkashExecution(transaction: Prisma.TransactionClient, id: s
   });
 }
 
-export function readBkashVerificationState(transaction: Prisma.TransactionClient, id: string, now: Date) {
+export function readPaymentVerificationState(transaction: Prisma.TransactionClient, id: string, now: Date) {
   return transaction.payment.findUniqueOrThrow({
     where: { id },
     select: {
-      status: true, verifiedAt: true, reference: true, amount: true, currency: true,
+      status: true, verifiedAt: true, reference: true, amount: true, currency: true, reviewReason: true,
       order: { select: {
         id: true, number: true, total: true, status: true, expiresAt: true, paymentMethod: true,
         lines: { select: {
@@ -33,26 +34,27 @@ export function readBkashVerificationState(transaction: Prisma.TransactionClient
   });
 }
 
-export async function confirmVerifiedBkashOrder(
-  transaction: Prisma.TransactionClient, paymentId: string, orderId: string, reference: string, verifiedAt: Date,
+export async function confirmVerifiedOrder(
+  transaction: Prisma.TransactionClient, paymentId: string, orderId: string, reason: string, flagged: boolean,
+  evidence: { transactionReference: string; verifiedAt: Date; gatewayValidationId?: string },
 ) {
   await transaction.payment.update({
-    where: { id: paymentId }, data: { status: "paid", transactionReference: reference, verifiedAt, checkoutUrl: null },
+    where: { id: paymentId }, data: { ...evidence, status: "paid", checkoutUrl: null },
   });
   await transaction.reservation.updateMany({
     where: { line: { orderId }, status: "active" }, data: { expiresAt: null },
   });
   await transaction.order.update({
-    where: { id: orderId }, data: { status: "confirmed", expiresAt: null },
+    where: { id: orderId }, data: { status: "confirmed", expiresAt: null, ...(flagged ? { riskStatus: "flagged" } : {}) },
   });
   await transaction.orderEvent.create({
-    data: { orderId, status: "confirmed", reason: "Verified bKash payment" },
+    data: { orderId, status: "confirmed", reason },
   });
 }
 
-export function recordBkashReview(
+export function recordPaymentReview(
   transaction: Prisma.TransactionClient, id: string, reviewReason: string,
-  evidence?: { transactionReference: string; verifiedAt: Date },
+  evidence?: { transactionReference: string; verifiedAt: Date; gatewayValidationId?: string },
 ) {
   return transaction.payment.updateMany({
     where: { id, status: { in: ["pending", "void", "review"] }, verifiedAt: null, reviewReason: null },

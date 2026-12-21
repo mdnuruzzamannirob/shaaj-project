@@ -67,7 +67,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-029 | F-09 | A flagged COD order | An operator tries to pack it | Packing is refused until review approval | High | Not run | — |
 | TC-030 | F-09 | A risky paid order is rejected | Finance approves cancellation | One eligible refund is requested and its hold releases | High | Not run | — |
 | TC-031 | F-10 | A matching verified transaction | The callback arrives twice | One payment is recorded | High | Not run | — |
-| TC-032 | F-10 | A different amount | The callback arrives | The order remains unconfirmed for online payment | High | Pass (bKash fixture) | The payment enters review and PostgreSQL records no order confirmation. |
+| TC-032 | F-10 | A different amount | The callback arrives | The order remains unconfirmed for online payment | High | Pass (bKash and SSLCommerz fixtures) | The payment enters review and PostgreSQL records no order confirmation. |
 | TC-033 | F-10 | Two COD orders each BDT 500 and a courier fee of BDT 50 | The batch is matched | Gross is BDT 1000 and net BDT 950 with both collections matched once | High | Not run | — |
 | TC-034 | F-10 | An already matched payout | The same line is imported again | No second match is created | High | Not run | — |
 | TC-035 | F-11 | A packed order | The courier accepts handover | The timeline shows dispatch | High | Not run | — |
@@ -166,5 +166,7 @@ T-072 API integration covers COD due on checkout, absence of duplicate records a
 T-073 and T-074 API integration uses a simulated bKash v2 transport and isolated PostgreSQL. It covers session initiation from an owned order, same-key replay, callback proof, Execute timeout with Query fallback, exact BDT verification and mismatched amount handling. The stock worker test verifies expiry of an online hold and voiding its pending payment. Provider sandbox acceptance remains pending.
 
 T-075 API integration uses a simulated SSLCommerz v4 transport and isolated PostgreSQL. It verifies quote eligibility, billing validation, checkout initiation from the stored BDT total and concurrent replay without a duplicate session. Provider acceptance and independent IPN verification remain pending.
+
+T-076 verifies that SSLCommerz IPN uses the independent validation response, rejects unrelated references without mutation, flags verified high-risk orders while retaining their stock, and sends a validated amount mismatch to review. Provider acceptance remains pending.
 
 The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.

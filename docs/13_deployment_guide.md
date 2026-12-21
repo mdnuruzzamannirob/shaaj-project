@@ -57,6 +57,8 @@
 Point `BKASH_CALLBACK_URL` at the HTTPS public API path `/api/v1/payments/bkash/callback`. Sandbox attempts created before callback proof was recorded must expire before testing with a newly created attempt.
 | SSLCOMMERZ_STORE_ID, SSLCOMMERZ_STORE_PASSWORD | Server runtime or secret store | Yes |
 | SSLCOMMERZ_ENABLED, SSLCOMMERZ_SUCCESS_URL, SSLCOMMERZ_FAIL_URL, SSLCOMMERZ_CANCEL_URL, SSLCOMMERZ_IPN_URL | Server runtime | Sandbox opt-in and HTTPS redirect/IPN URLs |
+
+Set `SSLCOMMERZ_IPN_URL` to the public HTTPS API path `/api/v1/payments/sslcommerz/callback` and enable the IPN listener in the sandbox merchant portal.
 | COURIER_CREDENTIALS | Server runtime or secret store | Yes |
 | S3_ENDPOINT, S3_BUCKET | Server runtime or secret store | Yes |
 | S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY | Server runtime or secret store | Yes |

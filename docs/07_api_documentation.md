@@ -1658,7 +1658,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports explicitly enabled bKash v2 and SSLCommerz v4 sandbox gateways. Use the stored BDT total and require a matching awaiting-payment order with a live stock hold. The response expiry is the order hold deadline. bKash confirmation follows [API-039](#api-039), and SSLCommerz IPN confirmation requires its verification task.
+- **Validation rules** — Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports explicitly enabled bKash v2 and SSLCommerz v4 sandbox gateways. Use the stored BDT total and require a matching awaiting-payment order with a live stock hold. The response expiry is the order hold deadline. Payment confirmation follows [API-039](#api-039).
 - **Idempotent?** Yes, supply Idempotency-Key. Replay the same key and billing details while the order and hold are eligible. A concurrent initiation or a changed key or SSLCommerz billing payload returns 409. An uncertain session outcome enters review.
 
 **Errors**
@@ -1706,6 +1706,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **`POST /payments/{provider}/callback`** — Verify incoming payment.
 
 **Implemented for bKash sandbox** — bKash v2 uses the hosted browser redirect `GET /payments/bkash/callback` with `paymentID`, `status`, and `signature` query parameters. A success redirect must match the saved success callback proof from Create Payment. Failure and cancellation redirects leave the order awaiting payment until its hold expires. The API uses authenticated Execute Payment once, then Query Payment for uncertain outcomes, and compares a completed response with the stored payment reference, order invoice, exact BDT total and transaction reference. A matching active hold becomes a confirmed order in the same transaction. A mismatch requires review and returns 409. A matching late capture goes to review without rebuilding the hold. An unavailable or incomplete verification returns 503. The shopper can read the result on the owned receipt in [API-034](#api-034).
+
+**Implemented for SSLCommerz sandbox** — `POST /payments/sslcommerz/callback` accepts a form-encoded IPN with `tran_id` and `val_id`. The API checks `VALID` or `VALIDATED` using the authenticated Order Validation API, verifies both references, and compares the returned BDT amounts with the stored total. A verified high-risk capture confirms collection, flags the order for risk review, and keeps its stock reserved. A verified amount mismatch returns 409. An unrelated validation ID returns 403 without changing the order. The same verified notification returns 200 on retry. Unavailable validation returns 503.
 
 - **Auth / Role** — Verified provider · Provider
 - **Path parameters** — provider

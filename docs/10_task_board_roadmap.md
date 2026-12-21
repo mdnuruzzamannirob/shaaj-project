@@ -103,7 +103,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-073 | Open bKash sandbox session | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-037](07_api_documentation.md#api-037)); provider sandbox smoke test needs bKash sandbox credentials and HTTPS callback URL |
 | T-074 | Verify bKash attempt against stored total | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-039](07_api_documentation.md#api-039)); provider acceptance pending sandbox credentials and callback access |
 | T-075 | Open SSLCommerz sandbox session | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-037](07_api_documentation.md#api-037)); billing UI and provider sandbox acceptance pending |
-| T-076 | Verify IPN independently | M-4 | F-10 | 1–2 days | Pending | To Do |
+| T-076 | Verify IPN independently | M-4 | F-10 | 1–2 days | Pending | Backend implemented and fixture-tested ([API-039](07_api_documentation.md#api-039)); provider sandbox acceptance pending |
 | T-077 | Test duplicate and late callback handling | M-4 | F-10 | 1–2 days | Pending | To Do |
 | T-078 | Record verified online settlement and COD collection status | M-4 | F-10 | 1–2 days | Pending | To Do |
 | T-079 | Version deterministic order risk rules and record assessment | M-4 | F-09 | 1–2 days | Pending | To Do |
