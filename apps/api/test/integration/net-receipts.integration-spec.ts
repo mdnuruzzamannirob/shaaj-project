@@ -10,7 +10,7 @@ import { signAccessToken } from "../../src/modules/auth/services/token.service.t
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("staff reports separate cash movement, visit cohorts and product quantities across Dhaka midnight", async () => {
+test("staff reports use Dhaka dates for receipts, visits, products and buyers", async () => {
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://reports.example.test";
@@ -133,6 +133,38 @@ test("staff reports separate cash movement, visit cohorts and product quantities
       { productId: product.id, slug: product.slug, units: 4 },
       { productId: other.id, slug: other.slug, units: 3 },
     ] });
+
+    async function customer() {
+      const user = await prisma.user.create({ data: {
+        email: `${randomUUID()}@example.test`, kind: "CUSTOMER", status: "ACTIVE", passwordHash: "unused",
+      } });
+      return prisma.customer.create({ data: {
+        userId: user.id, name: "Report buyer", phone: "+8801700000000", locale: "en", preferences: {},
+      } });
+    }
+    const returning = await customer();
+    const newcomer = await customer();
+    async function customerOrder(customerId: string, status: string, time: string) {
+      await prisma.order.create({ data: { customerId, status, number: randomUUID(), createdAt: new Date(time) } });
+    }
+    await customerOrder(returning.id, "confirmed", `${previous}T17:59:59.999Z`);
+    await customerOrder(returning.id, "packed", `${previous}T18:00:00.000Z`);
+    await customerOrder(newcomer.id, "cancelled", `${previous}T16:00:00.000Z`);
+    await customerOrder(newcomer.id, "confirmed", `${first}T00:00:00.000Z`);
+    await customerOrder(newcomer.id, "awaiting_payment", `${first}T12:00:00.000Z`);
+    await customerOrder(returning.id, "delivered", `${first}T18:00:00.000Z`);
+    expect((await denied(day(first), "customers")).status).toBe(403);
+    expect((await allowed(`from=${second}&to=${first}`, "customers")).status).toBe(400);
+    expect(await (await allowed(`from=${first}&to=${second}`, "customers")).json()).toEqual({
+      distinctBuyers: 2, repeatOrders: 2,
+      series: [
+        { date: first, distinctBuyers: 2, repeatOrders: 1 },
+        { date: second, distinctBuyers: 1, repeatOrders: 1 },
+      ],
+    });
+    expect(await (await allowed(day(`${year}-01-04`), "customers")).json()).toEqual({
+      distinctBuyers: 0, repeatOrders: 0, series: [],
+    });
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();
