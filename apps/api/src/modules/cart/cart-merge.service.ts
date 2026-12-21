@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { closeAbandonedEpisodes } from "./repositories/abandoned-cart.repository.ts";
 import type { Prisma } from "../../generated/prisma/client.ts";
 
 export const guestCookieName = "shaaj_guest_cart";
@@ -44,6 +45,8 @@ export async function mergeGuestCartTx(tx: Prisma.TransactionClient, customerId:
   }
   await tx.cart.update({ where: { id: target.id }, data: { lastActivityAt: now } });
   await tx.cart.update({ where: { id: guest.id }, data: { status: "merged", lastActivityAt: now } });
+  await closeAbandonedEpisodes(tx, guest.id, "merged");
+  await closeAbandonedEpisodes(tx, target.id, "resumed");
   await tx.cartMerge.create({ data: { guestCartId: guest.id, customerId } });
   return target.id;
 }

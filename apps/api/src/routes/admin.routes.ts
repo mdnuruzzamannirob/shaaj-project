@@ -10,6 +10,7 @@ import { createAdminCategoriesRouter } from "../modules/categories/admin-categor
 import { createAdminCollectionsRouter } from "../modules/collections/admin-collections.routes.ts";
 import { createAdminCouponsRouter } from "../modules/coupons/admin-coupons.routes.ts";
 import { createFraudPreventionRouter } from "../modules/fraud-prevention/fraud-prevention.routes.ts";
+import { createAdminCartRouter } from "../modules/cart/admin-cart.routes.ts";
 import { createFinanceRouter } from "../modules/finance/finance.routes.ts";
 import { listBackupRuns } from "../modules/health/admin-backup-runs.controller.ts";
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "../modules/inventory/admin-inventory.routes.ts";
@@ -82,6 +83,7 @@ export function mountAdminRoutes(
       response.sendStatus(204);
     },
   );
+  app.use("/api/v1/admin", createAdminCartRouter(prisma, sessionConfig));
   app.use("/api/v1/admin", createFraudPreventionRouter(prisma, sessionConfig));
   app.use("/api/v1/admin", createAdminPaymentsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/purchase-returns", createPurchaseReturnsRouter(prisma, sessionConfig));

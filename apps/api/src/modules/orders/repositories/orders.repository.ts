@@ -1,4 +1,5 @@
 import type { Prisma } from "../../../generated/prisma/client.ts";
+import { closeAbandonedEpisodes } from "../../cart/repositories/abandoned-cart.repository.ts";
 import type { CartOwner } from "../../cart/cart-owner.ts";
 
 export function findPlacedOrder(tx: Prisma.TransactionClient, quoteId: string, owner: CartOwner) {
@@ -28,6 +29,7 @@ export async function recordPlacedOrder(
     data: { orderId, status, reason: status === "confirmed" ? "Placed with cash on delivery" : "Waiting for payment" },
   });
   await tx.cart.update({ where: { id: cartId }, data: { status: "converted" } });
+  await closeAbandonedEpisodes(tx, cartId, "converted");
 }
 
 export async function lockCheckoutOrder(transaction: Prisma.TransactionClient, id: string) {
