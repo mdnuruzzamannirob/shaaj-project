@@ -1665,9 +1665,9 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 | fee | bigint | No | Required | — | ≥ 0 | Fee in paisa |
 | net | bigint | No | Required | — | ≥ 0 | Net in paisa |
 | statement_date | timestamptz | No | Required | — | — | Statement date |
-| status | text | No | Required | — | — | Courier settlement statement state |
+| status | text | No | Required | — | — | Courier settlement statement state. Intake creates pending. |
 
-**Indexes** — Primary key, unique (carrier, reference).
+**Indexes** — Primary key, unique (carrier, reference), (statement_date, id).
 
 **On delete / update** — No outgoing foreign keys.
 
@@ -1684,10 +1684,10 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 | gross | bigint | No | Required | — | ≥ 0 | Gross in paisa |
 | fee | bigint | No | Required | — | ≥ 0 | Fee in paisa |
 | net | bigint | No | Required | — | ≥ 0 | Net in paisa |
-| status | text | No | Required | — | — | Settlement matches by tracking reference state |
+| status | text | No | Required | — | — | Settlement match state. Intake creates unmatched. |
 | matched_at | timestamptz | Yes | NULL | — | — | Matched at |
 
-**Indexes** — Primary key, batch_id, shipment_id, payment_id, unique (batch_id, tracking).
+**Indexes** — Primary key, shipment_id, payment_id, unique (batch_id, tracking). The unique index also supports batch lookups.
 
 **On delete / update** — Restrict referenced keys.
 

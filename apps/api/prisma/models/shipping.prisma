@@ -18,6 +18,7 @@ model Shipment {
   costIssues CostIssue[]
   returnAllocations ReturnClaimAllocation[]
   exchanges Exchange[]
+  codBatchLines CodBatchLine[]
 
   @@unique([carrier, tracking])
   @@index([orderId])

@@ -8896,6 +8896,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "carrier": "Pathao",
       "reference": "COD-104",
+      "statementDate": "2027-01-02",
       "gross": 100000,
       "fee": 5000,
       "net": 95000,
@@ -8908,7 +8909,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Scope to permitted reconciliation staff.
+- **Validation rules** — Requires `payments.reconcile`. Filter by carrier, pending status and inclusive statement dates (`YYYY-MM-DD`). Results are ordered by date descending and ID ascending.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8947,7 +8948,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Show unmatched references and difference reasons.
+- **Validation rules** — Requires `payments.reconcile`. Return the statement header and lines sorted by tracking. New lines are unmatched with empty shipment and payment IDs. Difference reasons follow reconciliation in T-106.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8994,8 +8995,8 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require statement and line arithmetic; unique carrier reference and tracking within batch.
-- **Idempotent?** Yes, supply Idempotency-Key.
+- **Validation rules** — Require `payments.reconcile`, the staff origin, CSRF proof and an `Idempotency-Key`. Supported carriers are Manual, Pathao, Steadfast and REDX. Supply a calendar date and one to 500 lines. Header and line amounts are nonnegative integer paisa, each gross equals fee plus net, and each header amount equals the sum of its lines. Large amounts use decimal strings. A carrier/reference pair is unique across statements and tracking is unique within each batch. Saving records the header, unmatched lines, staff audit and retry result atomically. Payment collection and financial posting are unchanged during statement intake.
+- **Idempotent?** Yes. Same-actor, same-key retries return the original result for 24 hours, including reordered lines. A changed body or an existing carrier/reference with another key returns 409.
 
 **Errors**
 
