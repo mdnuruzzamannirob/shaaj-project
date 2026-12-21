@@ -33,7 +33,7 @@ export function findOwnedOrderReceipt(prisma: PrismaClient, id: string, ownershi
       events: timeline,
       payments: orderPaymentSummary,
       shipments: {
-        where: { tracking: { not: null } }, select: { tracking: true },
+        where: { tracking: { not: null }, exchanges: { none: {} } }, select: { tracking: true },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 1,
       },
     },

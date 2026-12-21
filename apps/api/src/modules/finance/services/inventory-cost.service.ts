@@ -93,3 +93,29 @@ export async function postShipmentCostIssues(
   await persistShipmentCostIssues(transaction, movements, issues);
   return listShipmentCostIssues(transaction, shipmentId);
 }
+
+export async function postReplacementCostIssues(transaction: Prisma.TransactionClient, input: {
+  shipmentId: string; orderLineId: string; variantId: string; actorId: string;
+  hold: { id: string; stockId: string; quantity: number };
+}) {
+  const { hold, shipmentId, orderLineId, actorId } = input;
+  const stock = (await lockActiveStock(transaction, [hold.stockId])).get(hold.stockId);
+  if (!stock || stock.variantId !== input.variantId || stock.onHand < hold.quantity || stock.reserved < hold.quantity) {
+    throw new ProcurementWriteError(409);
+  }
+
+  const issues: Prisma.CostIssueCreateManyInput[] = [];
+  const movements: Prisma.MovementCreateManyInput[] = [];
+  for (const { lot, quantity } of await selectFifoSellableLots(transaction, hold.stockId, hold.quantity)) {
+    await decrementIssuedLot(transaction, lot.id, quantity);
+    const operationKey = `replacement:${shipmentId}:${lot.id}`;
+    issues.push({ shipmentId, orderLineId, lotId: lot.id, quantity, unitCost: lot.unitCost, role: "replacement", operationKey });
+    movements.push({
+      stockId: hold.stockId, lotId: lot.id, receiptLineId: lot.receiptLineId, orderLineId, staffId: actorId,
+      kind: "replacement_handover", delta: -quantity, reason: "Reserved replacement handed over", reference: shipmentId, operationKey,
+    });
+  }
+  await decrementIssuedStock(transaction, hold.stockId, hold.quantity);
+  await updateIssuedReservation(transaction, hold.id, { status: "consumed", expiresAt: null });
+  await persistShipmentCostIssues(transaction, movements, issues);
+}
