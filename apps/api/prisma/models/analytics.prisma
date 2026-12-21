@@ -1,0 +1,10 @@
+model Visit {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  visitKey  String   @unique @map("visit_key")
+  orderId   String?  @unique @map("order_id") @db.Uuid
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([createdAt])
+  @@map("visits")
+}

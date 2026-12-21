@@ -5,6 +5,7 @@ import type { CheckoutPolicy } from "../config/checkout.config.ts";
 import type { SessionConfig } from "../config/jwt.config.ts";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { ImageStorage } from "../infrastructure/storage/interfaces/storage-provider.interface.ts";
+import { createVisitsRouter } from "../modules/analytics/analytics.routes.ts";
 import { createAddressesRouter } from "../modules/addresses/addresses.routes.ts";
 import { createAuthRouter } from "../modules/auth/auth.routes.ts";
 import type { VerificationDelivery } from "../modules/auth/services/email-verification.service.ts";
@@ -65,6 +66,7 @@ export function mountRoutes(
     app.use("/api/v1/lookbooks", browser, createLookbooksRouter(prisma, imageStorage));
   }
   if (prisma && sessionConfig) {
+    app.use("/api/v1/visits", createVisitsRouter(prisma, sessionConfig));
     app.use("/api/v1/cart", createCartRouter(prisma, sessionConfig));
     app.use("/api/v1/checkout", createCheckoutRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/orders", createOrdersRouter(prisma, sessionConfig, checkoutPolicy));
