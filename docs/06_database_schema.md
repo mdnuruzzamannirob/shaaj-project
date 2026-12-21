@@ -1311,7 +1311,7 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 
 **Indexes** — Primary key, user_id, unique event_key.
 
-**On delete / update** — Restrict referenced keys.
+**On delete / update** — Restrict referenced keys. The SMS worker resolves the current phone and channel preference from the customer account at send time.
 
 ### Table: visits
 

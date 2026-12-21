@@ -47,6 +47,8 @@ Run `pnpm --filter @shaaj/api seed:refunds` with `REFUNDS_ROLE` configured for t
 
 Run `pnpm --filter @shaaj/api seed:reviews` with `REVIEWS_ROLE` configured for the intended moderation role.
 
+SMS delivery defaults off. Set `TWILIO_SMS_ENABLED=true` on the worker with the account SID, token and authorized E.164 sender. The worker records the provider submission reference and reported status. A timeout, malformed response or abandoned submission goes to review so a retry cannot cause a second SMS. Verify the authorized sender and an opted-in test recipient before live acceptance. [Twilio Message resource](https://www.twilio.com/docs/messaging/api/message-resource).
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.
@@ -80,7 +82,7 @@ Set `SSLCOMMERZ_IPN_URL` to the public HTTPS API path `/api/v1/payments/sslcomme
 | COURIER_CREDENTIALS | Server runtime or secret store | Yes |
 | S3_ENDPOINT, S3_BUCKET | Server runtime or secret store | Yes |
 | S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY | Server runtime or secret store | Yes |
-| TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM | Server runtime or secret store | Yes |
+| TWILIO_SMS_ENABLED, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM | Worker runtime and secret store for the token | When enabled |
 | SENTRY_DSN | Server runtime or secret store | Yes |
 
 ## 5. Deploy Steps

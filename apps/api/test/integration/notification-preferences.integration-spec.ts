@@ -1,0 +1,122 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { parseSetCookie } from "cookie";
+import { expect, test } from "vitest";
+import { createApp } from "../../src/app.ts";
+import { loadSmsProvider } from "../../src/config/sms.config.ts";
+import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
+import { createTwilioProvider } from "../../src/integrations/sms/twilio/twilio.provider.ts";
+import { createSession } from "../../src/modules/auth/services/session.service.ts";
+import { signAccessToken } from "../../src/modules/auth/services/token.service.ts";
+import { processSmsNotifications } from "../../src/modules/notifications/processors/sms.processor.ts";
+import { queueSmsNotification } from "../../src/modules/notifications/services/sms-notification.service.ts";
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
+
+test("customer preferences gate a durable SMS queue and concurrent submits", async () => {
+  const prisma = createPrismaClient(url);
+  const key = randomBytes(32);
+  const origin = "https://preferences.example.test";
+  const server = createApp(prisma, undefined, { origins: new Map([[origin, "CUSTOMER"]]), key, secureCookies: false })
+    .listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
+  const path = base + "/me/preferences";
+  async function customer(verified: boolean) {
+    const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, kind: "CUSTOMER", status: "ACTIVE",
+      verifiedAt: verified ? new Date() : null, passwordHash: "unused", customer: {
+        create: { name: "Notification fixture", phone: "+8801700000000", locale: "bn", preferences: { theme: "system", smsEnabled: "legacy" } },
+      } }, include: { customer: true } });
+    const { session } = await createSession(prisma, user.id);
+    const access = await signAccessToken(key, user.id, session.id, "CUSTOMER", new Date(Date.now() + 600_000));
+    const proof = await fetch(base + "/auth/csrf", { headers: { Origin: origin } });
+    const csrf = (await proof.json()).csrfToken;
+    const cookies = proof.headers.getSetCookie().map((cookie) => parseSetCookie(cookie))
+      .map(({ name, value }) => `${name}=${value}`).join("; ");
+    return {
+      userId: user.id, customerId: user.customer!.id,
+      request(body?: object, retry = randomUUID(), withProof = true) {
+        const headers = new Headers({ Origin: origin, Cookie: `shaaj_customer_access=${access}; ${cookies}` });
+        if (body) {
+          headers.set("Content-Type", "application/json");
+          headers.set("Idempotency-Key", retry);
+          if (withProof) headers.set("X-CSRF-Token", csrf);
+        }
+        return fetch(path, { method: body ? "PATCH" : "GET", headers, body: body && JSON.stringify(body) });
+      },
+    };
+  }
+  try {
+    expect(loadSmsProvider({})).toBeUndefined();
+    expect(() => loadSmsProvider({ TWILIO_SMS_ENABLED: "true" })).toThrow();
+    const buyer = await customer(true);
+    const other = await customer(false);
+    expect((await fetch(path)).status).toBe(403);
+    expect(await (await buyer.request()).json()).toEqual({ emailEnabled: true, smsEnabled: false, inAppEnabled: true });
+    expect((await buyer.request({ smsEnabled: true }, randomUUID(), false)).status).toBe(403);
+    expect((await buyer.request({ securityAlerts: false })).status).toBe(400);
+    const sms = { userId: buyer.userId, eventKey: randomUUID(), message: "Fixture order update" };
+    const enqueue = (input = sms) => prisma.$transaction((tx) => queueSmsNotification(tx, input));
+    expect(await enqueue()).toBe(false);
+    const updateKey = randomUUID();
+    const update = { smsEnabled: true, emailEnabled: false };
+    expect((await buyer.request(update, updateKey)).status).toBe(200);
+    expect((await buyer.request(update, updateKey)).status).toBe(200);
+    expect((await buyer.request({ smsEnabled: false }, updateKey)).status).toBe(409);
+    expect(await (await buyer.request()).json()).toEqual({ emailEnabled: false, smsEnabled: true, inAppEnabled: true });
+    expect(await (await other.request()).json()).toMatchObject({ smsEnabled: false });
+    expect(await prisma.customer.findUniqueOrThrow({ where: { id: buyer.customerId } }))
+      .toMatchObject({ preferences: { theme: "system" } });
+    expect((await other.request({ smsEnabled: true })).status).toBe(200);
+    expect(await enqueue({ ...sms, userId: other.userId })).toBe(false);
+    expect((await Promise.all([enqueue(), enqueue()])).sort()).toEqual([false, true]);
+
+    let submissions = 0;
+    let disconnect = false;
+    const accountSid = `AC${"f".repeat(32)}`;
+    const reference = `SM${"a".repeat(32)}`;
+    const twilio = createTwilioProvider({ accountSid, authToken: "fixture-token", from: "+15550001111" }, async (input, options) => {
+      submissions++;
+      expect(String(input)).toBe(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`);
+      expect(options?.method).toBe("POST");
+      expect(options?.redirect).toBe("error");
+      expect(new Headers(options?.headers).get("Authorization")).toMatch(/^Basic /);
+      expect(Object.fromEntries(options?.body as URLSearchParams)).toEqual({ To: "+8801700000000", From: "+15550001111", Body: sms.message });
+      if (disconnect) throw new Error("Connection interrupted after submission");
+      return Response.json({ sid: reference, status: "queued" }, { status: 201 });
+    });
+    await Promise.all([processSmsNotifications(prisma, twilio), processSmsNotifications(prisma, twilio)]);
+    expect(submissions).toBe(1);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { eventKey: `sms:${buyer.userId}:${sms.eventKey}` } }))
+      .toMatchObject({ status: "submitted", providerReference: reference, providerStatus: "queued" });
+
+    const optedOut = { ...sms, eventKey: randomUUID() };
+    expect(await enqueue(optedOut)).toBe(true);
+    expect((await buyer.request({ smsEnabled: false })).status).toBe(200);
+    await processSmsNotifications(prisma, twilio);
+    expect(submissions).toBe(1);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { eventKey: `sms:${buyer.userId}:${optedOut.eventKey}` } }))
+      .toMatchObject({ status: "suppressed" });
+
+    disconnect = true;
+    expect((await buyer.request({ smsEnabled: true })).status).toBe(200);
+    const ambiguous = { ...sms, eventKey: randomUUID() };
+    expect(await enqueue(ambiguous)).toBe(true);
+    await processSmsNotifications(prisma, twilio);
+    await processSmsNotifications(prisma, twilio);
+    expect(submissions).toBe(2);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { eventKey: `sms:${buyer.userId}:${ambiguous.eventKey}` } }))
+      .toMatchObject({ status: "review", providerReference: null });
+
+    const stale = await prisma.notification.create({ data: { userId: buyer.userId, eventKey: randomUUID(), channel: "sms",
+      status: "sending", message: sms.message, updatedAt: new Date(Date.now() - 180_000) } });
+    await processSmsNotifications(prisma, twilio);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: stale.id } })).toMatchObject({ status: "review" });
+    expect(submissions).toBe(2);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await prisma.$disconnect();
+  }
+});
