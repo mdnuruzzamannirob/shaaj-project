@@ -25,6 +25,7 @@ import { createPaymentsRouter } from "../modules/payments/payments.routes.ts";
 import type { PaymentGateways } from "../modules/payments/services/payments.service.ts";
 import { createPrivacyRouter } from "../modules/privacy/privacy.routes.ts";
 import { createReturnsRouter } from "../modules/returns/returns.routes.ts";
+import { createCustomerRefundsRouter, createRefundsRouter } from "../modules/refunds/refunds.routes.ts";
 import { createProductsRouter } from "../modules/products/products.routes.ts";
 import { createSearchRouter } from "../modules/search/search.routes.ts";
 import { createSettingsRouter } from "../modules/settings/settings.routes.ts";
@@ -65,6 +66,8 @@ export function mountRoutes(
     app.use("/api/v1/checkout", createCheckoutRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/orders", createOrdersRouter(prisma, sessionConfig, checkoutPolicy));
     app.use("/api/v1/returns", createReturnsRouter(prisma, sessionConfig));
+    app.use("/api/v1/refunds", createRefundsRouter(prisma, sessionConfig));
+    app.use("/api/v1/me/refunds", createCustomerRefundsRouter(prisma, sessionConfig));
     app.use("/api/v1/exchanges", createExchangesRouter(prisma, sessionConfig));
     app.use("/api/v1/me/exchanges", createExchangeTrackingRouter(prisma, sessionConfig));
     app.use("/api/v1/payments", createPaymentsRouter(prisma, sessionConfig, gateways));

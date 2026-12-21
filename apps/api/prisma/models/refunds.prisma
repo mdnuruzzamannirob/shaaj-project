@@ -1,0 +1,23 @@
+model Refund {
+  id                String       @id @default(uuid()) @db.Uuid
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  paymentId         String       @map("payment_id") @db.Uuid
+  returnId          String?      @unique @map("return_id") @db.Uuid
+  provider          String
+  amount            BigInt
+  status            String
+  reference         String?
+  reason            String
+  decisionReason    String?      @map("decision_reason")
+  merchandiseCredit BigInt       @map("merchandise_credit")
+  shippingCredit    BigInt       @map("shipping_credit")
+  taxCredit         BigInt       @map("tax_credit")
+  completedAt       DateTime?    @map("completed_at") @db.Timestamptz
+  payment           Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  claim             ReturnClaim? @relation(fields: [returnId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([provider, reference])
+  @@index([paymentId])
+  @@index([status, createdAt, id])
+  @@map("refunds")
+}

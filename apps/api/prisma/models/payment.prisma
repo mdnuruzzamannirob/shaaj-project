@@ -20,6 +20,7 @@ model Payment {
   order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   settlement Settlement?
+  refunds Refund[]
 
   @@unique([provider, reference])
   @@unique([provider, transactionReference])
