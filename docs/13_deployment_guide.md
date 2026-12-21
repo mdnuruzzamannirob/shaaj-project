@@ -41,6 +41,8 @@ REDX is disabled by default and uses only the sandbox host. Set `REDX_SANDBOX_EN
 
 Set `RETURN_WINDOW_DAYS` to the merchant’s configured period from 1 to 365 elapsed days. An unset value disables new self-service claims. Set `RETURN_EXCLUDED_VARIANT_IDS` to a comma-separated list of excluded variant UUIDs if applicable. The API validates configuration at startup. Claimable quantities require verified delivery dates in `shipments.delivered_at` or qualifying single-parcel legacy delivery evidence. Automatic delivery ingestion follows T-108.
 
+Run `pnpm --filter @shaaj/api seed:returns` with `RETURNS_ROLE` configured for the intended staff role. Train authorized staff to verify the buyer through the recorded guest order phone and enter the service ticket reference. Keep contact proof in the support workflow.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.

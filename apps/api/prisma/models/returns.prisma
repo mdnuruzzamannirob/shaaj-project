@@ -7,10 +7,14 @@ model ReturnClaim {
   status      String
   sellable    Int?
   receivedAt  DateTime? @map("received_at") @db.Timestamptz
+  contactEvidenceReference String? @map("contact_evidence_reference")
+  reviewReason String? @map("review_reason")
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz
   line        OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   allocations ReturnClaimAllocation[]
 
   @@index([lineId])
+  @@index([status, createdAt, id])
   @@map("returns")
 }
 

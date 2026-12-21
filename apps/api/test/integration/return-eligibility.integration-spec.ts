@@ -15,6 +15,7 @@ test("owned return claims consume only eligible delivered units across concurren
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://returns.example.test";
+  const staffOrigin = "https://returns-staff.example.test";
   const suffix = randomUUID();
   const product = await prisma.product.create({ data: {
     slug: `return-${suffix}`, names: {}, details: {}, descriptions: {},
@@ -26,7 +27,7 @@ test("owned return claims consume only eligible delivered units across concurren
   const originalExclusions = process.env.RETURN_EXCLUDED_VARIANT_IDS;
   process.env.RETURN_WINDOW_DAYS = "7";
   process.env.RETURN_EXCLUDED_VARIANT_IDS = excluded.id;
-  const server = createApp(prisma, undefined, { origins: new Map([[origin, "CUSTOMER"]]), key, secureCookies: false }).listen(0, "127.0.0.1");
+  const server = createApp(prisma, undefined, { origins: new Map([[origin, "CUSTOMER"], [staffOrigin, "STAFF"]]), key, secureCookies: false }).listen(0, "127.0.0.1");
   if (originalDays === undefined) delete process.env.RETURN_WINDOW_DAYS;
   else process.env.RETURN_WINDOW_DAYS = originalDays;
   if (originalExclusions === undefined) delete process.env.RETURN_EXCLUDED_VARIANT_IDS;
@@ -48,6 +49,34 @@ test("owned return claims consume only eligible delivered units across concurren
       id: user.customer!.id,
       request(path: string, body?: object, retry = randomUUID(), proof = true) {
         const headers = new Headers({ Origin: origin, Cookie: `shaaj_customer_access=${access}; ${cookies}` });
+        if (body) {
+          headers.set("Content-Type", "application/json");
+          headers.set("Idempotency-Key", retry);
+          if (proof) headers.set("X-CSRF-Token", csrf);
+        }
+        return fetch(base + path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+      },
+    };
+  }
+  async function staff(codes: string[]) {
+    const permissions = await Promise.all(codes.map((code) => prisma.permission.upsert({
+      where: { code }, create: { code, description: code }, update: {},
+    })));
+    const role = await prisma.role.create({ data: { name: randomUUID(), permissions: {
+      create: permissions.map(({ id }) => ({ permissionId: id })),
+    } } });
+    const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, kind: "STAFF",
+      status: "ACTIVE", passwordHash: "unused", roles: { create: { roleId: role.id } } } });
+    const { session } = await createSession(prisma, user.id);
+    const access = await signAccessToken(key, user.id, session.id, "STAFF", new Date(Date.now() + 600_000));
+    const csrfResponse = await fetch(base + "/auth/csrf", { headers: { Origin: staffOrigin } });
+    const csrf = (await csrfResponse.json()).csrfToken;
+    const cookies = csrfResponse.headers.getSetCookie().map((header) => parseSetCookie(header))
+      .map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+    return {
+      userId: user.id, roleId: role.id,
+      request(path: string, body?: object, retry = randomUUID(), proof = true) {
+        const headers = new Headers({ Origin: staffOrigin, Cookie: `shaaj_staff_access=${access}; ${cookies}` });
         if (body) {
           headers.set("Content-Type", "application/json");
           headers.set("Idempotency-Key", retry);
@@ -106,6 +135,49 @@ test("owned return claims consume only eligible delivered units across concurren
       where: { id: active.allocations[0].shipmentId }, data: { deliveredAt: new Date(Date.now() - 8 * day) },
     });
     expect(await (await owner.request(eligibility)).json()).toMatchObject({ claimableQuantity: 1 });
+
+    const reviewer = await staff(["returns.create", "returns.read", "returns.transition"]);
+    const reader = await staff(["returns.read"]);
+    const guestOrder = await prisma.order.create({ data: {
+      number: randomUUID(), status: "delivered", guestHash: randomUUID(), address: { phone: "+8801700000000" },
+      lines: { create: { variantId: variant.id, quantity: 1 } },
+    }, include: { lines: true } });
+    const guestLine = guestOrder.lines[0].id;
+    await prisma.shipment.create({ data: {
+      orderId: guestOrder.id, carrier: "Manual", status: "delivered", deliveredAt: new Date(),
+      lines: { create: { orderLineId: guestLine, quantity: 1 } },
+    } });
+    const admin = "/admin/returns";
+    const guestInput = { lineId: guestLine, quantity: 1, reason: "Wrong size", contactEvidenceReference: "TICKET-163" };
+    expect((await owner.request(create, { ...input, lineId: guestLine, quantity: 1 })).status).toBe(403);
+    expect((await reader.request(admin, guestInput)).status).toBe(403);
+    expect((await reviewer.request(admin, guestInput, randomUUID(), false)).status).toBe(403);
+    expect((await reviewer.request(admin, { ...guestInput, contactEvidenceReference: "" })).status).toBe(400);
+    expect((await reviewer.request(admin, { ...guestInput, lineId: line.id })).status).toBe(403);
+    const guestKey = randomUUID();
+    const created = await reviewer.request(admin, guestInput, guestKey);
+    expect(created.status).toBe(200);
+    const guestClaim = await created.json();
+    expect(await (await reviewer.request(admin, guestInput, guestKey)).json()).toEqual(guestClaim);
+    expect((await reviewer.request(admin, guestInput)).status).toBe(409);
+    const listing = await (await reader.request(`${admin}?status=requested&q=${guestOrder.number}`)).json();
+    expect(listing).toMatchObject({ total: 1, items: [{ id: guestClaim.id, status: "requested" }] });
+    expect(JSON.stringify(listing)).not.toContain("TICKET-163");
+    expect(await (await reader.request(`${admin}/${guestClaim.id}`)).json())
+      .toMatchObject({ status: "requested", contactEvidenceReference: "TICKET-163" });
+
+    const action = `${admin}/${guestClaim.id}/actions`;
+    const approve = { action: "approve", reason: "Guest evidence reviewed" };
+    expect((await reader.request(action, approve)).status).toBe(403);
+    const approveKey = randomUUID();
+    const approvals = await Promise.all([reviewer.request(action, approve, approveKey), reviewer.request(action, approve, approveKey)]);
+    expect(approvals.map(({ status }) => status)).toEqual([200, 200]);
+    for (const response of approvals) expect(await response.json()).toEqual({ id: guestClaim.id, status: "approved" });
+    expect((await reviewer.request(action, { action: "reject", reason: "Conflicting review" })).status).toBe(409);
+    expect(await prisma.audit.count({ where: { actorId: reviewer.userId, target: `returns/${guestClaim.id}` } })).toBe(2);
+    const rejected = await reviewer.request(`${admin}/${active.id}/actions`, { action: "reject", reason: "Inspection request withdrawn" });
+    expect(await rejected.json()).toEqual({ id: active.id, status: "rejected" });
+    expect((await owner.request(eligibility)).status).toBe(200);
 
     const legacy = await prisma.order.create({ data: { number: randomUUID(), status: "delivered", customerId: owner.id,
       lines: { create: { variantId: variant.id, quantity: 1 } }, events: { create: { status: "delivered", reason: "Imported verified delivery" } } },
