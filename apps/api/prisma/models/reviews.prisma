@@ -8,6 +8,8 @@ model Review {
   body       String
   status     String
   revision   Int       @default(1)
+  moderatedAt DateTime? @map("moderated_at") @db.Timestamptz
+  moderationReason String? @map("moderation_reason")
   line       OrderLine @relation(fields: [lineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 

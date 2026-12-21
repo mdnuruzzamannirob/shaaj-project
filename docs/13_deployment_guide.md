@@ -45,6 +45,8 @@ Run `pnpm --filter @shaaj/api seed:returns` with `RETURNS_ROLE` configured for t
 
 Run `pnpm --filter @shaaj/api seed:refunds` with `REFUNDS_ROLE` configured for the intended finance role. Finance staff use their provider merchant console to execute the approved repayment and confirm the original capture, refund reference and amount before attaching evidence in SHAAJ.
 
+Run `pnpm --filter @shaaj/api seed:reviews` with `REVIEWS_ROLE` configured for the intended moderation role.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.

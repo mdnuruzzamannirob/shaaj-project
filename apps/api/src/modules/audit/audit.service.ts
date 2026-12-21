@@ -67,6 +67,8 @@ const auditReasons = {
   "refund.reject": "Refund request rejected",
   "refund.process": "Approved refund released for manual provider processing",
   "refund.verify": "Refund evidence verified by finance staff",
+  "review.approve": "Current buyer review revision approved",
+  "review.reject": "Buyer review rejected or withdrawn",
   "exchange.reject": "Replacement request rejected and active hold released",
   "purchase-return.request": "Supplier return requested",
   "purchase-return.approve": "Supplier return claim approved",

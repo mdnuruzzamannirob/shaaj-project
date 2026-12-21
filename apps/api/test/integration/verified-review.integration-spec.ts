@@ -15,7 +15,8 @@ test("only a verified owner can create and revise one review per delivered line"
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://reviews.example.test";
-  const server = createApp(prisma, undefined, { origins: new Map([[origin, "CUSTOMER"]]), key, secureCookies: false }).listen(0, "127.0.0.1");
+  const staffOrigin = "https://review-staff.example.test";
+  const server = createApp(prisma, undefined, { origins: new Map([[origin, "CUSTOMER"], [staffOrigin, "STAFF"]]), key, secureCookies: false }).listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
   async function buyer(verified: boolean) {
@@ -42,14 +43,43 @@ test("only a verified owner can create and revise one review per delivered line"
       },
     };
   }
+  async function moderator() {
+    const grants = await Promise.all(["reviews.read", "reviews.transition"].map((code) => prisma.permission.upsert({
+      where: { code }, update: {}, create: { code, description: code },
+    })));
+    const role = await prisma.role.create({ data: { name: randomUUID(),
+      permissions: { create: grants.map(({ id }) => ({ permissionId: id })) } } });
+    const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, kind: "STAFF", status: "ACTIVE",
+      passwordHash: "unused", roles: { create: { roleId: role.id } } } });
+    const { session } = await createSession(prisma, user.id);
+    const access = await signAccessToken(key, user.id, session.id, "STAFF", new Date(Date.now() + 600_000));
+    const proof = await fetch(base + "/auth/csrf", { headers: { Origin: staffOrigin } });
+    const csrf = (await proof.json()).csrfToken;
+    const cookies = proof.headers.getSetCookie().map((header) => parseSetCookie(header))
+      .map(({ name, value }) => `${name}=${value}`).join("; ");
+    return {
+      userId: user.id, roleId: role.id,
+      request(path: string, body?: object, retry = randomUUID(), proof = true) {
+        const headers = new Headers({ Origin: staffOrigin, Cookie: `shaaj_staff_access=${access}; ${cookies}` });
+        if (body) {
+          headers.set("Content-Type", "application/json");
+          headers.set("Idempotency-Key", retry);
+          if (proof) headers.set("X-CSRF-Token", csrf);
+        }
+        return fetch(base + path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+      },
+    };
+  }
   try {
     const owner = await buyer(true);
     const other = await buyer(true);
     const unverified = await buyer(false);
     const suffix = randomUUID();
+    const image = await prisma.media.create({ data: { objectKey: `fixture/${suffix}.webp`, mime: "image/webp", bytes: 4, altText: "Fixture", variants: [] } });
     const product = await prisma.product.create({ data: {
-      slug: `review-${suffix}`, names: {}, details: {}, descriptions: {},
-      variants: { create: { sku: `REVIEW-${suffix.toUpperCase()}`, options: {} } },
+      slug: `review-${suffix}`, names: { en: "Reviewed product" }, details: {}, descriptions: {}, status: "published", publishedAt: new Date(),
+      media: { create: { mediaId: image.id, position: 1 } },
+      variants: { create: { sku: `REVIEW-${suffix.toUpperCase()}`, options: { size: "M", color: "Black" }, price: { create: { regular: 40_000n } } } },
     }, include: { variants: true } });
     const variantId = product.variants[0].id;
     async function line(customerId: string, status: string, deliveryEvidence = false) {
@@ -81,7 +111,21 @@ test("only a verified owner can create and revise one review per delivered line"
     expect(await reviews[1].json()).toEqual(saved);
     expect((await owner.request("/reviews", "POST", payload)).status).toBe(409);
     expect(await prisma.review.count({ where: { lineId: delivered } })).toBe(1);
-    await prisma.review.update({ where: { id: saved.id }, data: { status: "approved" } });
+    const operator = await moderator();
+    const publicReviews = `${base}/reviews?productId=${product.id}`;
+    const rating = `${base}/products/${product.slug}`;
+    expect(await (await fetch(publicReviews)).json()).toMatchObject({ total: 0 });
+    expect(await (await fetch(rating)).json()).toMatchObject({ averageRating: null });
+    const queue = await (await operator.request("/admin/reviews?status=pending&q=Fits%20as%20measured")).json();
+    expect(queue.items).toContainEqual(expect.objectContaining({ id: saved.id, revision: 1 }));
+    const modAction = `/admin/reviews/${saved.id}/actions`;
+    const approve = { action: "approve", reason: "Fits review policy", revision: 1 };
+    expect((await operator.request(modAction, approve, randomUUID(), false)).status).toBe(403);
+    const approveKey = randomUUID();
+    const approvals = await Promise.all([operator.request(modAction, approve, approveKey), operator.request(modAction, approve, approveKey)]);
+    expect(approvals.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await (await fetch(publicReviews)).json()).toMatchObject({ total: 1, items: [{ id: saved.id, stars: 5, body: payload.body }] });
+    expect(await (await fetch(rating)).json()).toMatchObject({ averageRating: 5 });
 
     const path = `/reviews/${saved.id}`;
     const edit = { stars: 4, body: "Updated fit feedback" };
@@ -94,6 +138,23 @@ test("only a verified owner can create and revise one review per delivered line"
     expect(await prisma.review.findUniqueOrThrow({ where: { id: saved.id } })).toMatchObject({ status: "pending", revision: 2, stars: 4 });
     expect(await (await owner.request("/me/reviews")).json()).toMatchObject({ total: 1, items: [{ id: saved.id, status: "pending", ...edit }] });
     expect(await (await other.request("/me/reviews")).json()).toMatchObject({ total: 0, items: [] });
+    expect(await (await fetch(publicReviews)).json()).toMatchObject({ total: 0 });
+    expect(await (await fetch(rating)).json()).toMatchObject({ averageRating: null });
+    expect((await operator.request(modAction, approve)).status).toBe(409);
+    expect((await operator.request(modAction, { ...approve, revision: 2 })).status).toBe(200);
+    const second = await line(other.id, "delivered", true);
+    const secondReview = await (await other.request("/reviews", "POST", { ...payload, lineId: second, body: "My second size", stars: 2 })).json();
+    expect((await operator.request(`/admin/reviews/${secondReview.id}/actions`, approve)).status).toBe(200);
+    expect(await (await fetch(rating)).json()).toMatchObject({ averageRating: 3 });
+    await prisma.product.update({ where: { id: product.id }, data: { status: "draft" } });
+    expect(await (await fetch(publicReviews)).json()).toMatchObject({ items: [], total: 0 });
+    await prisma.product.update({ where: { id: product.id }, data: { status: "published" } });
+    expect((await operator.request(modAction, { ...approve, action: "reject", revision: 2 })).status).toBe(200);
+    expect(await (await fetch(rating)).json()).toMatchObject({ averageRating: 2 });
+    expect(await prisma.audit.count({ where: { actorId: operator.userId, target: `reviews/${saved.id}` } })).toBe(3);
+    await prisma.rolePermission.deleteMany({ where: { roleId: operator.roleId, permission: { code: "reviews.transition" } } });
+    expect((await operator.request(modAction, approve, approveKey)).status).toBe(403);
+
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();
