@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
+import { postSettlementFee } from "../../finance/services/finance.service.ts";
 import {
   claimDueCodStatement, findCodShipmentOrders, findCodStatement, insertCodStatement, lockCodShipmentOrders, lockCodStatement,
   lockCodStatementRetry, markCodLineUnmatched, matchCodLine, readCodMatchCandidates, saveCodBatchOutcome,
@@ -138,6 +139,7 @@ async function matchLockedStatement(
       await markCodLineUnmatched(tx, line.id, "payment_already_matched");
     } else {
       await matchCodLine(tx, line.id, result.match);
+      await postSettlementFee(tx, "cod-batch-line", line.id, line.fee, statementStart);
       claimed.add(result.match.paymentId);
       matched++;
     }

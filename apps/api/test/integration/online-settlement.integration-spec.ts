@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { parseSetCookie } from "cookie";
@@ -72,7 +73,16 @@ test("scoped operators record online settlements and COD statement evidence once
     expect(await prisma.audit.count({ where: { actorId: user.id, action: "payment.settlement", target: `settlements/${result.id}` } })).toBe(1);
     expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }))
       .toMatchObject({ status: "paid", collectedAt: new Date(input.settledAt) });
-    expect(await prisma.financialEvent.count({ where: { eventKey: { contains: result.id } } })).toBe(0);
+    expect(await prisma.financialEvent.findMany({ where: { eventKey: { contains: result.id } } }))
+      .toMatchObject([{ eventKey: `settlement:${result.id}:fee`, kind: "settlement_fee", direction: "debit",
+        amount: 25n, recognizedAt: new Date(input.settledAt) }]);
+    const zeroFee = await fixture("sslcommerz");
+    const freeSettlement = await request(`/admin/payments/${zeroFee.id}/settlements`, "POST", {
+      ...input, fee: 0, net: 1000, settledAt: new Date(Date.parse(input.settledAt) - 1000).toISOString(),
+    }, randomUUID());
+    expect(freeSettlement.status).toBe(200);
+    const free = await freeSettlement.json();
+    expect(await prisma.financialEvent.count({ where: { eventKey: `settlement:${free.id}:fee` } })).toBe(0);
     expect(await (await request(`/admin/payments/${payment.id}`)).json()).toMatchObject({
       amount: 1000, status: "paid", collectedAt: input.settledAt,
       settlement: { id: result.id, reference: input.reference, gross: 1000, fee: 25, net: 975 },
@@ -218,7 +228,29 @@ test("scoped operators record online settlements and COD statement evidence once
     expect(await (await request(`${statements}/${duplicate}`)).json())
       .toMatchObject({ lines: [{ matchReason: "payment_already_matched", paymentId: null }] });
     expect(await prisma.codBatchLine.count({ where: { paymentId: first.record.id } })).toBe(1);
-    expect(await prisma.financialEvent.count({ where: { eventKey: { contains: primary } } })).toBe(0);
+    const matched = await prisma.codBatchLine.findMany({ where: { batchId: primary, status: "matched" } });
+    const feeKeys = matched.map(({ id }) => `cod-batch-line:${id}:fee`);
+    const matchedFees = await prisma.financialEvent.findMany({ where: { eventKey: { in: feeKeys } } });
+    expect(matchedFees).toHaveLength(2);
+    for (const fee of matchedFees) expect(fee).toMatchObject({
+      amount: 2500n, kind: "settlement_fee", direction: "debit", recognizedAt: new Date("2026-01-01T18:00:00Z"),
+    });
+    const unresolved = await prisma.codBatchLine.findMany({ where: { batchId: { in: [invalid, duplicate] } } });
+    expect(await prisma.financialEvent.count({ where: { eventKey: { in: unresolved.map(({ id }) => `cod-batch-line:${id}:fee`) } } })).toBe(0);
+
+    const legacy = await fixture();
+    const settledAt = new Date("2026-01-01T13:00:00Z");
+    await prisma.payment.update({ where: { id: legacy.id }, data: { collectedAt: settledAt } });
+    const legacyPayout = await prisma.settlement.create({ data: {
+      paymentId: legacy.id, reference: randomUUID(), gross: 1000n, fee: 30n, net: 970n, settledAt,
+    } });
+    const backfillSql = await readFile(new URL("../../prisma/migrations/20261222034000_backfill_verified_settlement_fees/migration.sql", import.meta.url), "utf8");
+    await prisma.financialEvent.delete({ where: { eventKey: feeKeys[0] } });
+    expect(await prisma.$executeRawUnsafe(backfillSql)).toBe(2);
+    expect(await prisma.$executeRawUnsafe(backfillSql)).toBe(0);
+    expect(await prisma.financialEvent.findUniqueOrThrow({ where: { eventKey: `settlement:${legacyPayout.id}:fee` } }))
+      .toMatchObject({ kind: "settlement_fee", amount: 30n, recognizedAt: settledAt });
+    expect(await prisma.financialEvent.count({ where: { eventKey: { in: feeKeys } } })).toBe(2);
     const contestedTracking = randomUUID();
     const contested = await deliveredCod(contestedTracking, "delivered");
     const competingIds = await Promise.all([
