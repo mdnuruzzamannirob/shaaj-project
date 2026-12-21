@@ -1,3 +1,4 @@
+import { queueOrderNotice } from "../../notifications/services/notifications.service.ts";
 import type { z } from "zod";
 import type { Prisma } from "../../../generated/prisma/client.ts";
 import { lockActiveStock } from "../../inventory/repositories/inventory.repository.ts";
@@ -19,6 +20,7 @@ export async function applyReturnToOrigin(
     if (shipment.status !== "dispatched" && shipment.status !== "failed") return null;
     const result = await setReturnShipmentStatus(tx, shipment.id, "rto");
     await recordRtoStart(tx, shipment.orderId, reason);
+    await queueOrderNotice(tx, "shipment.rto", shipment.orderId, shipment.id);
     return { ...result, evidenceReference: input.evidenceReference };
   }
 

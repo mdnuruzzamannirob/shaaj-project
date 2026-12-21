@@ -1,3 +1,4 @@
+import { queueOrderNotice } from "../../notifications/services/notifications.service.ts";
 import { createHash, randomUUID } from "node:crypto";
 import type { CheckoutPolicy } from "../../../config/checkout.config.ts";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
@@ -71,6 +72,7 @@ export async function placeOrder(
     }, at);
     const status = cod ? "confirmed" : "awaiting_payment";
     await recordPlacedOrder(tx, order.id, quote.cartId, quote.couponId, status);
+    await queueOrderNotice(tx, "order.placed", order.id);
 
     const result = {
       id: order.id, orderNumber: order.number, status, total: breakdown.total, riskStatus,

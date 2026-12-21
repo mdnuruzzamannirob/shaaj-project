@@ -1,3 +1,4 @@
+import { queueOrderNotice } from "../../notifications/services/notifications.service.ts";
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
@@ -38,6 +39,7 @@ export function cancelOrder(prisma: PrismaClient, id: string, key: string, reaso
     await releaseActiveStockHolds(transaction, id, "released");
     await voidPendingCodCollection(transaction, id);
     await recordOrderCancellation(transaction, id, reason);
+    await queueOrderNotice(transaction, "order.cancelled", id);
     if ("staffId" in actor) await recordStaffMutation(transaction, actor.staffId, "order.cancel", `orders/${id}`);
     const result = { id, status: "cancelled" };
     await recordOrderOperationRetry(transaction, {

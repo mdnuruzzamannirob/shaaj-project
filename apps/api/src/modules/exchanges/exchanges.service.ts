@@ -1,3 +1,4 @@
+import { queueOrderNotice } from "../notifications/services/notifications.service.ts";
 import type { z } from "zod";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { postReplacementCostIssues } from "../finance/services/inventory-cost.service.ts";
@@ -49,6 +50,7 @@ export function transitionExchange(prisma: PrismaClient, actor: { userId: string
       await postReplacementCostIssues(tx, {
         shipmentId: shipment.id, orderLineId: exchange.claim.line.id, variantId: exchange.variantId, actorId: actor.userId, hold,
       });
+      await queueOrderNotice(tx, "exchange.dispatched", exchange.claim.line.orderId, shipment.id);
       return markExchangeDispatched(tx, id, shipment.id, input.reason);
     }
     const quantity = exchange.claim.receivedQuantity;
