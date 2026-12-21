@@ -131,7 +131,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-101 | Confirm release permissions and retention | M-5 | F-18 | 1–2 days | Done | [Role allocation and retention schedule](12_security_note.md#release-staff-permissions) documented. Production grant verification follows release rehearsal and automated cleanup follows T-123. |
 | T-102 | Rehearse isolated restore and queue recovery | M-5 | F-18 | 1–2 days | Done | Synthetic PostgreSQL restore and notification recovery verified ([test harness](../scripts/test-integration.sh)); encrypted restore follows T-124 and host RPO/RTO remain pending. |
 | T-103 | Run deployment and rollback rehearsal | M-5 | F-18 | 1–2 days | Pending | [Local rollout and rollback passed](13_deployment_guide.md#local-deployment-and-rollback-rehearsal); hosted staging rehearsal pending. |
-| T-104 | Execute end-to-end launch checks and record results | M-5 | F-09 | 1–2 days | Pending | To Do |
+| T-104 | Execute end-to-end launch checks and record results | M-5 | F-09 | 1–2 days | Pending | [Backend launch checks passed locally](14_test_plan.md#backend-launch-evidence); browser, hosted, live-provider and T-127 acceptance remain pending. |
 | T-105 | Record COD statement headers and lines with arithmetic checks | M-5 | F-10 | 1–2 days | Pending | To Do |
 | T-106 | Match delivered COD collections and preserve unresolved lines | M-5 | F-10 | 1–2 days | Pending | To Do |
 | T-107 | Schedule bounded unmatched-line reconciliation | M-5 | F-10 | 1–2 days | Pending | To Do |
