@@ -1238,6 +1238,10 @@ COD uses the order ID as the internal reference and BDT as the currency, so one 
 
 **On delete / update** — Restrict referenced keys.
 
+### Table: return_claim_allocations
+
+The `(return_id, shipment_id)` primary key links each claim to the delivered parcel units it consumes. Quantity must be positive. Both foreign keys restrict updates and deletes. The shipment’s verified `delivered_at` determines its return window. The parent order lock serializes allocation across claims.
+
 ### Table: exchanges
 
 | Column | Type | Null | Default | Key | Constraint / Index | Description |

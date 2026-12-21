@@ -3157,7 +3157,7 @@ test("order placement atomically consumes a fresh quote, holds the last unit, an
   });
   expect(await guestReceipt.response.json()).toEqual({
     id: order.id, orderNumber: order.orderNumber, status: "confirmed", total: 25_400,
-    lines: [{ variantId, quantity: 1, unitPrice: 20_000 }],
+    lines: [{ id: expect.any(String), variantId, quantity: 1, unitPrice: 20_000 }],
     events: [{ status: "confirmed", createdAt: expect.any(String) }], tracking: null,
     payment: { id: payment.id, provider: "cod", status: "pending", amount: 25_400, currency: "BDT" },
   });

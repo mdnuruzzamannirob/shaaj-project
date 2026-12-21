@@ -37,6 +37,10 @@ Steadfast is disabled by default. Configure `STEADFAST_ENABLED=true`, `STEADFAST
 
 REDX is disabled by default and uses only the sandbox host. Set `REDX_SANDBOX_ENABLED=true`, `REDX_ACCESS_TOKEN` and `REDX_WAREHOUSE_STORES` (a JSON object mapping warehouse UUIDs to authorized sandbox pickup store IDs). Confirm the area, weight in grams and declared value against the merchant sandbox before provider acceptance.
 
+### Customer return eligibility
+
+Set `RETURN_WINDOW_DAYS` to the merchant’s configured period from 1 to 365 elapsed days. An unset value disables new self-service claims. Set `RETURN_EXCLUDED_VARIANT_IDS` to a comma-separated list of excluded variant UUIDs if applicable. The API validates configuration at startup. Claimable quantities require verified delivery dates in `shipments.delivered_at` or qualifying single-parcel legacy delivery evidence. Automatic delivery ingestion follows T-108.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.

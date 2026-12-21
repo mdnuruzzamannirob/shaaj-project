@@ -80,6 +80,7 @@ The contract below is shared across all four HTTP frameworks. The generated file
 | payments | POST | `/admin/payments/{id}/settlements` | Staff session | payments.reconcile | [Match COD or gateway funds](#api-040) | F-10 |
 | shipping | POST | `/shipping/{carrier}/callback` | Verified provider | Provider | [Record tracking update](#api-041) | F-11 |
 | returns | POST | `/returns` | Session | Customer | [Request return](#api-042) | F-12 |
+| returns | GET | `/returns/eligibility/{lineId}` | Session | Customer | [Read claimable return units](#api-042) | F-12 |
 | exchanges | POST | `/exchanges` | Session | Customer | [Request replacement](#api-043) | F-12 |
 | refunds | POST | `/refunds` | Session | Customer | [Request repayment](#api-044) | F-12 |
 | reviews | POST | `/reviews` | Session | Customer | [Submit buyer rating](#api-045) | F-15 |
@@ -1504,6 +1505,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "status": "dispatched",
   "lines": [
     {
+      "id": "fb1edf9a-d4f5-4b67-86fb-ec26ce4bbf43",
       "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
       "quantity": 1,
       "unitPrice": 100000
@@ -1837,7 +1839,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Check ownership, delivery, policy window and unclaimed quantity.
+- **Validation rules** — Require the customer origin, a customer session, CSRF proof and an owned order line. Use the `id` of the order line from the owned order receipt. Only delivered units within the configured window are eligible. The server excludes configured variants and units already committed to pending or completed claims. Rejected and cancelled claims release their allocations. Each claim reserves units against the oldest eligible deliveries under the order lock. A legacy line can use the first verified order-level delivery event when one delivered parcel contains all units of that line and is the order’s sole delivered parcel. Missing delivery evidence produces zero claimable units.
+- **Eligibility read** — `GET /returns/eligibility/{lineId}` returns `{ lineId, claimableQuantity }` for the owning signed-in customer. It returns 403 for an unavailable or unowned line. Submission rechecks all quantities within the write transaction. Delivery dates are parcel-level and use an elapsed-day cutoff.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -4784,6 +4787,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
   "status": "pending",
   "lines": [
     {
+      "id": "fb1edf9a-d4f5-4b67-86fb-ec26ce4bbf43",
       "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
       "quantity": 1,
       "unitPrice": 100000
