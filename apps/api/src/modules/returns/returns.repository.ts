@@ -44,7 +44,7 @@ const staffReturnSelect = {
 export function findStaffReturn(database: Prisma.TransactionClient, id: string) {
   return database.returnClaim.findUnique({ where: { id }, select: { ...staffReturnSelect, contactEvidenceReference: true, receivedAt: true, receivedQuantity: true, receiptReason: true,
     sellable: true, damaged: true, inspectionReason: true, inspectedAt: true, inspectionWarehouseId: true,
-    costLinkStatus: true, costLinks: { select: { costIssueId: true, sellable: true, damaged: true }, orderBy: { costIssueId: "asc" } },
+    costLinkStatus: true, inventoryRecoveredAt: true, costLinks: { select: { costIssueId: true, sellable: true, damaged: true }, orderBy: { costIssueId: "asc" } },
   } });
 }
 
@@ -127,4 +127,55 @@ export function readUnlinkedReturnAllocations(database: Prisma.TransactionClient
 export function saveReturnCostLinks(database: Prisma.TransactionClient, returnId: string,
   links: { costIssueId: string; sellable: number; damaged: number }[]) {
   return database.returnCostLink.createMany({ data: links.map((link) => ({ ...link, returnId })) });
+}
+
+export function readReturnRecovery(database: Prisma.TransactionClient, id: string) {
+  return database.returnClaim.findUniqueOrThrow({ where: { id }, select: {
+    id: true, status: true, costLinkStatus: true, inventoryRecoveredAt: true, inspectedAt: true,
+    inspectionWarehouseId: true, receivedQuantity: true, sellable: true, damaged: true,
+    line: { select: { id: true, variantId: true } },
+    costLinks: { select: {
+      sellable: true, damaged: true,
+      costIssue: { select: {
+        id: true, unitCost: true, quantity: true,
+        lot: { select: { receiptLineId: true, receivedAt: true, unitCost: true } },
+      } },
+    }, orderBy: { costIssueId: "asc" } },
+  } });
+}
+
+export function markReturnInventoryRecovered(database: Prisma.TransactionClient, id: string) {
+  return database.returnClaim.update({
+    where: { id }, data: { inventoryRecoveredAt: new Date() }, select: { id: true, status: true },
+  });
+}
+
+export async function ensureRecoveryStock(database: Prisma.TransactionClient, warehouseId: string, variantId: string) {
+  await database.stock.createMany({ data: { warehouseId, variantId }, skipDuplicates: true });
+  return database.stock.findUniqueOrThrow({
+    where: { warehouseId_variantId: { warehouseId, variantId } }, select: { id: true },
+  });
+}
+
+export async function restoreInspectedCostLink(database: Prisma.TransactionClient, input: {
+  returnId: string; costIssueId: string; stockId: string; receiptLineId: string; orderLineId: string;
+  unitCost: bigint; receivedAt: Date; sellable: number; damaged: number; staffId: string; reason: string;
+}) {
+  const { returnId, costIssueId, stockId, receiptLineId, orderLineId, unitCost, receivedAt, sellable, damaged, staffId, reason } = input;
+  const lot = await database.stockLot.upsert({
+    where: { receiptLineId_stockId: { receiptLineId, stockId } },
+    create: { receiptLineId, stockId, unitCost, receivedAt, sellableQty: sellable, damagedQty: damaged },
+    update: { sellableQty: { increment: sellable }, damagedQty: { increment: damaged } },
+    select: { id: true, unitCost: true },
+  });
+  if (lot.unitCost !== unitCost) return false;
+  if (sellable) await database.stock.update({ where: { id: stockId }, data: { onHand: { increment: sellable } } });
+  await database.movement.createMany({ data: [
+    { kind: "customer_return_sellable", delta: sellable },
+    { kind: "customer_return_damaged", delta: damaged },
+  ].filter(({ delta }) => delta > 0).map(({ kind, delta }) => ({
+    lotId: lot.id, stockId, receiptLineId, orderLineId, staffId, reason, kind, delta,
+    reference: returnId, operationKey: `return:${returnId}:${costIssueId}:${kind}`,
+  })) });
+  return true;
 }

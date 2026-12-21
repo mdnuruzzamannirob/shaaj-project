@@ -21,6 +21,7 @@ model ReturnClaim {
   allocations ReturnClaimAllocation[]
   costLinks   ReturnCostLink[]
   costLinkStatus String? @map("cost_link_status")
+  inventoryRecoveredAt DateTime? @map("inventory_recovered_at") @db.Timestamptz
   exchange Exchange?
   refund Refund?
 

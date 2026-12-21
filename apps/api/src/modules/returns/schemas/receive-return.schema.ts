@@ -16,3 +16,8 @@ export const inspectReturnInput = z.strictObject({
   damaged: count,
   warehouseId: returnLineId,
 });
+
+export const recoverReturnCostInput = z.strictObject({
+  action: z.literal("recover-cost"),
+  reason,
+});

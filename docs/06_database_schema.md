@@ -1252,7 +1252,7 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 | sellable | integer | Nonnegative | Recovered eligible units assigned to this issue |
 | damaged | integer | Nonnegative | Recovered damaged units assigned to this issue |
 
-The primary key is `(return_id, cost_issue_id)`. At least one unit must be linked. The order transaction serializes allocation against earlier linked claims. The return's `cost_link_status` is linked or unavailable after inspection. Older inspections can have no status or links. The replacement exchange's return and shipment references preserve the relationship between original and replacement costs.
+The primary key is `(return_id, cost_issue_id)`. At least one unit must be linked. The order transaction serializes allocation against earlier linked claims. The return's `cost_link_status` is linked or unavailable after inspection. Older inspections can have no status or links. The replacement exchange's return and shipment references preserve the relationship between original and replacement costs. The return records `inventory_recovered_at` after stock, movements and eligible COGS reversals commit. The original lot cost and receipt evidence carry to the inspection warehouse.
 
 ### Table: exchanges
 

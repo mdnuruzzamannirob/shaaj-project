@@ -8,7 +8,7 @@ import { ProcurementWriteError } from "../procurement/procurement-write.ts";
 import type { ReturnPolicy } from "./policies/return-eligibility.policy.ts";
 import { findStaffReturn, listStaffReturns } from "./returns.repository.ts";
 import { requestGuestReturn, transitionReturn } from "./returns.service.ts";
-import { inspectReturnInput, receiveReturnInput } from "./schemas/receive-return.schema.ts";
+import { inspectReturnInput, receiveReturnInput, recoverReturnCostInput } from "./schemas/receive-return.schema.ts";
 import { reviewReturnInput } from "./schemas/approve-return.schema.ts";
 import { createGuestReturnInput, returnLineId } from "./schemas/create-return.schema.ts";
 
@@ -18,7 +18,7 @@ const errors = {
   404: { error: { code: "NOT_FOUND", message: "Record unavailable" } },
   409: { error: { code: "CONFLICT", message: "Refresh before retrying" } },
 };
-const transitionInput = z.union([reviewReturnInput, receiveReturnInput, inspectReturnInput]);
+const transitionInput = z.union([reviewReturnInput, receiveReturnInput, inspectReturnInput, recoverReturnCostInput]);
 const listInput = searchablePagination.extend({
   status: z.enum(["requested", "approved", "rejected", "cancelled", "received", "inspected", "completed"]).optional(),
 });
