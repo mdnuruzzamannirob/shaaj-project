@@ -2,9 +2,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import type { BkashProvider } from "../../../integrations/payment/bkash/bkash.provider.ts";
 import type { SslcommerzProvider } from "../../../integrations/payment/sslcommerz/sslcommerz.provider.ts";
-import { lockCheckoutOrder } from "../../orders/repositories/orders.repository.ts";
 import {
-  claimBkashExecution, confirmVerifiedOrder, findGatewayAttempt, readPaymentVerificationState, recordPaymentReview,
+  claimBkashExecution, confirmVerifiedOrder, lockPaymentOrder, findGatewayAttempt, readPaymentVerificationState, recordPaymentReview,
 } from "../repositories/payment-transactions.repository.ts";
 
 type VerificationStatus = 200 | 403 | 409 | 503;
@@ -37,7 +36,7 @@ async function settleVerifiedAttempt(
   prisma: PrismaClient, attempt: { id: string; orderId: string }, evidence: VerifiedPayment,
 ): Promise<VerificationStatus> {
   return prisma.$transaction(async (transaction) => {
-    await lockCheckoutOrder(transaction, attempt.orderId);
+    await lockPaymentOrder(transaction, attempt.orderId);
     const now = new Date();
     const state = await readPaymentVerificationState(transaction, attempt.id, now);
     if (state.verifiedAt) return 200;
@@ -80,7 +79,7 @@ async function settleOrReviewDuplicate(
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
     await prisma.$transaction(async (transaction) => {
-      await lockCheckoutOrder(transaction, attempt.orderId);
+      await lockPaymentOrder(transaction, attempt.orderId);
       await recordPaymentReview(transaction, attempt.id, "duplicate_transaction_reference");
     });
     return 409;
@@ -99,7 +98,7 @@ export async function verifyBkashCallback(
   try {
     const token = await bkash.accessToken();
     const execute = await prisma.$transaction(async (transaction) => {
-      await lockCheckoutOrder(transaction, attempt.orderId);
+      await lockPaymentOrder(transaction, attempt.orderId);
       return (await claimBkashExecution(transaction, attempt.id, new Date())).count === 1;
     });
     evidence = await fetchVerifiedPayment(bkash, reference, token, execute);

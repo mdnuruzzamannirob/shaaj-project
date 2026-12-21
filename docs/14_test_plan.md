@@ -66,7 +66,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-028 | F-09 | A dispatched order | I request cancellation | The order stays dispatched | High | Pass (API integration) | The owning customer receives 409, and PostgreSQL retains the order status and hold. |
 | TC-029 | F-09 | A flagged COD order | An operator tries to pack it | Packing is refused until review approval | High | Not run | — |
 | TC-030 | F-09 | A risky paid order is rejected | Finance approves cancellation | One eligible refund is requested and its hold releases | High | Not run | — |
-| TC-031 | F-10 | A matching verified transaction | The callback arrives twice | One payment is recorded | High | Not run | — |
+| TC-031 | F-10 | A matching verified transaction | The callback arrives twice | One payment is recorded | High | Pass (provider fixtures and PostgreSQL) | Concurrent HTTP callbacks for both gateways confirm once, including quote-less legacy orders. Reused transaction references require review. |
 | TC-032 | F-10 | A different amount | The callback arrives | The order remains unconfirmed for online payment | High | Pass (bKash and SSLCommerz fixtures) | The payment enters review and PostgreSQL records no order confirmation. |
 | TC-033 | F-10 | Two COD orders each BDT 500 and a courier fee of BDT 50 | The batch is matched | Gross is BDT 1000 and net BDT 950 with both collections matched once | High | Not run | — |
 | TC-034 | F-10 | An already matched payout | The same line is imported again | No second match is created | High | Not run | — |
@@ -170,3 +170,5 @@ T-075 API integration uses a simulated SSLCommerz v4 transport and isolated Post
 T-076 verifies that SSLCommerz IPN uses the independent validation response, rejects unrelated references without mutation, flags verified high-risk orders while retaining their stock, and sends a validated amount mismatch to review. Provider acceptance remains pending.
 
 The pricing fixture suite uses synthetic rates, explicit rounding and one campaign per example. It checks active windows, minimum subtotal, discount before tax, shipping added once, and stable allocation of fractional paisa. Production tax and promotion stacking remain open decisions in DOC-02.
+
+T-077 callback HTTP tests use controlled verified provider evidence and isolated PostgreSQL. Both gateways cover concurrent replay, late capture after worker expiry, capture racing expiry, duplicate transaction references and retry after a verification outage. Late funds retain verified evidence in review without recreating reservations or confirming the expired order. Live provider acceptance remains pending.

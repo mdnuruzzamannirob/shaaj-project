@@ -1,5 +1,10 @@
 import type { Prisma } from "../../../generated/prisma/client.ts";
 
+// Payment callbacks must serialize legacy orders too, including those without a quote.
+export function lockPaymentOrder(transaction: Prisma.TransactionClient, id: string) {
+  return transaction.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
 export function findGatewayAttempt(database: Prisma.TransactionClient, provider: "bkash" | "sslcommerz", reference: string) {
   return database.payment.findUnique({
     where: { provider_reference: { provider, reference } },

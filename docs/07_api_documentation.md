@@ -1729,7 +1729,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Validate at source. Deduplicate reference and event before credit.
+- **Validation rules** — Validate at source. Serialize callback effects on the order row, including legacy orders without quotes. Concurrent replay creates one confirmation event. A transaction reference already recorded for another payment requires review (409). A verified capture after the hold becomes unavailable is acknowledged (200), retaining the transaction evidence with `status=review` and `reviewReason=hold_unavailable`; it never recreates reservations or confirms an expired order. Verification outages return 503 and remain retryable.
 - **Idempotent?** Yes, duplicate provider events are acknowledged without replaying effects.
 
 **Errors**
