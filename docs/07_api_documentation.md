@@ -85,7 +85,8 @@ The contract below is shared across all four HTTP frameworks. The generated file
 | refunds | POST | `/refunds` | Session | Customer | [Request repayment](#api-044) | F-12 |
 | reviews | POST | `/reviews` | Session | Customer | [Submit buyer rating](#api-045) | F-15 |
 | reviews | PATCH | `/reviews/{id}` | Session | Customer | [Revise rating](#api-046) | F-15 |
-| notifications | PATCH | `/me/preferences` | Session | Signed in | [Choose channels](#api-047) | F-16 |
+| notifications | GET | `/me/preferences` | Session | Customer | [Read channel preferences](#api-047) | F-16 |
+| notifications | PATCH | `/me/preferences` | Session | Customer | [Choose channels](#api-047) | F-16 |
 | notifications | PUT | `/me/notifications/{id}/read` | Session | Signed in | [Mark notice read](#api-048) | F-16 |
 | analytics | POST | `/visits` | No | Public | [Count a storefront visit](#api-049) | F-17 |
 | analytics | GET | `/admin/reports/{kind}` | Staff session | analytics.read | [Read sales, customer or product results](#api-050) | F-17 |
@@ -2003,7 +2004,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```json
 {
   "emailEnabled": true,
-  "smsEnabled": false
+  "smsEnabled": false,
+  "inAppEnabled": true
 }
 ```
 
@@ -2014,7 +2016,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Required security alerts remain enabled.
+- **Validation rules** — Require customer origin and CSRF to update any nonempty subset of the three boolean channels. GET returns the resolved values for the signed-in customer. Defaults are email and in-app enabled, and SMS disabled. Required account verification, recovery and security alerts remain enabled. SMS uses the registered customer contact and checks opt-in again before submission.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
