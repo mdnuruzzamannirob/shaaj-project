@@ -12,6 +12,7 @@ export function createAnalyticsRouter(prisma: PrismaClient, config: SessionConfi
   router.get("/sales", allowReports, controller.sales);
   router.get("/conversion", allowReports, controller.conversion);
   router.get("/products", allowReports, controller.products);
+  router.get("/customers", allowReports, controller.customers);
   return router;
 }
 

@@ -2093,7 +2093,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 ### API-050
 
-**`GET /admin/reports/{kind}`** — Read sales, visit conversion or top-selling product results.
+**`GET /admin/reports/{kind}`** — Read sales, visit conversion, top products or customer activity.
 
 - **Auth / Role** — Staff session · analytics.read
 - **Path parameters** — kind
@@ -2114,7 +2114,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 - **Implemented report** — `GET /admin/reports/sales?from=2027-01-01&to=2027-01-31` requires `analytics.read`. Both dates are inclusive local dates in Asia/Dhaka. Boundaries run from the opening local midnight through the instant before the following midnight after `to`. `orders` counts distinct orders with verified BDT receipts in the range. Online receipts use verified capture time and collected COD uses collection time. Confirmed refund amounts with provider evidence are deducted on refund completion day, including refunds for earlier captures. `revenue` and each series amount represent net receipts. Days with recorded movement appear in date order. Large paisa values are decimal strings.
 - **Visit conversion** — `GET /admin/reports/conversion?from=2027-01-01&to=2027-01-31` uses the same grant and Dhaka calendar boundaries. The cohort uses the visit's first observation date. A converted visit has a linked successfully placed order, including an online order awaiting payment. The response contains `visits`, `convertedVisits`, `conversionRate` as a fraction from 0 to 1, and a `series` of observed dates with the same metrics. An empty cohort returns zero counts, a null rate and an empty series.
-- **Top sellers** — `GET /admin/reports/products?from=2027-01-01&to=2027-01-31` ranks up to 10 products by ordered units across variants on orders placed within those Dhaka dates. Included orders are currently confirmed, packed, dispatched or delivered. This measures product demand and does not adjust for refunds. Sort ties by product ID. Each item contains `productId`, `slug` and `units` (a decimal string above the safe JSON integer range). Customer reports follow T-100.
+- **Top sellers** — `GET /admin/reports/products?from=2027-01-01&to=2027-01-31` ranks up to 10 products by ordered units across variants on orders placed within those Dhaka dates. Included orders are currently confirmed, packed, dispatched or delivered. This measures product demand and does not adjust for refunds. Sort ties by product ID. Each item contains `productId`, `slug` and `units` (a decimal string above the safe JSON integer range).
+- **Customer activity** — `GET /admin/reports/customers?from=2027-01-01&to=2027-01-31` requires `analytics.read` and uses the same inclusive Dhaka dates. Returns `distinctBuyers`, `repeatOrders` and a daily `series` with the same metrics. Buyers are registered customers with confirmed, packed, dispatched or delivered orders placed during the period. A repeat order has an earlier eligible order from that customer, including orders before the report period. Period-wide distinct buyers count each customer once. Guest orders are excluded, and the response contains aggregate counts only. An empty period returns zero counts and an empty series.
 - **Idempotent?** Yes, read only.
 
 **Errors**

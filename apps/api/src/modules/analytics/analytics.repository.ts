@@ -1,4 +1,4 @@
-import type { PrismaClient, Prisma } from "../../generated/prisma/client.ts";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client.ts";
 
 type ReceiptRow = { day: string | null; orders: string; gross: string; refunded: string };
 
@@ -58,6 +58,8 @@ export function readConversionRows(prisma: PrismaClient, from: string, to: strin
   `;
 }
 
+const reportableOrderStatuses = Prisma.join(["confirmed", "packed", "dispatched", "delivered"]);
+
 type SellerRow = { productId: string; slug: string; units: bigint };
 
 export function readTopSellers(prisma: PrismaClient, from: string, to: string) {
@@ -67,11 +69,37 @@ export function readTopSellers(prisma: PrismaClient, from: string, to: string) {
     JOIN order_lines l ON l.order_id = o.id
     JOIN variants v ON v.id = l.variant_id
     JOIN products p ON p.id = v.product_id
-    WHERE o.status IN ('confirmed', 'packed', 'dispatched', 'delivered')
+    WHERE o.status IN (${reportableOrderStatuses})
       AND o.created_at >= ${from}::date::timestamp AT TIME ZONE 'Asia/Dhaka'
       AND o.created_at < (${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Dhaka'
     GROUP BY p.id
     ORDER BY units DESC, p.id
     LIMIT 10
+  `;
+}
+
+type CustomerActivityRow = { day: string | null; buyers: bigint; repeatOrders: bigint };
+
+export function readCustomerActivity(prisma: PrismaClient, from: string, to: string) {
+  return prisma.$queryRaw<CustomerActivityRow[]>`
+    WITH activity AS (
+      SELECT (o.created_at AT TIME ZONE 'Asia/Dhaka')::date AS day, o.customer_id,
+        EXISTS (
+          SELECT 1 FROM orders prior
+          WHERE prior.customer_id = o.customer_id
+            AND prior.status IN (${reportableOrderStatuses})
+            AND (prior.created_at, prior.id) < (o.created_at, o.id)
+        ) AS repeat_order
+      FROM orders o
+      WHERE o.customer_id IS NOT NULL
+        AND o.status IN (${reportableOrderStatuses})
+        AND o.created_at >= ${from}::date::timestamp AT TIME ZONE 'Asia/Dhaka'
+        AND o.created_at < (${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Dhaka'
+    )
+    SELECT to_char(day::timestamp, 'YYYY-MM-DD') AS day, count(DISTINCT customer_id) AS buyers,
+      count(*) FILTER (WHERE repeat_order) AS "repeatOrders"
+    FROM activity
+    GROUP BY GROUPING SETS ((day), ())
+    ORDER BY day NULLS FIRST
   `;
 }

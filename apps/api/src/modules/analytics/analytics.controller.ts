@@ -3,6 +3,7 @@ import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { reportDateRange } from "./schemas/date-range.schema.ts";
 import { recordVisitInput } from "./schemas/record-visit.schema.ts";
 import { conversionReport, recordVisit } from "./services/analytics.service.ts";
+import { customerReport } from "./services/customer-report.service.ts";
 import { productReport } from "./services/product-report.service.ts";
 import { salesReport } from "./services/sales-report.service.ts";
 
@@ -26,5 +27,5 @@ export function createAnalyticsController(prisma: PrismaClient) {
     await recordVisit(prisma, input.data.visitKey);
     response.json({ message: "Request accepted" });
   };
-  return { sales: report(salesReport), conversion: report(conversionReport), products: report(productReport), visit };
+  return { sales: report(salesReport), conversion: report(conversionReport), products: report(productReport), customers: report(customerReport), visit };
 }
