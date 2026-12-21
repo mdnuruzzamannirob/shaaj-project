@@ -36,7 +36,9 @@ export function transitionExchange(prisma: PrismaClient, actor: { userId: string
       if (exchange.status !== "requested" && exchange.status !== "reserved") throw new ProcurementWriteError(409);
       if (exchange.status === "reserved" && (exchange.reservation?.status !== "active" ||
         !await releaseReplacementHold(tx, exchange.reservation))) throw new ProcurementWriteError(409);
-      return rejectExchange(tx, id, input.reason);
+      const result = await rejectExchange(tx, id, input.reason);
+      await queueOrderNotice(tx, "exchange.rejected", exchange.claim.line.orderId, id);
+      return result;
     }
     if (input.action === "dispatch") {
       const hold = exchange.reservation;
@@ -62,6 +64,8 @@ export function transitionExchange(prisma: PrismaClient, actor: { userId: string
     if (!(await lockReservationWarehouses(tx, [input.warehouseId])).length) throw new ProcurementWriteError(409);
     const [stock] = await lockSellableBalances(tx, [input.warehouseId], [exchange.variantId]);
     if (!stock || stock.free < quantity) throw new ProcurementWriteError(409);
-    return reserveExchangeStock(tx, { id, stockId: stock.id, lineId: exchange.claim.line.id, quantity, reason: input.reason });
+    const result = await reserveExchangeStock(tx, { id, stockId: stock.id, lineId: exchange.claim.line.id, quantity, reason: input.reason });
+    await queueOrderNotice(tx, "exchange.reserved", exchange.claim.line.orderId, id);
+    return result;
   });
 }

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
+import { queueOrderNotice } from "../notifications/services/notifications.service.ts";
 import { findOrderOperationRetry, lockOrderForTransition, recordOrderOperationRetry } from "../orders/repositories/orders.repository.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
 import { refundComponents, refundTotal } from "./policies/refund-eligibility.policy.ts";
@@ -94,6 +95,8 @@ export function transitionRefund(prisma: PrismaClient, actor: { userId: string; 
     const totalVerified = amount + committed.filter(({ status }) => status === "refunded")
       .reduce((sum, record) => sum + record.amount, 0n);
     await saveRefundPaymentStatus(tx, payment.id, totalVerified === payment.amount ? "refunded" : "partially_refunded");
-    return saveRefundStatus(tx, id, { status: "refunded", reference: input.reference, completedAt: new Date(), decisionReason: input.reason });
+    const result = await saveRefundStatus(tx, id, { status: "refunded", reference: input.reference, completedAt: new Date(), decisionReason: input.reason });
+    await queueOrderNotice(tx, "refund.verified", payment.orderId, id);
+    return result;
   });
 }

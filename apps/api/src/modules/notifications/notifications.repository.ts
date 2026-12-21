@@ -31,19 +31,19 @@ export function insertNotification(database: Prisma.TransactionClient, userId: s
 }
 
 export async function claimQueuedNotification(database: Prisma.TransactionClient, channel: "sms" | "email") {
-  const [notice] = await database.$queryRaw<{ id: string; userId: string | null; message: string }[]>`
+  const [notice] = await database.$queryRaw<{ id: string; userId: string | null; message: string; attempts: number }[]>`
     WITH next AS (
-      SELECT id FROM notifications WHERE channel = ${channel} AND status = 'queued'
+      SELECT id FROM notifications WHERE channel = ${channel} AND status = 'queued' AND (next_attempt_at IS NULL OR next_attempt_at <= CURRENT_TIMESTAMP)
       ORDER BY created_at, id FOR UPDATE SKIP LOCKED LIMIT 1
     )
-    UPDATE notifications n SET status = 'sending', updated_at = CURRENT_TIMESTAMP FROM next
-    WHERE n.id = next.id RETURNING n.id, n.user_id AS "userId", n.message
+    UPDATE notifications n SET status = 'sending', updated_at = CURRENT_TIMESTAMP, attempts = n.attempts + 1, next_attempt_at = NULL FROM next
+    WHERE n.id = next.id RETURNING n.id, n.user_id AS "userId", n.message, n.attempts
   `;
   return notice;
 }
 
 export function finishNotification(database: Prisma.TransactionClient, id: string, channel: "sms" | "email",
-  data: { status: string; providerReference?: string; providerStatus?: string }) {
+  data: { status: string; providerReference?: string; providerStatus?: string; nextAttemptAt?: Date }) {
   return database.notification.updateMany({ where: { id, channel, status: "sending" }, data });
 }
 

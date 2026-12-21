@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import type { SmsProvider } from "../../../integrations/sms/interfaces/sms-provider.interface.ts";
 import { claimQueuedNotification, finishNotification, flagStaleNotifications, readNotificationRecipient } from "../notifications.repository.ts";
+import { retryNotification } from "../services/notifications.service.ts";
 import { notificationPreferences } from "../services/notification-preference.service.ts";
 
 export async function processSmsNotifications(prisma: PrismaClient, provider: SmsProvider, limit = 10) {
@@ -18,7 +19,7 @@ export async function processSmsNotifications(prisma: PrismaClient, provider: Sm
     const outcome = await provider.submit(recipient.phone, notice.message).catch(() => ({ outcome: "review" } as const));
     await finishNotification(prisma, notice.id, "sms", outcome.outcome === "submitted"
       ? { status: "submitted", providerReference: outcome.reference, providerStatus: outcome.providerStatus }
-      : { status: outcome.outcome });
+      : outcome.outcome === "retry" ? retryNotification(notice.attempts) : { status: outcome.outcome });
   }
   return count;
 }
