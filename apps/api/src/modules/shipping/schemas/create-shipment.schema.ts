@@ -30,6 +30,13 @@ export const createShipmentInput = z.discriminatedUnion("carrier", [
   }),
   shipmentPlan.extend({ carrier: z.literal("Steadfast") }),
   shipmentPlan.extend({
+    carrier: z.literal("REDX"),
+    deliveryAreaId: z.int().positive(),
+    deliveryArea: z.string().trim().min(1).max(150),
+    weightGrams: z.int().min(1).max(10_000),
+    declaredValueTaka: z.int().positive().max(2_147_483_647),
+  }),
+  shipmentPlan.extend({
     carrier: z.literal("Pathao"),
     recipientCityId: z.int().positive(),
     recipientZoneId: z.int().positive(),

@@ -28,7 +28,19 @@ export type SteadfastGateway = {
   book(input: SteadfastBooking): ReturnType<PathaoGateway["book"]>;
   track: PathaoGateway["track"];
 };
+export type RedxBooking = SteadfastBooking & {
+  areaId: number;
+  area: string;
+  weightGrams: number;
+  declaredValueTaka: number;
+};
+export type RedxGateway = {
+  stores: ReadonlyMap<string, number>;
+  book(input: RedxBooking): ReturnType<PathaoGateway["book"]>;
+  track: PathaoGateway["track"];
+};
 export type ShippingGateways = {
   pathao?: PathaoGateway;
   steadfast?: SteadfastGateway;
+  redx?: RedxGateway;
 };

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import { PathaoRequestError } from "../../../integrations/shipping/pathao/pathao.client.ts";
+import { RedxRequestError } from "../../../integrations/shipping/redx/redx.client.ts";
 import { SteadfastRequestError } from "../../../integrations/shipping/steadfast/steadfast.client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
 import {
@@ -40,7 +41,8 @@ export async function bookProviderShipment(
   const pathao = input.carrier === "Pathao" ? gateways.pathao : undefined;
   const steadfast =
     input.carrier === "Steadfast" ? gateways.steadfast : undefined;
-  if (!pathao && !steadfast) throw new ShipmentError(503);
+  const redx = input.carrier === "REDX" ? gateways.redx : undefined;
+  if (!pathao && !steadfast && !redx) throw new ShipmentError(503);
   const scope = `shipment-create:${actor.userId}:${input.orderId}`;
   const requestHash = createHash("sha256")
     .update(JSON.stringify(input))
@@ -77,6 +79,7 @@ export async function bookProviderShipment(
       !address.success ||
       !(
         pathao?.stores.has(input.warehouseId) ||
+        redx?.stores.has(input.warehouseId) ||
         steadfast?.warehouseId === input.warehouseId
       ) ||
       (steadfast && address.data.street.length > 250) ||
@@ -159,12 +162,17 @@ export async function bookProviderShipment(
             units: input.lines.reduce((sum, line) => sum + line.quantity, 0),
             weight: input.itemWeight,
           })
-        : await steadfast!.book(prepared.booking);
+        : redx && input.carrier === "REDX"
+          ? await redx.book({
+            ...prepared.booking, areaId: input.deliveryAreaId, area: input.deliveryArea,
+            weightGrams: input.weightGrams, declaredValueTaka: input.declaredValueTaka,
+          })
+          : await steadfast!.book(prepared.booking);
   } catch (error) {
     uncertain =
       !(
         error instanceof PathaoRequestError ||
-        error instanceof SteadfastRequestError
+        error instanceof SteadfastRequestError || error instanceof RedxRequestError
       ) || error.uncertain;
   }
   const finalize = () =>
@@ -268,7 +276,7 @@ export async function reconcileProviderBooking(
       ? gateways.pathao
       : shipment.carrier === "Steadfast"
         ? gateways.steadfast
-        : undefined;
+        : shipment.carrier === "REDX" ? gateways.redx : undefined;
   if (!provider)
     throw new ShipmentError(shipment.carrier === "Manual" ? 409 : 503);
   const scope = `shipment-action:${actor.userId}:${id}`;
