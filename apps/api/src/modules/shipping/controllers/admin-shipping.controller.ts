@@ -6,6 +6,9 @@ import { methodResponse, zoneResponse } from "../dto/shipping-method-response.dt
 import { findShippingMethod, listConfiguredShippingMethods } from "../repositories/shipping-methods.repository.ts";
 import { findShippingZone, listConfiguredZones } from "../repositories/shipping-zones.repository.ts";
 import { methodSchema, methodUpdate, shippingId, shippingIdempotencyKey, zoneSchema, zoneUpdate } from "../schemas/create-shipping-zone.schema.ts";
+import type { ShippingGateways } from "../interfaces/shipping-provider.interface.ts";
+import { bookPathaoShipment, reconcilePathaoBooking } from "../services/shipping.service.ts";
+import { syncPathaoTracking } from "../services/tracking.service.ts";
 import { listShipments, readShipment } from "../repositories/shipments.repository.ts";
 import { createShipmentInput, shipmentId } from "../schemas/create-shipment.schema.ts";
 import { updateShipmentStatusInput } from "../schemas/update-shipment-status.schema.ts";
@@ -16,6 +19,7 @@ const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
   403: { error: { code: "ACCESS_DENIED", message: "Access denied" } },
   404: { error: { code: "NOT_FOUND", message: "Record unavailable" } },
+  503: { error: { code: "UNAVAILABLE", message: "Shipping provider unavailable" } },
   409: { error: { code: "CONFLICT", message: "Refresh before retrying" } },
 };
 
@@ -84,7 +88,7 @@ export function createShippingAdminController(prisma: PrismaClient, kind: "zones
   return { listConfigured, getConfigured, write };
 }
 
-export function createShipmentsController(prisma: PrismaClient) {
+export function createShipmentsController(prisma: PrismaClient, gateways: ShippingGateways) {
   const list: RequestHandler = async (request, response) => {
     const query = searchablePagination.safeParse(request.query);
     if (!query.success) { response.status(400).json(errors[400]); return; }
@@ -101,7 +105,9 @@ export function createShipmentsController(prisma: PrismaClient) {
     const input = createShipmentInput.safeParse(request.body);
     const key = shippingIdempotencyKey.safeParse(request.get("Idempotency-Key"));
     if (!input.success || !key.success) { response.status(400).json(errors[400]); return; }
-    try { response.json(await createPreparedShipment(prisma, response.locals.staffActor, key.data, input.data)); }
+    try { response.json(input.data.carrier === "Manual"
+      ? await createPreparedShipment(prisma, response.locals.staffActor, key.data, input.data)
+      : await bookPathaoShipment(prisma, gateways.pathao, response.locals.staffActor, key.data, input.data)); }
     catch (error) { if (!(error instanceof ShipmentError)) throw error; response.status(error.status).json(errors[error.status]); }
   };
   const transition: RequestHandler = async (request, response) => {
@@ -109,8 +115,17 @@ export function createShipmentsController(prisma: PrismaClient) {
     const input = updateShipmentStatusInput.safeParse(request.body);
     const key = shippingIdempotencyKey.safeParse(request.get("Idempotency-Key"));
     if (!id.success || !input.success || !key.success) { response.status(400).json(errors[400]); return; }
-    try { response.json(await transitionShipment(prisma, response.locals.staffActor, id.data, key.data, input.data)); }
+    try { response.json(input.data.action === "reconcile-booking"
+      ? await reconcilePathaoBooking(prisma, gateways.pathao, response.locals.staffActor, id.data, key.data, input.data)
+      : await transitionShipment(prisma, response.locals.staffActor, id.data, key.data, input.data)); }
     catch (error) { if (!(error instanceof ShipmentError)) throw error; response.status(error.status).json(errors[error.status]); }
   };
-  return { list, detail, create, transition };
+  const sync: RequestHandler = async (request, response) => {
+    const id = shipmentId.safeParse(request.params.id);
+    const key = shippingIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    if (!id.success || !key.success) { response.status(400).json(errors[400]); return; }
+    try { response.json(await syncPathaoTracking(prisma, gateways.pathao, response.locals.staffActor, id.data, key.data)); }
+    catch (error) { if (!(error instanceof ShipmentError)) throw error; response.status(error.status).json(errors[error.status]); }
+  };
+  return { list, detail, create, transition, sync };
 }

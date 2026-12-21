@@ -1,6 +1,6 @@
 import type { Prisma } from "../../../generated/prisma/client.ts";
 const shipmentFields = {
-  id: true, orderId: true, carrier: true, tracking: true, status: true, warehouseId: true, dispatchedAt: true,
+  id: true, createdAt: true, orderId: true, providerState: true, providerStatus: true, providerCheckedAt: true, carrier: true, tracking: true, status: true, warehouseId: true, dispatchedAt: true,
   lines: { select: { orderLineId: true, quantity: true }, orderBy: { orderLineId: "asc" } },
 } satisfies Prisma.ShipmentSelect;
 export function readShipment(database: Prisma.TransactionClient, id: string) {
@@ -11,13 +11,13 @@ export function lockShipment(database: Prisma.TransactionClient, id: string) {
 }
 export function findFulfillmentOrder(database: Prisma.TransactionClient, id: string) {
   return database.order.findUnique({ where: { id }, select: {
-    id: true, status: true, riskStatus: true, paymentMethod: true, total: true,
+    id: true, address: true, status: true, riskStatus: true, paymentMethod: true, total: true,
     payments: { select: { provider: true, status: true, amount: true, currency: true, verifiedAt: true, reviewReason: true } },
     lines: { select: { id: true, quantity: true,
       reservations: { where: { status: "active" }, select: { quantity: true, expiresAt: true, stock: { select: { warehouseId: true } } } },
       costIssues: { where: { role: "sale" }, select: { quantity: true } },
     } },
-    shipments: { where: { status: { in: ["packed", "booked", "initializing"] } },
+    shipments: { where: { status: { in: ["packed", "booked", "initializing", "booking_review"] } },
       select: { id: true, warehouseId: true, lines: { select: { orderLineId: true, quantity: true } } } },
   } });
 }
@@ -54,4 +54,18 @@ export async function listShipments(database: Prisma.TransactionClient, query: {
     database.shipment.count({ where }),
   ]);
   return { items, total, page: query.page, limit: query.limit };
+}
+
+export function insertPathaoAttempt(database: Prisma.TransactionClient,
+  data: { orderId: string; warehouseId: string; lines: { orderLineId: string; quantity: number }[] }) {
+  const { lines, ...shipment } = data;
+  return database.shipment.create({ data: { ...shipment, carrier: "Pathao", status: "initializing", providerState: "initializing", lines: { create: lines } },
+    select: { id: true } });
+}
+export function finishPathaoAttempt(database: Prisma.TransactionClient, id: string,
+  data: { status: string; providerState: string; tracking?: string; providerStatus?: string }) {
+  return database.shipment.update({ where: { id }, data, select: shipmentFields });
+}
+export function updateProviderObservation(database: Prisma.TransactionClient, id: string, status: string) {
+  return database.shipment.update({ where: { id }, data: { providerStatus: status, providerCheckedAt: new Date() }, select: shipmentFields });
 }
