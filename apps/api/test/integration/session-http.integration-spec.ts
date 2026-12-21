@@ -3364,6 +3364,8 @@ test("shopper and staff cancel COD orders once and preserve holds after dispatch
   await customer.getCsrf();
   expect((await customer.request("login", "POST", { email: buyerEmail, password })).response.status).toBe(200);
   const dispatchedId = await place(customer, coupon.code);
+  expect(await prisma.notification.count({ where: { eventKey: { endsWith: `order.placed:${dispatchedId}` }, channel: "in_app" } })).toBe(1);
+  expect(await prisma.notification.count({ where: { eventKey: { endsWith: `order.placed:${shopperId}` } } })).toBe(0);
   expect(await prisma.redemption.findUnique({ where: { orderId: dispatchedId } })).toMatchObject({ status: "committed" });
   await prisma.order.update({ where: { id: dispatchedId }, data: { status: "dispatched" } });
   const dispatchedPath = `/api/v1/orders/${dispatchedId}/cancel`;

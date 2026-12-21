@@ -2044,7 +2044,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 }
 ```
 
-- **Validation rules** — Owner only.
+- **Validation rules** — Require customer origin and CSRF. Mark an owned in-app notice read and preserve its original read timestamp on replay. An unavailable or unowned notice returns 404.
 - **Idempotent?** Yes, same target state.
 
 **Errors**
@@ -7532,18 +7532,17 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-      "message": "Request accepted",
+      "message": "A parcel was dispatched for your SHAAJ order SH-123.",
       "read": false
     }
   ],
   "page": 1,
   "limit": 20,
-  "total": 1,
-  "message": "Shipment dispatched"
+  "total": 1
 }
 ```
 
-- **Validation rules** — Only records belonging to caller.
+- **Validation rules** — Require a signed-in customer. List only the caller’s in-app notices. Order placement, cancellation, verified payment, carrier handover, RTO start and replacement handover enqueue events atomically. Email and SMS use the configured worker and are private delivery channels. Final delivered-order notifications follow verified delivery ingestion in T-108.
 - **Idempotent?** Yes, read only.
 
 **Errors**
