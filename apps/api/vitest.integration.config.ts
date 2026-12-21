@@ -2,6 +2,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    // Suites share one database; risk-rule activation changes order placement globally.
+    fileParallelism: false,
     include: [
       "test/integration/database.integration-spec.ts",
       "test/integration/redis.integration-spec.ts",
@@ -16,6 +18,7 @@ export default defineConfig({
       "test/integration/bkash-checkout.integration-spec.ts",
       "test/integration/payment-webhook.integration-spec.ts",
       "test/integration/online-settlement.integration-spec.ts",
+      "test/integration/fraud-prevention.integration-spec.ts",
       "test/integration/sslcommerz-checkout.integration-spec.ts",
       "test/integration/inventory-valuation.integration-spec.ts",
     ],

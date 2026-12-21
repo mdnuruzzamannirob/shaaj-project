@@ -9,6 +9,7 @@ import { createAdminBannersRouter } from "../modules/banners/admin-banners.route
 import { createAdminCategoriesRouter } from "../modules/categories/admin-categories.routes.ts";
 import { createAdminCollectionsRouter } from "../modules/collections/admin-collections.routes.ts";
 import { createAdminCouponsRouter } from "../modules/coupons/admin-coupons.routes.ts";
+import { createFraudPreventionRouter } from "../modules/fraud-prevention/fraud-prevention.routes.ts";
 import { createFinanceRouter } from "../modules/finance/finance.routes.ts";
 import { listBackupRuns } from "../modules/health/admin-backup-runs.controller.ts";
 import { createInventoryRouter, createMovementsRouter, createWarehousesRouter } from "../modules/inventory/admin-inventory.routes.ts";
@@ -43,6 +44,7 @@ export function mountAdminRoutes(
     [
       "/api/v1/admin/orders/:id/actions",
       "/api/v1/admin/payments/:id/settlements",
+      "/api/v1/admin/risk-rules", "/api/v1/admin/risk-rules/:id",
       "/api/v1/admin/zones", "/api/v1/admin/zones/:id", "/api/v1/admin/shipping-methods", "/api/v1/admin/shipping-methods/:id",
       "/api/v1/admin/purchase-returns", "/api/v1/admin/purchase-returns/:id/actions",
       "/api/v1/admin/quality-control/inspections", "/api/v1/admin/quality-control/inspections/:id/complete",
@@ -79,6 +81,7 @@ export function mountAdminRoutes(
       response.sendStatus(204);
     },
   );
+  app.use("/api/v1/admin", createFraudPreventionRouter(prisma, sessionConfig));
   app.use("/api/v1/admin", createAdminPaymentsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/purchase-returns", createPurchaseReturnsRouter(prisma, sessionConfig));
   app.use("/api/v1/admin/quality-control/inspections", createQualityControlRouter(prisma, sessionConfig));

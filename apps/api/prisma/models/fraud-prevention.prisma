@@ -1,0 +1,28 @@
+model RiskRule {
+  id         String   @id @default(uuid()) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  name       String
+  version    Int
+  conditions Json     @db.JsonB
+  active     Boolean  @default(false)
+
+  @@unique([name, version])
+  @@map("risk_rules")
+}
+
+model RiskReview {
+  id         String    @id @default(uuid()) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  orderId    String    @map("order_id") @db.Uuid
+  status     String
+  hits       Json      @db.JsonB
+  reviewerId String?   @map("reviewer_id") @db.Uuid
+  reason     String
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewer   User?     @relation(fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId])
+  @@index([reviewerId])
+  @@map("risk_reviews")
+}
