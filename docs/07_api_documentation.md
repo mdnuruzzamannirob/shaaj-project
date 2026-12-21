@@ -8909,7 +8909,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Requires `payments.reconcile`. Filter by carrier, status (`pending`, `partial` or `reconciled`) and inclusive statement dates (`YYYY-MM-DD`). Results are ordered by date descending and ID ascending.
+- **Validation rules** — Requires `payments.reconcile`. Filter by carrier, status (`pending`, `partial` or `reconciled`) and inclusive statement dates (`YYYY-MM-DD`). Results are ordered by date descending and ID ascending. The list and detail report `lastReconciledAt`, `nextReconcileAt` and `scheduledAttempts` alongside statement history. Closed or exhausted statements have a null next scheduled attempt.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9026,7 +9026,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require `payments.reconcile`, the staff origin, CSRF and an `Idempotency-Key`. Match exact carrier and tracking for a verified delivered original shipment on a delivered COD order. A single BDT COD payment must agree with the line gross and frozen order total. Eligible pending collections become paid atomically. An already collected payment keeps its original collection timestamp. Delivery and existing collection evidence must fall on or before the statement date in Asia/Dhaka. Future statement dates cannot reconcile. One payment can link to one statement line. Unresolved lines keep a `matchReason` and are eligible for a later retry. The response returns cumulative batch counts. Fee posting follows T-109.
+- **Validation rules** — Require `payments.reconcile`, the staff origin, CSRF and an `Idempotency-Key`. Match exact carrier and tracking for a verified delivered original shipment on a delivered COD order. A single BDT COD payment must agree with the line gross and frozen order total. Eligible pending collections become paid atomically. An already collected payment keeps its original collection timestamp. Delivery and existing collection evidence must fall on or before the statement date in Asia/Dhaka. Future statement dates cannot reconcile. One payment can link to one statement line. Unresolved lines keep a `matchReason` and are eligible for a later retry. The response returns cumulative batch counts. If enabled, scheduled reconciliation applies the same matching rules to up to four due batches per poll, with 15 minutes between attempts and up to 12 scheduled attempts per batch. An exhausted batch can still be reconciled manually. Fee posting follows T-109.
 - **Idempotent?** Yes. A retry with the same key returns the saved batch outcome for 24 hours. After correcting evidence, submit a fresh key to retry unmatched lines.
 
 **Errors**

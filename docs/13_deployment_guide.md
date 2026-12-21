@@ -53,6 +53,8 @@ SMS delivery defaults off. Set `TWILIO_SMS_ENABLED=true` on the worker with the 
 
 Order notices use the worker’s `SMTP_URL` and `MAIL_FROM` for email. The worker resolves the current verified email and preference before sending. Keep email, SMS and stock expiry loops independent. The worker retries explicitly rejected temporary submissions up to three attempts with 30- and 60-second backoff. Twilio HTTP 429 and explicit SMTP 4xx replies are retryable. Interrupted submissions or replies that leave acceptance uncertain require operator review. The worker rechecks preference and current contact before each attempt. [Twilio rate limits](https://www.twilio.com/docs/api/errors/20429), [Nodemailer error reference](https://nodemailer.com/errors).
 
+Enable scheduled COD reconciliation on the worker with `COD_RECONCILIATION_ENABLED=true` after approving the courier statement workflow. Each poll processes up to four due statements. Unresolved batches retry after 15 minutes and stop scheduling after 12 automatic attempts. Operators can retry exhausted statements through the staff API. Statement list and detail show last attempt, next scheduled attempt and automatic attempt count.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.

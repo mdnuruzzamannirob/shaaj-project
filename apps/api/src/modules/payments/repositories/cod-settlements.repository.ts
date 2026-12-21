@@ -82,6 +82,20 @@ export async function matchCodLine(database: Prisma.TransactionClient, id: strin
   }
 }
 
-export function updateCodBatchStatus(database: Prisma.TransactionClient, id: string, status: string) {
-  return database.codBatch.update({ where: { id }, data: { status }, select: { id: true, status: true } });
+export function saveCodBatchOutcome(database: Prisma.TransactionClient, id: string,
+  data: Pick<Prisma.CodBatchUpdateInput, "status" | "lastReconciledAt" | "nextReconcileAt" | "scheduledAttempts">) {
+  return database.codBatch.update({ where: { id }, data, select: { id: true, status: true } });
+}
+
+export async function claimDueCodStatement(database: Prisma.TransactionClient, now: Date, maxAttempts: number) {
+  const [batch] = await database.$queryRaw<{ id: string }[]>`
+    SELECT id FROM cod_batches
+    WHERE status IN ('pending', 'partial') AND next_reconcile_at <= ${now}
+      AND scheduled_attempts < ${maxAttempts}
+      AND statement_date <= date_trunc('day', ${now}::timestamptz AT TIME ZONE 'Asia/Dhaka') AT TIME ZONE 'UTC'
+    ORDER BY next_reconcile_at, id
+    FOR UPDATE SKIP LOCKED
+    LIMIT 1
+  `;
+  return batch?.id;
 }

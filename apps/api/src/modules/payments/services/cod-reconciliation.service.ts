@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { Prisma, type PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
 import {
-  findCodShipmentOrders, findCodStatement, insertCodStatement, lockCodShipmentOrders, lockCodStatement,
-  lockCodStatementRetry, markCodLineUnmatched, matchCodLine, readCodMatchCandidates, updateCodBatchStatus,
+  claimDueCodStatement, findCodShipmentOrders, findCodStatement, insertCodStatement, lockCodShipmentOrders, lockCodStatement,
+  lockCodStatementRetry, markCodLineUnmatched, matchCodLine, readCodMatchCandidates, saveCodBatchOutcome,
 } from "../repositories/cod-settlements.repository.ts";
 import { findReconciliationSession, findSettlementRetry, saveSettlementRetry } from "../repositories/payment-settlements.repository.ts";
 import type { CodStatementInput } from "../schemas/record-cod-settlement.schema.ts";
@@ -98,39 +98,66 @@ export async function reconcileCodStatement(
     if (prior && prior.expiresAt > new Date()) return prior.result;
     const batch = await findCodStatement(tx, id);
     if (!batch) throw new PaymentReconciliationError(404);
-    const open = batch.lines.filter((line) => line.status === "unmatched");
-    if (!open.length) return { id, status: batch.status, matched: batch.lines.length, unmatched: 0 };
-    const tracking = open.map((line) => line.tracking);
-    const orders = await findCodShipmentOrders(tx, batch.carrier, tracking);
-    const lockedOrders = [...new Set(orders.map(({ orderId }) => orderId))];
-    if (lockedOrders.length) {
-      await lockCodShipmentOrders(tx, lockedOrders);
+    if (batch.status === "reconciled") return { id, status: batch.status, matched: batch.lines.length, unmatched: 0 };
+    const result = await matchLockedStatement(tx, batch, new Date(), false, async () => {
       if (!await findReconciliationSession(tx, actor)) throw new PaymentReconciliationError(403);
-    }
-    const candidates = await readCodMatchCandidates(tx, batch.carrier, tracking);
-    const locked = new Set(lockedOrders);
-    const byTracking = new Map(candidates.filter(({ orderId }) => locked.has(orderId)).map((shipment) => [shipment.tracking, shipment]));
-    const statementStart = new Date(batch.statementDate.toISOString().slice(0, 10) + "T00:00:00+06:00");
-    if (statementStart > new Date()) throw new PaymentReconciliationError(409);
-    const claimed = new Set<string>();
-    let matched = batch.lines.length - open.length;
-    for (const line of open) {
-      const result = matchCandidate(byTracking.get(line.tracking), line.gross, statementStart);
-      if (!result.match) {
-        await markCodLineUnmatched(tx, line.id, result.reason);
-      } else if (claimed.has(result.match.paymentId)) {
-        await markCodLineUnmatched(tx, line.id, "payment_already_matched");
-      } else {
-        await matchCodLine(tx, line.id, result.match);
-        claimed.add(result.match.paymentId);
-        matched++;
-      }
-    }
-    const unmatched = batch.lines.length - matched;
-    const { status } = await updateCodBatchStatus(tx, id, unmatched ? "partial" : "reconciled");
-    const result = { id, status, matched, unmatched };
+    });
     await recordStaffMutation(tx, actor.userId, "cod-statement.reconcile", `cod-settlements/${id}`);
     await saveSettlementRetry(tx, { scope, key, requestHash: id, result, expiresAt: new Date(Date.now() + 86_400_000) });
     return result;
+  }, { timeout: 20_000 });
+}
+
+const retryDelayMs = 15 * 60_000;
+const maxScheduledAttempts = 12;
+
+async function matchLockedStatement(
+  tx: Prisma.TransactionClient, batch: NonNullable<Awaited<ReturnType<typeof findCodStatement>>>,
+  now: Date, scheduled: boolean, authorize?: () => Promise<void>,
+) {
+  const open = batch.lines.filter((line) => line.status === "unmatched");
+  const tracking = open.map((line) => line.tracking);
+  const orders = await findCodShipmentOrders(tx, batch.carrier, tracking);
+  const lockedOrders = [...new Set(orders.map(({ orderId }) => orderId))];
+  if (lockedOrders.length) {
+    await lockCodShipmentOrders(tx, lockedOrders);
+    await authorize?.();
+  }
+  const candidates = await readCodMatchCandidates(tx, batch.carrier, tracking);
+  const locked = new Set(lockedOrders);
+  const byTracking = new Map(candidates.filter(({ orderId }) => locked.has(orderId)).map((shipment) => [shipment.tracking, shipment]));
+  const statementStart = new Date(batch.statementDate.toISOString().slice(0, 10) + "T00:00:00+06:00");
+  if (statementStart > now) throw new PaymentReconciliationError(409);
+  const claimed = new Set<string>();
+  let matched = batch.lines.length - open.length;
+  for (const line of open) {
+    const result = matchCandidate(byTracking.get(line.tracking), line.gross, statementStart);
+    if (!result.match) {
+      await markCodLineUnmatched(tx, line.id, result.reason);
+    } else if (claimed.has(result.match.paymentId)) {
+      await markCodLineUnmatched(tx, line.id, "payment_already_matched");
+    } else {
+      await matchCodLine(tx, line.id, result.match);
+      claimed.add(result.match.paymentId);
+      matched++;
+    }
+  }
+  const unmatched = batch.lines.length - matched;
+  const scheduledAttempts = batch.scheduledAttempts + Number(scheduled);
+  const nextReconcileAt = unmatched && scheduledAttempts < maxScheduledAttempts
+    ? new Date(now.getTime() + retryDelayMs) : null;
+  const { status } = await saveCodBatchOutcome(tx, batch.id, {
+    status: unmatched ? "partial" : "reconciled", lastReconciledAt: now, nextReconcileAt, scheduledAttempts,
   });
+  return { id: batch.id, status, matched, unmatched };
+}
+
+export function reconcileNextDueCodStatement(prisma: PrismaClient, now: Date) {
+  return prisma.$transaction(async (tx) => {
+    const id = await claimDueCodStatement(tx, now, maxScheduledAttempts);
+    if (!id) return null;
+    const batch = await findCodStatement(tx, id);
+    if (!batch) throw new Error("Claimed COD statement missing");
+    return matchLockedStatement(tx, batch, now, true);
+  }, { timeout: 20_000 });
 }

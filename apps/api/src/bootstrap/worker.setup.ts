@@ -7,6 +7,7 @@ import { processSmsNotifications } from "../modules/notifications/processors/sms
 import { processInactiveCarts } from "../modules/cart/processors/abandoned-cart.processor.ts";
 import { logger } from "../config/logger.config.ts";
 import { createPrismaClient } from "../infrastructure/database/prisma.service.ts";
+import { processDueCodStatements } from "../modules/payments/processors/cod-settlement-reconciliation.processor.ts";
 import { expireDueStockHolds } from "../modules/inventory/processors/stock-expiry.processor.ts";
 
 const { DATABASE_URL } = process.env;
@@ -29,7 +30,7 @@ async function waitForNextRun() {
   }
 }
 
-async function runNotificationLoop(process: () => Promise<unknown>, failure: string) {
+async function runPollingLoop(process: () => Promise<unknown>, failure: string) {
   while (!shutdown.signal.aborted) {
     try {
       await process();
@@ -40,8 +41,11 @@ async function runNotificationLoop(process: () => Promise<unknown>, failure: str
   }
 }
 
-const smsLoop = sms && runNotificationLoop(() => processSmsNotifications(prisma, sms, 3), "SMS notification processing failed");
-const emailLoop = sendOrderEmail && runNotificationLoop(() => processEmailNotifications(prisma, sendOrderEmail), "Email notification processing failed");
+const smsLoop = sms && runPollingLoop(() => processSmsNotifications(prisma, sms, 3), "SMS notification processing failed");
+const emailLoop = sendOrderEmail && runPollingLoop(() => processEmailNotifications(prisma, sendOrderEmail), "Email notification processing failed");
+
+const codReconciliationLoop = process.env.COD_RECONCILIATION_ENABLED === "true"
+  && runPollingLoop(() => processDueCodStatements(prisma), "COD reconciliation failed");
 
 try {
   while (!shutdown.signal.aborted) {
@@ -63,6 +67,6 @@ try {
   }
 } finally {
   shutdown.abort();
-  await Promise.all([smsLoop, emailLoop]);
+  await Promise.all([smsLoop, emailLoop, codReconciliationLoop]);
   await prisma.$disconnect();
 }

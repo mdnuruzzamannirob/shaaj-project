@@ -8,10 +8,14 @@ model CodBatch {
   net           BigInt
   statementDate DateTime       @map("statement_date") @db.Timestamptz
   status        String
+  lastReconciledAt DateTime? @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt  DateTime? @default(now()) @map("next_reconcile_at") @db.Timestamptz
+  scheduledAttempts Int     @default(0) @map("scheduled_attempts")
   lines         CodBatchLine[]
 
   @@unique([carrier, reference])
   @@index([statementDate, id])
+  @@index([nextReconcileAt, id])
   @@map("cod_batches")
 }
 
