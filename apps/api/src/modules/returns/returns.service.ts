@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
+import { lockReservationWarehouses } from "../inventory/repositories/stock-reservation.repository.ts";
 import { findOrderOperationRetry, lockOrderForTransition, recordOrderOperationRetry } from "../orders/repositories/orders.repository.ts";
 import { ProcurementWriteError, writeProcurement } from "../procurement/procurement-write.ts";
 import { eligibleReturnAllocations, type ReturnPolicy } from "./policies/return-eligibility.policy.ts";
-import { createReturnClaim, findReturnLine, findReturnOrderId, findReturnToReview, saveReturnReview } from "./returns.repository.ts";
+import { createReturnClaim, findReturnLine, findReturnOrderId, findReturnToReview, saveReturnInspection, saveReturnReceipt, saveReturnReview } from "./returns.repository.ts";
+import type { inspectReturnInput, receiveReturnInput } from "./schemas/receive-return.schema.ts";
 import type { reviewReturnInput } from "./schemas/approve-return.schema.ts";
 import type { createGuestReturnInput, createReturnInput } from "./schemas/create-return.schema.ts";
 
@@ -71,15 +73,26 @@ export function requestGuestReturn(prisma: PrismaClient, actor: StaffActor, key:
   });
 }
 
-export function reviewReturn(prisma: PrismaClient, actor: StaffActor, key: string, id: string,
-  input: z.infer<typeof reviewReturnInput>) {
+export function transitionReturn(prisma: PrismaClient, actor: StaffActor, key: string, id: string,
+  input: z.infer<typeof reviewReturnInput | typeof receiveReturnInput | typeof inspectReturnInput>) {
   return writeProcurement(prisma, actor, key, {
     collection: "returns", operation: "transition", action: `return.${input.action}`, id, data: input,
+    additionalPermission: input.action === "inspect" ? "quality-control.inspect" : undefined,
   }, async (tx) => {
     const reference = await findReturnToReview(tx, id);
     if (!reference || !await lockOrderForTransition(tx, reference.line.orderId)) throw new ProcurementWriteError(404);
     const current = await findReturnToReview(tx, id);
-    if (!current || current.status !== "requested") throw new ProcurementWriteError(409);
+    if (!current) throw new ProcurementWriteError(409);
+    if (input.action === "receive") {
+      if (current.status !== "approved" || input.receivedQuantity > current.quantity) throw new ProcurementWriteError(409);
+      return saveReturnReceipt(tx, id, input.receivedQuantity, input.reason);
+    }
+    if (input.action === "inspect") {
+      if (current.status !== "received" || input.sellable + input.damaged !== current.receivedQuantity
+        || !(await lockReservationWarehouses(tx, [input.warehouseId])).length) throw new ProcurementWriteError(409);
+      return saveReturnInspection(tx, id, input);
+    }
+    if (current.status !== "requested") throw new ProcurementWriteError(409);
     if (input.action === "approve" && (
       current.allocations.some(({ shipment }) => shipment.status !== "delivered") ||
       current.allocations.reduce((sum, part) => sum + part.quantity, 0) !== current.quantity

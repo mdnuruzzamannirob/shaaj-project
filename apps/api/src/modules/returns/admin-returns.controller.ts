@@ -7,7 +7,8 @@ import { orderIdempotencyKey } from "../orders/schemas/cancel-order.schema.ts";
 import { ProcurementWriteError } from "../procurement/procurement-write.ts";
 import type { ReturnPolicy } from "./policies/return-eligibility.policy.ts";
 import { findStaffReturn, listStaffReturns } from "./returns.repository.ts";
-import { requestGuestReturn, reviewReturn } from "./returns.service.ts";
+import { requestGuestReturn, transitionReturn } from "./returns.service.ts";
+import { inspectReturnInput, receiveReturnInput } from "./schemas/receive-return.schema.ts";
 import { reviewReturnInput } from "./schemas/approve-return.schema.ts";
 import { createGuestReturnInput, returnLineId } from "./schemas/create-return.schema.ts";
 
@@ -17,6 +18,7 @@ const errors = {
   404: { error: { code: "NOT_FOUND", message: "Record unavailable" } },
   409: { error: { code: "CONFLICT", message: "Refresh before retrying" } },
 };
+const transitionInput = z.union([reviewReturnInput, receiveReturnInput, inspectReturnInput]);
 const listInput = searchablePagination.extend({
   status: z.enum(["requested", "approved", "rejected", "cancelled", "received", "inspected", "completed"]).optional(),
 });
@@ -48,10 +50,10 @@ export function createAdminReturnsController(prisma: PrismaClient, policy: Retur
   const transition: RequestHandler = async (request, response) => {
     const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
     const id = returnLineId.safeParse(request.params.id);
-    const input = reviewReturnInput.safeParse(request.body);
+    const input = transitionInput.safeParse(request.body);
     if (!key.success || !id.success || !input.success) { response.status(400).json(errors[400]); return; }
     try {
-      response.json(await reviewReturn(prisma, response.locals.staffActor, key.data, id.data, input.data));
+      response.json(await transitionReturn(prisma, response.locals.staffActor, key.data, id.data, input.data));
     } catch (error) {
       if (!(error instanceof ProcurementWriteError)) throw error;
       response.status(error.status).json(errors[error.status]);

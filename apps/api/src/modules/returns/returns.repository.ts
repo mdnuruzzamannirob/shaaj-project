@@ -42,7 +42,8 @@ const staffReturnSelect = {
 } satisfies Prisma.ReturnClaimSelect;
 
 export function findStaffReturn(database: Prisma.TransactionClient, id: string) {
-  return database.returnClaim.findUnique({ where: { id }, select: { ...staffReturnSelect, contactEvidenceReference: true } });
+  return database.returnClaim.findUnique({ where: { id }, select: { ...staffReturnSelect, contactEvidenceReference: true, receivedAt: true, receivedQuantity: true, receiptReason: true,
+    sellable: true, damaged: true, inspectionReason: true, inspectedAt: true, inspectionWarehouseId: true } });
 }
 
 export async function listStaffReturns(prisma: PrismaClient, query: { q: string; status?: string; page: number; limit: number }) {
@@ -63,7 +64,7 @@ export async function listStaffReturns(prisma: PrismaClient, query: { q: string;
 
 export function findReturnToReview(database: Prisma.TransactionClient, id: string) {
   return database.returnClaim.findUnique({ where: { id }, select: {
-    status: true, quantity: true, line: { select: { orderId: true } },
+    status: true, quantity: true, receivedQuantity: true, line: { select: { orderId: true } },
     allocations: { select: { quantity: true, shipment: { select: { status: true } } } },
   } });
 }
@@ -71,4 +72,19 @@ export function findReturnToReview(database: Prisma.TransactionClient, id: strin
 export function saveReturnReview(database: Prisma.TransactionClient, id: string, status: "approved" | "rejected", reason: string) {
   return database.returnClaim.update({ where: { id }, data: { status, reviewReason: reason, reviewedAt: new Date() },
     select: { id: true, status: true } });
+}
+
+
+export function saveReturnReceipt(database: Prisma.TransactionClient, id: string, quantity: number, reason: string) {
+  return database.returnClaim.update({ where: { id }, data: {
+    status: "received", receivedQuantity: quantity, receivedAt: new Date(), receiptReason: reason,
+  }, select: { id: true, status: true } });
+}
+
+export function saveReturnInspection(database: Prisma.TransactionClient, id: string,
+  input: { sellable: number; damaged: number; reason: string; warehouseId: string }) {
+  return database.returnClaim.update({ where: { id }, data: {
+    status: "inspected", sellable: input.sellable, damaged: input.damaged, inspectionReason: input.reason,
+    inspectionWarehouseId: input.warehouseId, inspectedAt: new Date(),
+  }, select: { id: true, status: true } });
 }

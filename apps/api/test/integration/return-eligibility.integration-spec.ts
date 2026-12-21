@@ -140,15 +140,15 @@ test("owned return claims consume only eligible delivered units across concurren
     const reader = await staff(["returns.read"]);
     const guestOrder = await prisma.order.create({ data: {
       number: randomUUID(), status: "delivered", guestHash: randomUUID(), address: { phone: "+8801700000000" },
-      lines: { create: { variantId: variant.id, quantity: 1 } },
+      lines: { create: { variantId: variant.id, quantity: 2 } },
     }, include: { lines: true } });
     const guestLine = guestOrder.lines[0].id;
     await prisma.shipment.create({ data: {
       orderId: guestOrder.id, carrier: "Manual", status: "delivered", deliveredAt: new Date(),
-      lines: { create: { orderLineId: guestLine, quantity: 1 } },
+      lines: { create: { orderLineId: guestLine, quantity: 2 } },
     } });
     const admin = "/admin/returns";
-    const guestInput = { lineId: guestLine, quantity: 1, reason: "Wrong size", contactEvidenceReference: "TICKET-163" };
+    const guestInput = { lineId: guestLine, quantity: 2, reason: "Wrong size", contactEvidenceReference: "TICKET-163" };
     expect((await owner.request(create, { ...input, lineId: guestLine, quantity: 1 })).status).toBe(403);
     expect((await reader.request(admin, guestInput)).status).toBe(403);
     expect((await reviewer.request(admin, guestInput, randomUUID(), false)).status).toBe(403);
@@ -175,6 +175,38 @@ test("owned return claims consume only eligible delivered units across concurren
     for (const response of approvals) expect(await response.json()).toEqual({ id: guestClaim.id, status: "approved" });
     expect((await reviewer.request(action, { action: "reject", reason: "Conflicting review" })).status).toBe(409);
     expect(await prisma.audit.count({ where: { actorId: reviewer.userId, target: `returns/${guestClaim.id}` } })).toBe(2);
+    const warehouse = await prisma.warehouse.create({ data: { code: randomUUID(), name: "Return desk", active: true } });
+    const receipt = { action: "receive", receivedQuantity: 1, reason: "Physical parcel counted" };
+    const inspection = { action: "inspect", sellable: 0, damaged: 1, warehouseId: warehouse.id, reason: "Damaged garment" };
+    expect((await reviewer.request(action, inspection)).status).toBe(403);
+    const quality = await prisma.permission.upsert({ where: { code: "quality-control.inspect" },
+      create: { code: "quality-control.inspect", description: "Inspect" }, update: {} });
+    const qualityRole = await prisma.role.create({ data: { name: randomUUID(), permissions: { create: { permissionId: quality.id } } } });
+    await prisma.userRole.create({ data: { userId: reviewer.userId, roleId: qualityRole.id } });
+    expect((await reviewer.request(action, inspection)).status).toBe(409);
+    expect((await reviewer.request(action, { ...receipt, receivedQuantity: 3 })).status).toBe(409);
+    const receiptKey = randomUUID();
+    expect(await (await reviewer.request(action, receipt, receiptKey)).json()).toEqual({ id: guestClaim.id, status: "received" });
+    expect(await (await reviewer.request(action, receipt, receiptKey)).json()).toEqual({ id: guestClaim.id, status: "received" });
+    expect((await reviewer.request(action, receipt)).status).toBe(409);
+    expect((await reviewer.request(action, { ...inspection, sellable: 1 })).status).toBe(409);
+    await prisma.warehouse.update({ where: { id: warehouse.id }, data: { active: false } });
+    expect((await reviewer.request(action, inspection)).status).toBe(409);
+    await prisma.warehouse.update({ where: { id: warehouse.id }, data: { active: true } });
+    const inspectKey = randomUUID();
+    const inspected = await Promise.all([reviewer.request(action, inspection, inspectKey), reviewer.request(action, inspection, inspectKey)]);
+    expect(inspected.map(({ status }) => status)).toEqual([200, 200]);
+    for (const response of inspected) expect(await response.json()).toEqual({ id: guestClaim.id, status: "inspected" });
+    expect(await (await reader.request(`${admin}/${guestClaim.id}`)).json()).toMatchObject({
+      status: "inspected", receivedQuantity: 1, sellable: 0, damaged: 1,
+      inspectionWarehouseId: warehouse.id, receiptReason: receipt.reason, inspectionReason: inspection.reason,
+    });
+    expect((await reviewer.request(admin, { ...guestInput, quantity: 1 })).status).toBe(409);
+    expect(await prisma.stock.count({ where: { warehouseId: warehouse.id } })).toBe(0);
+    expect(await prisma.audit.count({ where: { target: `returns/${guestClaim.id}`, action: "return.inspect" } })).toBe(1);
+    await prisma.userRole.deleteMany({ where: { userId: reviewer.userId, roleId: qualityRole.id } });
+    expect((await reviewer.request(action, inspection, inspectKey)).status).toBe(403);
+
     const rejected = await reviewer.request(`${admin}/${active.id}/actions`, { action: "reject", reason: "Inspection request withdrawn" });
     expect(await rejected.json()).toEqual({ id: active.id, status: "rejected" });
     expect((await owner.request(eligibility)).status).toBe(200);

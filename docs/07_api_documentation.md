@@ -7242,8 +7242,9 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Current backend** — `approve` and `reject` are available for a requested claim. Require staff origin, CSRF proof, `returns.transition`, Idempotency-Key and a reason. Approval checks the saved allocation still covers all units in delivered parcels. Rejection releases claimable capacity. Review evidence and audit write in the same transaction.
-- **Follow-up scope** — Allowed actions by state and specific grant: approve, reject, receive, inspect. Require sellable count on inspection and verified external proof before financial success; record restored units against original cost issue and inspect condition before sellable restoration (receive uses receivedQuantity; inspect uses sellable and damaged counts totaling receivedQuantity and a warehouseId).
+- **Approval or rejection** — `approve` and `reject` are available for a requested claim. Require staff origin, CSRF proof, `returns.transition`, Idempotency-Key and a reason. Approval checks the saved allocation still covers all units in delivered parcels. Rejection releases claimable capacity. Review evidence and audit write in the same transaction.
+- **Receipt** — Submit `receive` with `receivedQuantity` and a reason for an approved claim. It records once and accepts a physical count between one and the claimed quantity. A short receipt preserves the original claim and the actual received count for reconciliation.
+- **Inspection** — Submit `inspect` with `sellable`, `damaged`, `warehouseId` and a reason after receipt. Require both `returns.transition` and `quality-control.inspect`. The warehouse must be active and counts must equal `receivedQuantity`. Warehouse, receipt and inspection details are recorded with audit evidence. Linking original cost issues and applying inventory and financial recovery follow T-110 and T-111.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
