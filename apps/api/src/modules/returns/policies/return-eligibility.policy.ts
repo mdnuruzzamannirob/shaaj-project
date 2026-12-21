@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { findOwnedReturnLine } from "../returns.repository.ts";
+import type { findReturnLine } from "../returns.repository.ts";
 
 const day = 86_400_000;
-type ReturnLine = NonNullable<Awaited<ReturnType<typeof findOwnedReturnLine>>>;
+type ReturnLine = NonNullable<Awaited<ReturnType<typeof findReturnLine>>>;
 
 export function loadReturnPolicy(env: NodeJS.ProcessEnv) {
   const days = env.RETURN_WINDOW_DAYS ? z.coerce.number().int().min(1).max(365).parse(env.RETURN_WINDOW_DAYS) : 0;

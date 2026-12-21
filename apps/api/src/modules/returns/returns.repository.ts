@@ -1,8 +1,8 @@
-import type { Prisma } from "../../generated/prisma/client.ts";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client.ts";
 
-export function findOwnedReturnLine(database: Prisma.TransactionClient, lineId: string, customerId: string) {
+export function findReturnLine(database: Prisma.TransactionClient, lineId: string, order: Prisma.OrderWhereInput) {
   return database.orderLine.findFirst({
-    where: { id: lineId, order: { customerId } },
+    where: { id: lineId, order },
     select: {
       id: true, orderId: true, quantity: true, variantId: true,
       shipmentLines: {
@@ -13,7 +13,7 @@ export function findOwnedReturnLine(database: Prisma.TransactionClient, lineId: 
         where: { status: { notIn: ["cancelled", "rejected"] } },
         select: { quantity: true, allocations: { select: { shipmentId: true, quantity: true } } },
       },
-      order: { select: { status: true, _count: { select: { shipments: { where: { status: "delivered" } } } }, events: {
+      order: { select: { status: true, address: true, _count: { select: { shipments: { where: { status: "delivered" } } } }, events: {
         where: { status: "delivered" }, orderBy: { createdAt: "asc" }, take: 1, select: { createdAt: true },
       } } },
     },
@@ -21,7 +21,7 @@ export function findOwnedReturnLine(database: Prisma.TransactionClient, lineId: 
 }
 
 export function createReturnClaim(database: Prisma.TransactionClient, input: {
-  lineId: string; quantity: number; reason: string; allocations: { shipmentId: string; quantity: number }[];
+  lineId: string; quantity: number; reason: string; contactEvidenceReference?: string; allocations: { shipmentId: string; quantity: number }[];
 }) {
   const { allocations, ...data } = input;
   return database.returnClaim.create({
@@ -31,6 +31,44 @@ export function createReturnClaim(database: Prisma.TransactionClient, input: {
 }
 
 
-export function findOwnedReturnOrderId(database: Prisma.TransactionClient, lineId: string, customerId: string) {
-  return database.orderLine.findFirst({ where: { id: lineId, order: { customerId } }, select: { orderId: true } });
+export function findReturnOrderId(database: Prisma.TransactionClient, lineId: string, order: Prisma.OrderWhereInput) {
+  return database.orderLine.findFirst({ where: { id: lineId, order }, select: { orderId: true } });
+}
+
+
+const staffReturnSelect = {
+  id: true, lineId: true, quantity: true, reason: true, status: true, createdAt: true,
+  reviewReason: true, reviewedAt: true,
+} satisfies Prisma.ReturnClaimSelect;
+
+export function findStaffReturn(database: Prisma.TransactionClient, id: string) {
+  return database.returnClaim.findUnique({ where: { id }, select: { ...staffReturnSelect, contactEvidenceReference: true } });
+}
+
+export async function listStaffReturns(prisma: PrismaClient, query: { q: string; status?: string; page: number; limit: number }) {
+  const where: Prisma.ReturnClaimWhereInput = {
+    status: query.status,
+    ...(query.q ? { OR: [
+      { reason: { contains: query.q, mode: "insensitive" } },
+      { line: { order: { number: { contains: query.q, mode: "insensitive" } } } },
+    ] } : {}),
+  };
+  const [items, total] = await prisma.$transaction([
+    prisma.returnClaim.findMany({ where, select: staffReturnSelect, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip: (query.page - 1) * query.limit, take: query.limit }),
+    prisma.returnClaim.count({ where }),
+  ], { isolationLevel: "RepeatableRead" });
+  return { items, total, page: query.page, limit: query.limit };
+}
+
+export function findReturnToReview(database: Prisma.TransactionClient, id: string) {
+  return database.returnClaim.findUnique({ where: { id }, select: {
+    status: true, quantity: true, line: { select: { orderId: true } },
+    allocations: { select: { quantity: true, shipment: { select: { status: true } } } },
+  } });
+}
+
+export function saveReturnReview(database: Prisma.TransactionClient, id: string, status: "approved" | "rejected", reason: string) {
+  return database.returnClaim.update({ where: { id }, data: { status, reviewReason: reason, reviewedAt: new Date() },
+    select: { id: true, status: true } });
 }
