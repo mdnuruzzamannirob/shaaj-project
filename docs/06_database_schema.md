@@ -1666,8 +1666,11 @@ The `(return_id, shipment_id)` primary key links each claim to the delivered par
 | net | bigint | No | Required | — | ≥ 0 | Net in paisa |
 | statement_date | timestamptz | No | Required | — | — | Statement date |
 | status | text | No | Required | — | — | Courier settlement statement state. Intake creates pending. |
+| last_reconciled_at | timestamptz | Yes | NULL | — | — | Time of the most recent manual or scheduled attempt |
+| next_reconcile_at | timestamptz | Yes | now() | — | Index | Next eligible scheduled attempt, cleared after closure or exhaustion |
+| scheduled_attempts | integer | No | 0 | — | — | Number of committed scheduled attempts |
 
-**Indexes** — Primary key, unique (carrier, reference), (statement_date, id).
+**Indexes** — Primary key, unique (carrier, reference), (statement_date, id), (next_reconcile_at, id).
 
 **On delete / update** — No outgoing foreign keys.
 

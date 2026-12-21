@@ -18,6 +18,7 @@ export default defineConfig({
       "test/integration/bkash-checkout.integration-spec.ts",
       "test/integration/payment-webhook.integration-spec.ts",
       "test/integration/online-settlement.integration-spec.ts",
+      "test/integration/cod-reconciliation.integration-spec.ts",
       "test/integration/fraud-prevention.integration-spec.ts",
       "test/integration/risk-review.integration-spec.ts",
       "test/integration/abandoned-cart.integration-spec.ts",
