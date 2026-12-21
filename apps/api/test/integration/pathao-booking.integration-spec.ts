@@ -10,6 +10,7 @@ import {
 } from "../../src/config/shipping.config.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { createPathaoSandboxProvider } from "../../src/integrations/shipping/pathao/pathao.provider.ts";
+import { createRedxSandboxProvider } from "../../src/integrations/shipping/redx/redx.provider.ts";
 import { createSteadfastProvider } from "../../src/integrations/shipping/steadfast/steadfast.provider.ts";
 import { createSession } from "../../src/modules/auth/services/session.service.ts";
 import { signAccessToken } from "../../src/modules/auth/services/token.service.ts";
@@ -19,7 +20,7 @@ const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/shaaj_test")
   throw new Error("Use the isolated shaaj_test database");
 
-test("Pathao and Steadfast bookings use frozen amounts and preserve uncertain external outcomes", async () => {
+test("Pathao, Steadfast and REDX bookings use frozen amounts and preserve uncertain external outcomes", async () => {
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://pathao.example.test";
@@ -129,6 +130,26 @@ test("Pathao and Steadfast bookings use frozen amounts and preserve uncertain ex
       return Response.json({ status: 200, delivery_status: "delivered" });
     },
   );
+  const redxBookings: Record<string, unknown>[] = [];
+  const redxReferences = new Map<string, string>();
+  let failRedxInfo = false;
+  const redx = createRedxSandboxProvider({ token: "sandbox-fixture", stores: new Map([[warehouseId, 17]]) }, async (input, init) => {
+    const endpoint = new URL(String(input));
+    expect(endpoint.origin).toBe("https://sandbox.redx.com.bd");
+    expect(new Headers(init?.headers).get("API-ACCESS-TOKEN")).toBe("Bearer sandbox-fixture");
+    if (init?.method === "POST") {
+      expect(endpoint.pathname).toBe("/v1.0.0-beta/parcel");
+      const body = JSON.parse(String(init.body));
+      redxBookings.push(body);
+      const tracking = `REDX-${body.merchant_invoice_id}`;
+      redxReferences.set(tracking, body.merchant_invoice_id);
+      return Response.json({ tracking_id: tracking });
+    }
+    const tracking = endpoint.pathname.split("/").at(-1)!;
+    expect(endpoint.pathname).toBe(`/v1.0.0-beta/parcel/info/${tracking}`);
+    if (failRedxInfo) return Response.json({}, { status: 503 });
+    return Response.json({ parcel: { tracking_id: tracking, merchant_invoice_id: redxReferences.get(tracking), status: "pickup-pending" } });
+  });
   const server = createApp(
     prisma,
     undefined,
@@ -141,7 +162,7 @@ test("Pathao and Steadfast bookings use frozen amounts and preserve uncertain ex
     undefined,
     undefined,
     undefined,
-    { pathao, steadfast },
+    { pathao, steadfast, redx },
   ).listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
@@ -460,6 +481,38 @@ test("Pathao and Steadfast bookings use frozen amounts and preserve uncertain ex
       (await request(action, "POST", actionInput, randomUUID())).status,
     ).toBe(200);
     expect(steadfastBookings).toHaveLength(2);
+
+    async function redxPlan() {
+      const { orderId, lines } = await fixture();
+      return { orderId, warehouseId, lines, carrier: "REDX", deliveryAreaId: 12,
+        deliveryArea: "Mirpur", weightGrams: 500, declaredValueTaka: 850 };
+    }
+    const redxInput = await redxPlan();
+    const redxKey = randomUUID();
+    const redxCreated = await request(create, "POST", redxInput, redxKey);
+    expect(redxCreated.status).toBe(200);
+    const redxParcel = await redxCreated.json();
+    expect(await (await request(create, "POST", redxInput, redxKey)).json()).toEqual(redxParcel);
+    expect(redxBookings).toEqual([{
+      pickup_store_id: 17, merchant_invoice_id: redxParcel.id, customer_name: "Frozen Buyer",
+      customer_phone: "01700000000", customer_address: "Frozen synthetic delivery address, Dhaka",
+      delivery_area: "Mirpur", delivery_area_id: 12, cash_collection_amount: "900", parcel_weight: "500", value: "850",
+    }]);
+    expect(await (await request(`/admin/shipments/${redxParcel.id}/sync`, "POST", undefined, randomUUID())).json())
+      .toMatchObject({ status: "packed", providerStatus: "pickup-pending" });
+
+    failRedxInfo = true;
+    const redxPending = await redxPlan();
+    expect((await request(create, "POST", redxPending, randomUUID())).status).toBe(503);
+    const redxReview = await prisma.shipment.findFirstOrThrow({ where: { orderId: redxPending.orderId } });
+    expect(redxReview).toMatchObject({ carrier: "REDX", status: "booking_review" });
+    expect((await request(create, "POST", redxPending, randomUUID())).status).toBe(409);
+    failRedxInfo = false;
+    const redxAction = `/admin/shipments/${redxReview.id}/actions`;
+    const redxRecovery = { action: "reconcile-booking", reason: "Merchant verified", tracking: `REDX-${redxReview.id}` };
+    expect((await request(redxAction, "POST", { ...redxRecovery, tracking: redxParcel.tracking }, randomUUID())).status).toBe(503);
+    expect((await request(redxAction, "POST", redxRecovery, randomUUID())).status).toBe(200);
+    expect(redxBookings).toHaveLength(2);
 
     mode = "uncertain";
     const uncertain = await fixture();

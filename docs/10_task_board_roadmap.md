@@ -112,7 +112,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-082 | Add risk-cleared packing and FIFO carrier handover | M-5 | F-11 | 1–2 days | Pending | Backend done ([manual parcel plans](07_api_documentation.md#api-134), [FIFO handover](07_api_documentation.md#api-183)); multi-warehouse allocation, partial dispatch and manual cancellation covered; UI and provider booking/tracking follow their tasks |
 | T-083 | Test Pathao booking and tracking | M-5 | F-11 | 1–2 days | Pending | Backend and public-sandbox booking/tracking done ([retained smoke evidence](evidence/2026-12-21-pathao-sandbox.md)); configured merchant/warehouse acceptance, UI, provider void, callbacks and delivered finance posting remain separate; exact whole-taka single-parcel COD only |
 | T-084 | Test Steadfast booking and tracking | M-5 | F-11 | 1–2 days | Pending | Backend implemented and fixture-tested ([booking contract](07_api_documentation.md#api-134)); live merchant booking/tracking acceptance and UI pending |
-| T-085 | Test REDX booking and tracking | M-5 | F-11 | 1–2 days | Pending | To Do |
+| T-085 | Test REDX booking and tracking | M-5 | F-11 | 1–2 days | Pending | Backend implemented and fixture-tested ([booking contract](07_api_documentation.md#api-134)); merchant sandbox acceptance and UI pending |
 | T-086 | Record RTO condition, cost recovery and restocking | M-5 | F-11 | 1–2 days | Pending | To Do |
 | T-087 | Check eligibility and claimable units | M-5 | F-12 | 1–2 days | Pending | To Do |
 | T-088 | Add guest assistance and approval queue | M-5 | F-12 | 1–2 days | Pending | To Do |

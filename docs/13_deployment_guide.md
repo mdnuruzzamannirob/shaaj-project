@@ -35,6 +35,8 @@ Pathao is sandbox-only and disabled by default. Set `PATHAO_SANDBOX_ENABLED=true
 
 Steadfast is disabled by default. Configure `STEADFAST_ENABLED=true`, `STEADFAST_API_KEY`, `STEADFAST_SECRET_KEY` and `STEADFAST_WAREHOUSE_ID` only after confirming the merchant account's pickup location matches the indicated warehouse. Enabling the adapter sends real bookings to the merchant API. Store credentials in the API environment and use an explicitly authorized parcel for provider acceptance.
 
+REDX is disabled by default and uses only the sandbox host. Set `REDX_SANDBOX_ENABLED=true`, `REDX_ACCESS_TOKEN` and `REDX_WAREHOUSE_STORES` (a JSON object mapping warehouse UUIDs to authorized sandbox pickup store IDs). Confirm the area, weight in grams and declared value against the merchant sandbox before provider acceptance.
+
 ## 3. Pre-deploy Checklist
 
 - [ ] Approve the release commit, test results and rollback image.
