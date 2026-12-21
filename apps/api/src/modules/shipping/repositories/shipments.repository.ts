@@ -11,6 +11,8 @@ const shipmentFields = {
   status: true,
   warehouseId: true,
   dispatchedAt: true,
+  deliveredAt: true,
+  deliveryReference: true,
   lines: {
     select: { orderLineId: true, quantity: true },
     orderBy: { orderLineId: "asc" },
@@ -297,4 +299,40 @@ export async function recordReturnOrderEvent(database: Prisma.TransactionClient,
 
 export function recordRtoStart(database: Prisma.TransactionClient, orderId: string, reason: string) {
   return database.orderEvent.create({ data: { orderId, reason, status: "rto_started" } });
+}
+
+export function readDeliveryOrder(database: Prisma.TransactionClient, orderId: string) {
+  return database.order.findUniqueOrThrow({ where: { id: orderId }, select: {
+    status: true, shipping: true,
+    lines: { select: { id: true, quantity: true, unitPrice: true, discount: true } },
+    shipments: {
+      where: { exchanges: { none: {} }, OR: [{ status: "returned" }, { status: "delivered", deliveredAt: { not: null } }] },
+      select: { status: true, deliveredAt: true, lines: { select: { orderLineId: true, quantity: true } } },
+    },
+  } });
+}
+
+export function readDeliveryIssues(database: Prisma.TransactionClient, shipmentId: string) {
+  return database.shipment.findUniqueOrThrow({ where: { id: shipmentId }, select: {
+    exchanges: { select: { id: true, status: true, claim: { select: { lineId: true, receivedQuantity: true } } }, take: 2 },
+    costIssues: {
+      select: { id: true, orderLineId: true, quantity: true, unitCost: true, role: true,
+        lot: { select: { unitCost: true, stock: { select: { warehouseId: true } } } },
+      },
+    },
+  } });
+}
+
+export function saveShipmentDelivery(database: Prisma.TransactionClient, id: string, deliveredAt: Date, deliveryReference: string) {
+  return database.shipment.update({ where: { id }, data: { status: "delivered", deliveredAt, deliveryReference } });
+}
+
+export async function saveDeliveredOrder(database: Prisma.TransactionClient, id: string,
+  status: "delivered" | "partially_returned", reason: string, deliveredAt: Date) {
+  await database.order.update({ where: { id }, data: { status } });
+  await database.orderEvent.create({ data: { orderId: id, status, reason, createdAt: deliveredAt } });
+}
+
+export function saveExchangeDelivery(database: Prisma.TransactionClient, id: string) {
+  return database.exchange.update({ where: { id }, data: { status: "completed" } });
 }

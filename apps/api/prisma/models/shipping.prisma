@@ -14,6 +14,7 @@ model Shipment {
   handoverReference String? @map("handover_reference")
   dispatchedAt DateTime? @map("dispatched_at") @db.Timestamptz
   deliveredAt DateTime? @map("delivered_at") @db.Timestamptz
+  deliveryReference String? @map("delivery_reference")
   lines ShipmentLine[]
   costIssues CostIssue[]
   returnAllocations ReturnClaimAllocation[]
