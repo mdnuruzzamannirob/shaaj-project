@@ -8,7 +8,7 @@
 | Status | Draft |
 | Version | 1.0 |
 | Created | 2026-12-18 |
-| Last updated | 2026-12-18 |
+| Last updated | 2026-12-21 |
 
 ## 1. API Overview
 

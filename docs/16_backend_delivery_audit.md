@@ -1,8 +1,10 @@
 # 16. Backend Delivery Audit
 
-**Audit date** 2026-12-20
+**Initial audit date** 2026-12-20
 
-**Scope** Setup and delivered backend work through the T-076 backend implementation.
+**Delivery evidence updated** 2026-12-21
+
+**Scope** Setup and delivered backend work through the T-080 backend implementation, with live-provider, UI and paid-cancellation gates identified separately.
 
 ## Architecture baseline
 
