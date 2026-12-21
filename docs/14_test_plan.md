@@ -88,7 +88,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-050 | F-17 | Zero visits | I view conversion | The API returns a null conversion rate and the chart shows unavailable | Medium | API integration covered; UI pending | [Mounted reports](../apps/api/test/integration/net-receipts.integration-spec.ts) |
 | TC-051 | F-18 | An authorized policy change | I save it | An audit entry identifies the editor | High | Not run | — |
 | TC-052 | F-18 | A public visitor | They request audit history | Access is denied | High | Not run | — |
-| TC-053 | F-18 | A simulated database outage | The latest verified backup is restored into isolation | Stock, outstanding payables and financial events reconcile before release | High | Not run | — |
+| TC-053 | F-18 | A simulated database outage | The latest verified backup is restored into isolation | Stock, outstanding payables and financial events reconcile before release | High | Passed with synthetic PostgreSQL data | [Rehearsal harness](../scripts/test-integration.sh) |
 | TC-054 | F-19 | A product page | I switch language | The same garment remains selected | High | Not run | — |
 | TC-055 | F-19 | A customer | I follow an admin link | Staff data stays hidden | High | Not run | — |
 | TC-056 | F-20 | Two delivered units priced BDT 500 each with BDT 300 cost per unit | Finance runs the merchandise report | Net merchandise revenue is BDT 1000 and COGS BDT 600 | High | Not run | — |
@@ -134,7 +134,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | Accessibility | Review keyboard flow, labels, contrast and WCAG criteria | Not run |
 | Browser support | Run critical order journeys on each target browser | Not run |
 | Security | Verify DOC-12 with two isolated users and distinct finance/privacy/staff grants | Not run |
-| Recovery | Restore snapshot and match stock lots, supplier balance, expense postings and external events | Not run |
+| Recovery | Restore snapshot and match stock lots, supplier balance, expense postings and external events | Local fixture restore and notice queue passed. Encrypted restore and external reconciliation pending. |
 | Financial integrity | Reconcile posted income, COGS, expense, credit and statement events in paisa | Not run |
 | Consent suppression | Withdraw consent after queueing and prove reminder suppressed | Not run |
 
