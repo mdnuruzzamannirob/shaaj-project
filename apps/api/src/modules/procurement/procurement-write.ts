@@ -12,13 +12,13 @@ export class ProcurementWriteError extends Error {
 }
 
 type ProcurementWrite = {
-  collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables" | "quality-control" | "purchase-returns" | "returns" | "exchanges" | "refunds" | "reviews" | "zones" | "shipping-methods" | "expense-categories" | "expenses" | "abandoned-carts";
+  collection: "suppliers" | "purchases" | "warehouses" | "inventory" | "supplier-payables" | "quality-control" | "purchase-returns" | "returns" | "exchanges" | "refunds" | "reviews" | "zones" | "shipping-methods" | "expense-categories" | "expenses" | "abandoned-carts" | "support-tickets";
   action: Parameters<typeof recordStaffMutation>[2];
   operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay" | "inspect" | "complete" | "cancel" | "damage" | "transition";
   targetCollection?: "receipts" | "movements" | "supplier-invoices" | "supplier-entries" | "inspections" | "damage-events";
   auditReason?: string;
-  permission?: "quality-control.inspect" | "expenses.category" | "expenses.post" | "cart.recovery.send";
-  additionalPermission?: "quality-control.inspect";
+  permission?: "quality-control.inspect" | "expenses.category" | "expenses.post" | "cart.recovery.send" | "support.assign";
+  additionalPermission?: "quality-control.inspect" | "support.status";
   id?: string;
   data: object;
 };

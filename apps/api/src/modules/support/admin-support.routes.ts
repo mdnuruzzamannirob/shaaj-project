@@ -12,5 +12,7 @@ export function createAdminSupportRouter(prisma: PrismaClient, config: SessionCo
   router.get("/:id", read, controller.detail);
   router.post("/:id/messages", requireStaffPermission(prisma, config, "support.reply", true),
     express.json({ limit: "32kb" }), controller.reply);
+  router.patch("/:id", requireStaffPermission(prisma, config, "support.assign", true),
+    express.json({ limit: "1kb" }), controller.update);
   return router;
 }
