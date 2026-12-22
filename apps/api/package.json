@@ -31,6 +31,7 @@
     "seed:inventory-supervisor": "node --env-file-if-exists=.env prisma/seeds/inventory-supervisor.seed.ts",
     "seed:inventory": "node --env-file-if-exists=.env prisma/seeds/inventory.seed.ts",
     "seed:finance": "node --env-file-if-exists=.env prisma/seeds/finance.seed.ts",
+    "seed:expense-posting": "node --env-file-if-exists=.env prisma/seeds/expense-posting.seed.ts",
     "seed:expenses": "node --env-file-if-exists=.env prisma/seeds/expenses.seed.ts",
     "seed:analytics": "node --env-file-if-exists=.env prisma/seeds/analytics.seed.ts",
     "seed:orders": "node --env-file-if-exists=.env prisma/seeds/orders.seed.ts",

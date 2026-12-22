@@ -2,6 +2,8 @@ model FinancialEvent {
   id           String       @id @default(uuid()) @db.Uuid
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
   damageId     String?      @unique @map("damage_id") @db.Uuid
+  expenseId    String?      @map("expense_id") @db.Uuid
+  expense      Expense?     @relation(fields: [expenseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   kind         String
   amount       BigInt
   direction    String
@@ -10,6 +12,7 @@ model FinancialEvent {
   damage       DamageEvent? @relation(fields: [damageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([kind, recognizedAt])
+  @@index([expenseId])
   @@map("financial_events")
 }
 

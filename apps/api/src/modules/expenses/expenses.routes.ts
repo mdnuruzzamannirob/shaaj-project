@@ -17,5 +17,6 @@ export function createExpensesRouter(prisma: PrismaClient, config: SessionConfig
   router.get("/expenses/:id", read, controller.detail);
   router.post("/expenses", requireStaffPermission(prisma, config, "expenses.create", true), json, controller.createDraft);
   router.patch("/expenses/:id", requireStaffPermission(prisma, config, "expenses.update", true), json, controller.updateDraft);
+  router.post("/expenses/:id/actions", requireStaffPermission(prisma, config, "expenses.post", true), json, controller.action);
   return router;
 }

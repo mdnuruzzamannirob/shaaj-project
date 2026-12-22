@@ -16,7 +16,8 @@ type ProcurementWrite = {
   action: Parameters<typeof recordStaffMutation>[2];
   operation: "create" | "update" | "confirm" | "receive" | "adjust" | "transfer" | "invoice" | "pay" | "inspect" | "complete" | "cancel" | "damage" | "transition";
   targetCollection?: "receipts" | "movements" | "supplier-invoices" | "supplier-entries" | "inspections" | "damage-events";
-  permission?: "quality-control.inspect" | "expenses.category";
+  auditReason?: string;
+  permission?: "quality-control.inspect" | "expenses.category" | "expenses.post";
   additionalPermission?: "quality-control.inspect";
   id?: string;
   data: object;
@@ -60,7 +61,7 @@ export async function writeProcurement(
       if (prior) await transaction.idempotency.delete({ where });
 
       const result = await mutate(transaction);
-      await recordStaffMutation(transaction, actor.userId, write.action, `${write.targetCollection ?? collection}/${result.id}`);
+      await recordStaffMutation(transaction, actor.userId, write.action, `${write.targetCollection ?? collection}/${result.id}`, write.auditReason);
       await transaction.idempotency.create({
         data: { scope, key, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
       });

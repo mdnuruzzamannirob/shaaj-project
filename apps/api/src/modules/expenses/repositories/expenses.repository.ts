@@ -23,8 +23,8 @@ export function findExpense(tx: Prisma.TransactionClient, id: string) {
 }
 
 export async function lockExpense(tx: Prisma.TransactionClient, id: string) {
-  const [row] = await tx.$queryRaw<{ id: string; status: string; categoryId: string }[]>`
-    SELECT id, status, category_id AS "categoryId" FROM expenses WHERE id = ${id}::uuid FOR UPDATE
+  const [row] = await tx.$queryRaw<{ id: string; status: string; categoryId: string; amount: bigint }[]>`
+    SELECT id, status, amount, category_id AS "categoryId" FROM expenses WHERE id = ${id}::uuid FOR UPDATE
   `;
   return row;
 }

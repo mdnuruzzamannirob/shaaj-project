@@ -10123,7 +10123,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Post a draft once; reverse a posted expense with documented reason. Record a corrected expense as a new draft linked to the original, without rewriting original posting; a reversal posts an opposite event and a replacement draft may refer to original by reversesId; for reverse, require original posting and reason.
+- **Validation rules** — Accepts `post` or `reverse` and a trimmed reason of 1–500 characters. Requires staff CSRF proof. Posting a draft records an expense debit at posting time. Reversing a posted expense requires its original ledger debit and records an equal credit at reversal time. The original ledger event and posting timestamp are preserved. Both actions record the staff actor and supplied reason in the audit log. A replacement can be created as a separate draft via API-260 with `reversesId` identifying the reversed expense.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
