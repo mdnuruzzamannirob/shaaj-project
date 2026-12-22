@@ -61,14 +61,14 @@ test("support ticket creation, conversations and replies enforce ownership and a
     const cookies = proof.headers.getSetCookie().map((header) => parseSetCookie(header)).map((cookie) => `${cookie?.name}=${cookie?.value}`);
     cookies.push(`shaaj_staff_access=${token}`);
 
-    function request(target: string, body?: object, retry = randomUUID()) {
+    function request(target: string, body?: object, retry = randomUUID(), method = body ? "POST" : "GET") {
       const headers = new Headers({ Origin: staffOrigin, Cookie: cookies.join("; ") });
       if (body) {
         headers.set("Content-Type", "application/json");
         headers.set("Idempotency-Key", retry);
         headers.set("X-CSRF-Token", csrfToken);
       }
-      return fetch(base + target, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+      return fetch(base + target, { method, headers, body: body && JSON.stringify(body) });
     }
     return { user, request };
   }
@@ -111,7 +111,16 @@ test("support ticket creation, conversations and replies enforce ownership and a
     const staffDetail = `${queue}/${ticket.id}`;
     expect((await reader.request(staffDetail)).status).toBe(200);
     expect((await reader.request(`${staffDetail}/messages`, { body: "No reply grant" })).status).toBe(403);
-    await prisma.supportTicket.update({ where: { id: ticket.id }, data: { assignedTo: assigned.user.id } });
+    const assignOnly = await agent(["support.assign"]);
+    const supervisor = await agent(["support.assign", "support.status"]);
+    const patch = (body: object, retry = randomUUID()) => supervisor.request(staffDetail, body, retry, "PATCH");
+    expect((await reader.request(staffDetail, { assigneeId: assigned.user.id }, randomUUID(), "PATCH")).status).toBe(403);
+    expect((await assignOnly.request(staffDetail, { status: "in_progress" }, randomUUID(), "PATCH")).status).toBe(403);
+    expect((await patch({ assigneeId: alice.user.id })).status).toBe(409);
+    expect((await patch({ status: "closed" })).status).toBe(409);
+    const assignment = await assignOnly.request(staffDetail, { assigneeId: assigned.user.id }, randomUUID(), "PATCH");
+    expect(assignment.status).toBe(200);
+    expect(await assignment.json()).toEqual({ id: ticket.id, status: "open" });
     expect((await otherAgent.request(staffDetail)).status).toBe(404);
     expect((await otherAgent.request(`${staffDetail}/messages`, { body: "Not assigned" })).status).toBe(404);
     expect(await (await otherAgent.request(`${queue}?assigneeId=${assigned.user.id}`)).json())
@@ -137,10 +146,27 @@ test("support ticket creation, conversations and replies enforce ownership and a
       { body: "Thanks for checking.", author: "customer" },
       { id: reply.id, body: message.body, author: "staff" },
     ] });
-    await prisma.supportTicket.update({ where: { id: ticket.id }, data: { status: "closed" } });
+    const resolveKey = randomUUID();
+    const resolutions = await Promise.all([patch({ status: "resolved" }, resolveKey), patch({ status: "resolved" }, resolveKey)]);
+    expect(resolutions.map((response) => response.status)).toEqual([200, 200]);
+    expect(await resolutions[0].json()).toEqual({ id: ticket.id, status: "resolved" });
+    expect((await patch({ status: "in_progress" }, resolveKey)).status).toBe(409);
+    expect(await prisma.notification.count({ where: { userId: alice.user.id, eventKey: { contains: `support.status:${ticket.id}:` },
+      message: "SHAAJ support resolved your ticket." } })).toBe(1);
+    expect((await patch({ status: "closed" })).status).toBe(200);
+    expect(await prisma.supportTicket.findUniqueOrThrow({ where: { id: ticket.id } })).toMatchObject({
+      status: "closed", closedAt: expect.any(Date),
+    });
     expect((await alice.request(`${ownDetail}/messages`, { body: "Closed" })).status).toBe(409);
     expect((await assigned.request(`${staffDetail}/messages`, { body: "Closed" })).status).toBe(409);
-    await prisma.supportTicket.update({ where: { id: ticket.id }, data: { assignedTo: otherAgent.user.id } });
+    expect((await patch({ assigneeId: otherAgent.user.id })).status).toBe(409);
+    expect((await patch({ status: "open", assigneeId: otherAgent.user.id })).status).toBe(200);
+    expect(await prisma.supportTicket.findUniqueOrThrow({ where: { id: ticket.id } })).toMatchObject({
+      status: "open", assignedTo: otherAgent.user.id, closedAt: null,
+    });
+    expect(await prisma.audit.findMany({
+      where: { target: `support-tickets/${ticket.id}`, actorId: supervisor.user.id }, select: { action: true },
+    })).toEqual(expect.arrayContaining([{ action: "support.status" }, { action: "support.assign" }]));
     expect((await assigned.request(`${staffDetail}/messages`, message, replyKey)).status).toBe(404);
 
   } finally {
