@@ -13,5 +13,6 @@ export function createFinanceRouter(prisma: PrismaClient, config: SessionConfig)
   router.get("/profit-loss", read, controller.getProfitLoss);
   router.get("/cogs", read, controller.getCogs);
   router.get("/postings", read, controller.getPostingSources);
+  router.get("/expense-report", read, controller.getExpenseReport);
   return router;
 }
