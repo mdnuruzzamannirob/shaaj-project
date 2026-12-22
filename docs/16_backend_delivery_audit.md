@@ -138,6 +138,7 @@ The table records implementation and representative verification for each delive
 | T-118 | [Customer support API](07_api_documentation.md#api-232) and [HTTP integration](../apps/api/test/integration/support.integration-spec.ts) | Covers order ownership, session and CSRF, bounded input, same-key replay, atomic opening message and filtered owner-only listing. Conversations and UI pending. |
 | T-119 | [Conversation and reply APIs](07_api_documentation.md#api-234) and [support HTTP integration](../apps/api/test/integration/support.integration-spec.ts) | Covers customer ownership, staff assignment visibility, closed-ticket rejection, concurrent idempotent replies, audit and a single private inbox notice. Assignment, resolution and UI pending. |
 | T-120 | [Assignment and status API](07_api_documentation.md#api-239) and [support HTTP integration](../apps/api/test/integration/support.integration-spec.ts) | Covers separate grants, active eligible assignees, closed/reopened transitions, scoped reply access after reassignment, replay, audit and inbox notices. UI pending. |
+| T-121 | [Privacy request and attachment API](07_api_documentation.md#api-243) and [HTTP integration](../apps/api/test/integration/privacy-export.integration-spec.ts) | Isolated PostgreSQL verifies intake and review replay, CSRF, staff grants, verified ownership, fresh login, expired and cross-session proofs, and exclusion of delivery contacts, staff text and unrelated customer orders. UI pending. No live provider dependency. |
 
 ## Findings corrected in this audit
 

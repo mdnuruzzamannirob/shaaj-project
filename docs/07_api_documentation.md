@@ -9456,7 +9456,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require recent reauthentication; kind access or deletion, only one active request of same kind.
+- **Validation rules** — Require verified email and a password-authenticated customer session started within the previous 10 minutes. Refreshing a session does not restart this window. POST requires customer origin and CSRF proof. One pending or processing request per customer and kind. Deletion requests can be submitted for review under T-122.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -9480,12 +9480,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Success response (200)**
 ```json
 {
-  "url": "https://example.com/short-lived-export",
+  "url": "/api/v1/me/privacy/data-requests/11db933b-f87d-4a12-b0b6-16febb171810/export?proof=SIGNED_PROOF",
   "expiresAt": "2027-01-02T12:05:00Z"
 }
 ```
 
-- **Validation rules** — Require recent reauthentication and completed own access request. Short-lived scoped artifact access.
+- **Validation rules** — Require a fresh customer login and a completed own access request. The response URL is relative to the API origin. Request that URL with the same customer session to receive a private JSON attachment. The proof expires after at most five minutes and cannot outlive the fresh-login window. Both responses use `Cache-Control: no-store`. An invalid, expired or mismatched proof returns 404. A new password login can obtain a new link.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9495,6 +9495,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 | 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 | 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 | 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+
+#### Scoped JSON attachment
+
+`GET /me/privacy/data-requests/{id}/export?proof=...` requires the same customer session, a fresh login, and a proof issued for this request. The attachment contains `version`, `generatedAt` and `data`. The data reflects the records at download time. Paisa amounts are decimal strings.
+
+The version 1 projection includes profile and account metadata, address-book locations and streets, owned order items and totals, customer-authored messages for owned tickets, and consent history. It excludes address recipients and their phone numbers, frozen delivery contacts, staff-authored text, credentials, provider references and internal risk and audit data. Refer requests for additional records containing other people's information to individual reviewer assessment. [ICO guidance on mixed personal data](https://ico.org.uk/for-organisations/advice-for-small-organisations/subject-access-requests-sar/subject-access-request-advice)
 
 ### API-245
 
@@ -9561,7 +9567,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Only privacy reviewers.
+- **Validation rules** — Only privacy reviewers. Supply ISO 8601 UTC timestamps for optional inclusive `from` and `to` filters.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9591,7 +9597,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Record verification and fulfillment evidence without exposing unrelated orders.
+- **Validation rules** — Returns request state, review reason, reviewer identifier and fulfillment timestamps. Customer records and export contents are outside this response.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9622,11 +9628,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
-  "status": "processing"
+  "status": "completed"
 }
 ```
 
-- **Validation rules** — Approve or reject with reason after identity verification. Worker exports or anonymizes eligible data. Preserve financial history and hold records under approved policy; retain only approved necessary history; artifact never public and download requires recent owner authentication.
+- **Validation rules** — Resolve a pending access request after verifying identity. Require a staff origin, CSRF proof and a reason. Approval permits on-demand generation of the scoped export and returns `completed`. Rejection returns `rejected`. Deletion resolution is tracked under T-122.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

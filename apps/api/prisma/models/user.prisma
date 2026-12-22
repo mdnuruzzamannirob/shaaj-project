@@ -1,4 +1,5 @@
 model User {
+  reviewedDataRequests DataRequest[]
   expenses Expense[]
   assignedSupportTickets SupportTicket[]
   supportMessages SupportMessage[]
