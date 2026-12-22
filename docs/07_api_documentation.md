@@ -8549,7 +8549,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require `cart.recovery.read`. List persisted inactivity episodes, excluding carts currently converted. Filter status (`detected`, `resumed`, `merged`, `expired`, `recovered`) and inclusive ISO `from`/`to` detection timestamps, in descending detectedAt/ascending ID order. Return lifecycle and reminder timestamps/state only, without customer contact, guest ownership proof or recovery digest. One episode per cart activity timestamp. Edits close detected episodes as resumed, merge closes the source as merged and target as resumed, and checkout closes detected episodes as converted in the same transaction. The optional worker expires guest episodes in bounded batches. `reminderEligible` stays false in this slice: no reminder is queued or sent until the consent, cap and recovery-link workflow in T-116.
+- **Validation rules** — Require `cart.recovery.read`. List persisted inactivity episodes, excluding carts currently converted. Filter status (`detected`, `resumed`, `merged`, `expired`, `recovered`) and inclusive ISO `from`/`to` detection timestamps, in descending detectedAt/ascending ID order. Return lifecycle and reminder timestamps/state only, without customer contact, guest ownership proof or recovery digest. One episode per cart activity timestamp. Edits close detected episodes as resumed, merge closes the source as merged and target as resumed, and checkout closes detected episodes as converted in the same transaction. The optional worker expires guest episodes in bounded batches. `reminderEligible` reflects current eligibility when read. API-220 checks eligibility again before writing.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -8562,8 +8562,6 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ### API-220
 
 **`POST /admin/abandoned-carts/{id}/remind`** — Queue a recovery reminder.
-
-**Planned** — Reminder queueing is T-116; T-081 implements detection and read-only state tracking only.
 
 - **Auth / Role** — Staff session · cart.recovery.send
 - **Path parameters** — id
@@ -8578,7 +8576,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Recheck inactivity, verified contact, current consent, frequency cap and active cart before queueing and sending.
+- **Validation rules** — Require staff CSRF proof. Queue after at least 24 hours of inactivity for an open, nonempty customer cart with verified email, enabled email preference and current-policy opt-in. Limit to one reminder per episode and one per customer in seven days. Recheck recipient, consent, inactivity and cart state before sending. A queued reminder expires after 24 hours. The link token expires 24 hours after issue, and the database stores its digest. Worker email delivery is opt-in and depends on deployed redemption and storefront integration.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
