@@ -25,6 +25,7 @@ model Order {
   payments  Payment[]
   riskReviews RiskReview[]
   redemption Redemption?
+  supportTickets SupportTicket[]
 
   @@index([status, expiresAt, id])
   @@index([customerId])

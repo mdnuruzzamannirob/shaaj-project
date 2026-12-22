@@ -14,6 +14,7 @@ model Customer {
   wishlist    Wishlist[]
   orders      Order[]
   reviews Review[]
+  supportTickets SupportTicket[]
 
   @@map("customers")
 }

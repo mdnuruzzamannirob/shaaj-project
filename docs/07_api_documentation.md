@@ -9102,7 +9102,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Subject and body length bounded; orderId optional and must belong to caller.
+- **Validation rules** — Require a customer account and CSRF proof. Subject and body are trimmed and limited to 160 and 4,000 characters respectively. An optional order must belong to the caller. The ticket and its opening message are saved together. The retry key is scoped to the customer.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

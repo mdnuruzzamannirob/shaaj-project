@@ -1,0 +1,33 @@
+model SupportTicket {
+  id         String           @id @default(uuid()) @db.Uuid
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  customerId String           @map("customer_id") @db.Uuid
+  orderId    String?          @map("order_id") @db.Uuid
+  subject    String
+  status     String           @default("open")
+  assignedTo String?          @map("assigned_to") @db.Uuid
+  closedAt   DateTime?        @map("closed_at") @db.Timestamptz
+  customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order      Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignee   User?            @relation(fields: [assignedTo], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  messages   SupportMessage[]
+
+  @@index([customerId, createdAt, id])
+  @@index([orderId])
+  @@index([assignedTo])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id        String        @id @default(uuid()) @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  ticketId  String        @map("ticket_id") @db.Uuid
+  authorId  String        @map("author_id") @db.Uuid
+  body      String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ticketId, createdAt, id])
+  @@index([authorId])
+  @@map("support_messages")
+}
