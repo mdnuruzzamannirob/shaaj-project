@@ -28,6 +28,8 @@ model Expense {
 
   @@index([categoryId])
   @@index([actorId])
+  financialEvents FinancialEvent[]
+
   @@index([incurredAt, id])
   @@map("expenses")
 }

@@ -46,6 +46,8 @@ const auditReasons = {
   "expense-category.create": "Expense category created",
   "expense-category.update": "Expense category changed",
   "expense.create": "Expense draft created",
+  "expense.post": "Expense posted",
+  "expense.reverse": "Expense reversed",
   "expense.update": "Expense draft edited",
   "cod-statement.record": "Courier COD statement recorded",
   "cod-statement.reconcile": "Courier COD statement reconciled",
@@ -101,6 +103,7 @@ export async function recordStaffMutation(
   actorId: string,
   action: AuditAction,
   target: string,
+  reason: string = auditReasons[action],
 ): Promise<void> {
-  await transaction.audit.create({ data: { actorId, action, target, reason: auditReasons[action] } });
+  await transaction.audit.create({ data: { actorId, action, target, reason } });
 }

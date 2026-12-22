@@ -11,7 +11,8 @@ import { createExpense, expenseId } from "../schemas/create-expense.schema.ts";
 import { filterExpenseCategories, filterExpenses } from "../schemas/filter-expenses.schema.ts";
 import { updateExpense } from "../schemas/update-expense.schema.ts";
 import { createCategory, updateCategory } from "../services/expense-category.service.ts";
-import { createExpenseDraft, editExpenseDraft } from "../services/expenses.service.ts";
+import { expenseAction } from "../schemas/expense-action.schema.ts";
+import { applyExpenseAction, createExpenseDraft, editExpenseDraft } from "../services/expenses.service.ts";
 
 const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
@@ -70,6 +71,7 @@ export function createAdminExpensesController(prisma: PrismaClient) {
     createCategory: write(createExpenseCategory, (actor, key, data) => createCategory(prisma, actor, key, data)),
     updateCategory: write(updateExpenseCategory, (actor, key, data, id) => updateCategory(prisma, actor, id, key, data), true),
     createDraft: write(createExpense, (actor, key, data) => createExpenseDraft(prisma, actor, key, data)),
+    action: write(expenseAction, (actor, key, data, id) => applyExpenseAction(prisma, actor, id, key, data), true),
     updateDraft: write(updateExpense, (actor, key, data, id) => editExpenseDraft(prisma, actor, id, key, data), true),
   };
 }

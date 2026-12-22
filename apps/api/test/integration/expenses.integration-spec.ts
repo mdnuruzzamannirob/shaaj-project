@@ -11,7 +11,7 @@ import { signAccessToken } from "../../src/modules/auth/services/token.service.t
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("expense categories and draft edits require scoped grants and never post ledger costs", async () => {
+test("expense drafts, postings and reversals enforce scoped grants and preserve ledger evidence", async () => {
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://expenses.example.test";
@@ -89,6 +89,51 @@ test("expense categories and draft edits require scoped grants and never post le
     expect((await editor.request(`${expenses}/${draft.id}`, "PATCH", { description: "Rewrite" })).status).toBe(409);
     expect(await prisma.financialEvent.count({ where: { eventKey: { contains: draft.id } } })).toBe(0);
     expect(await prisma.audit.count({ where: { actorId: editor.user.id, target: `expenses/${draft.id}` } })).toBe(2);
+
+    const poster = await staff(["expenses.post"]);
+    const actionPath = `${expenses}/${draft.id}/actions`;
+    const post = { action: "post", reason: "Receipt verified" };
+    const reverse = { action: "reverse", reason: "Duplicate supplier receipt" };
+    expect((await editor.request(actionPath, "POST", post)).status).toBe(403);
+    expect((await poster.request(actionPath, "POST", post, randomUUID(), false)).status).toBe(403);
+    expect((await poster.request(actionPath, "POST", { ...reverse, reason: " " })).status).toBe(400);
+    expect((await poster.request(actionPath, "POST", reverse)).status).toBe(409);
+    await prisma.expense.update({ where: { id: draft.id }, data: { status: "draft" } });
+
+    const postKey = randomUUID();
+    const postings = await Promise.all([
+      poster.request(actionPath, "POST", post, postKey),
+      poster.request(actionPath, "POST", post, postKey),
+    ]);
+    for (const posting of postings) {
+      expect(posting.status).toBe(200);
+      expect(await posting.json()).toEqual({ id: draft.id, status: "posted" });
+    }
+    expect((await poster.request(actionPath, "POST", reverse, postKey)).status).toBe(409);
+    const corrections = await Promise.all([
+      poster.request(actionPath, "POST", reverse),
+      poster.request(actionPath, "POST", reverse),
+    ]);
+    expect(corrections.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(await prisma.financialEvent.findMany({
+      where: { expenseId: draft.id }, orderBy: { kind: "asc" },
+      select: { kind: true, amount: true, direction: true },
+    })).toEqual([
+      { kind: "expense", amount: 2000n, direction: "debit" },
+      { kind: "expense_reversal", amount: 2000n, direction: "credit" },
+    ]);
+    expect(await prisma.audit.findMany({
+      where: { actorId: poster.user.id }, orderBy: { action: "asc" }, select: { action: true, reason: true },
+    })).toEqual([
+      { action: "expense.post", reason: post.reason },
+      { action: "expense.reverse", reason: reverse.reason },
+    ]);
+    expect((await editor.request(`${cats}/${category.id}`, "PATCH", { active: true })).status).toBe(200);
+    const replacement = await editor.request(expenses, "POST", { ...draftInput, reversesId: draft.id });
+    expect(replacement.status).toBe(200);
+    expect(await (await reader.request(`${expenses}/${draft.id}`)).json()).toMatchObject({
+      status: "reversed", correction: { id: (await replacement.json()).id, status: "draft" },
+    });
 
     await prisma.rolePermission.deleteMany({ where: { roleId: editor.role.id, permission: { code: "expenses.create" } } });
     expect((await editor.request(expenses, "POST", draftInput, draftKey)).status).toBe(403);
