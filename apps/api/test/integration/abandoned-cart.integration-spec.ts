@@ -21,8 +21,9 @@ test("inactive carts are detected once per activity window and lifecycle changes
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://recovery.example.test";
+  const customerOrigin = "https://store.example.test";
   const server = createApp(prisma, undefined, {
-    origins: new Map([[origin, "STAFF"]]), key, secureCookies: false,
+    origins: new Map([[origin, "STAFF"], [customerOrigin, "CUSTOMER"]]), key, secureCookies: false,
   }).listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
@@ -144,7 +145,7 @@ test("inactive carts are detected once per activity window and lifecycle changes
 
       const messages: { to: string; text: string }[] = [];
       const send = async (to: string, text: string) => { messages.push({ to, text }); };
-      const webOrigin = new URL("https://store.example.test");
+      const webOrigin = new URL(customerOrigin);
       await recordPreference(prisma, user.id, "cart_recovery", { policyVersion: version, granted: false });
       await processCartReminder(prisma, webOrigin, send);
       expect(messages).toEqual([]);
@@ -168,6 +169,46 @@ test("inactive carts are detected once per activity window and lifecycle changes
         reminderState: "sent", recoveryDigest: createHash("sha256").update(token).digest("hex"),
         expiresAt: expect.any(Date), remindedAt: expect.any(Date),
       });
+      const shopperProof = await fetch(base + "/auth/csrf", { headers: { Origin: customerOrigin } });
+      const shopperCsrf = (await shopperProof.json()).csrfToken;
+      const shopperCookie = shopperProof.headers.getSetCookie().map((header) => header.split(";")[0]).join("; ");
+      const shopperSession = await createSession(prisma, user.id);
+      const access = await signAccessToken(key, user.id, shopperSession.session.id, "CUSTOMER", new Date(Date.now() + 600_000));
+      function redeem(retry: string, proof = token, authorization = access) {
+        return fetch(base + "/cart/recover", { method: "POST", headers: {
+          Origin: customerOrigin, Cookie: [shopperCookie, authorization && `shaaj_customer_access=${authorization}`].filter(Boolean).join("; "),
+          "Content-Type": "application/json", "X-CSRF-Token": shopperCsrf, "Idempotency-Key": retry,
+        }, body: JSON.stringify({ token: proof }) });
+      }
+      expect((await redeem(randomUUID(), token, "")).status).toBe(403);
+      expect((await redeem(randomUUID(), "malformed")).status).toBe(400);
+      const otherUser = await prisma.user.create({ data: {
+        email: `${randomUUID()}@example.test`, passwordHash: "unused", status: "ACTIVE", kind: "CUSTOMER",
+        customer: { create: { name: "Other shopper", phone: "", locale: "en", preferences: {} } },
+      } });
+      const otherSession = await createSession(prisma, otherUser.id);
+      const otherAccess = await signAccessToken(key, otherUser.id, otherSession.session.id, "CUSTOMER", new Date(Date.now() + 600_000));
+      expect((await redeem(randomUUID(), token, otherAccess)).status).toBe(409);
+      const expiresAt = new Date(Date.now() + 3_600_000);
+      await prisma.abandonedCart.update({ where: { id: second.id }, data: { expiresAt: new Date(Date.now() - 1) } });
+      expect((await redeem(randomUUID())).status).toBe(409);
+      await prisma.abandonedCart.update({ where: { id: second.id }, data: { expiresAt } });
+      await prisma.price.update({ where: { variantId }, data: { regular: 2300n } });
+      const keyForRedemption = randomUUID();
+      const redeemed = await Promise.all([redeem(keyForRedemption), redeem(keyForRedemption)]);
+      for (const response of redeemed) {
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({
+          id: second.cartId, lines: [{ variantId, quantity: 1, price: 2300, available: false }], subtotal: 2300,
+        });
+      }
+      expect((await redeem(keyForRedemption, randomBytes(32).toString("base64url"))).status).toBe(409);
+      expect((await redeem(randomUUID())).status).toBe(409);
+      expect(await prisma.abandonedCart.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({
+        status: "recovered", recoveredAt: expect.any(Date), recoveryDigest: null, expiresAt: null,
+      });
+      expect(await prisma.reservation.count({ where: { stock: { variantId } } })).toBe(0);
+
     } finally {
       if (oldPolicy) await prisma.setting.update({ where: { key: oldPolicy.key }, data: { value: oldPolicy.value ?? {}, public: oldPolicy.public } });
       else await prisma.setting.delete({ where: { key: "privacy-policy" } });
