@@ -8,9 +8,10 @@ import { ProcurementWriteError } from "../procurement/procurement-write.ts";
 import { returnLineId } from "../returns/schemas/create-return.schema.ts";
 import { refundResponse } from "./dto/refund-response.dto.ts";
 import { listRefunds, readStaffRefund } from "./refunds.repository.ts";
-import { requestRefund, transitionRefund } from "./refunds.service.ts";
+import { requestPaidCancellationRefund, requestRefund, transitionRefund } from "./refunds.service.ts";
 import { refundActionInput } from "./schemas/approve-refund.schema.ts";
 import { createRefundInput } from "./schemas/create-refund.schema.ts";
+import { startPaidCancellationRefundInput } from "./schemas/start-paid-cancellation-refund.schema.ts";
 
 const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
@@ -24,6 +25,17 @@ const listInput = searchablePagination.extend({
 const customerPagination = searchablePagination.omit({ q: true });
 
 export function createRefundsController(prisma: PrismaClient) {
+  const startPaidCancellation: RequestHandler = async (request, response) => {
+    const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
+    const input = startPaidCancellationRefundInput.safeParse(request.body);
+    if (!key.success || !input.success) { response.status(400).json(errors[400]); return; }
+    try {
+      response.json(await requestPaidCancellationRefund(prisma, response.locals.staffActor, key.data, input.data));
+    } catch (error) {
+      if (!(error instanceof ProcurementWriteError)) throw error;
+      response.status(error.status).json(errors[error.status]);
+    }
+  };
   const create: RequestHandler = async (request, response) => {
     const key = orderIdempotencyKey.safeParse(request.get("Idempotency-Key"));
     const input = createRefundInput.safeParse(request.body);
@@ -69,5 +81,5 @@ export function createRefundsController(prisma: PrismaClient) {
       response.status(error.status).json(errors[error.status]);
     }
   };
-  return { create, own, list, detail, transition };
+  return { startPaidCancellation, create, own, list, detail, transition };
 }
