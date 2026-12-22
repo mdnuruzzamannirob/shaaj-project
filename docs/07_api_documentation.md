@@ -9211,7 +9211,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Apply queue or assignment scope.
+- **Validation rules** — Return unassigned tickets and tickets assigned to the signed-in agent. Filters apply inside that scope.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9247,7 +9247,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Apply ticket or assignment permission.
+- **Validation rules** — Return the conversation only when the ticket is unassigned or assigned to the signed-in agent.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9280,7 +9280,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require ticket access, sanitize plain text, enqueue notice.
+- **Validation rules** — Require CSRF and a ticket that is unassigned or assigned to the signed-in agent. Reject replies to closed tickets. Trim and validate the plain-text message, record a staff audit entry and add a generic inbox notice for active customers who enabled in-app notifications. The notice contains no conversation content.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

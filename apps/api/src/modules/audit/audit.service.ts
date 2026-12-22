@@ -47,6 +47,7 @@ const auditReasons = {
   "expense-category.update": "Expense category changed",
   "expense.create": "Expense draft created",
   "cart.reminder-queue": "Cart recovery reminder queued",
+  "support.reply": "Support ticket reply recorded",
   "expense.post": "Expense posted",
   "expense.reverse": "Expense reversed",
   "expense.update": "Expense draft edited",
