@@ -123,7 +123,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-085 | F-12 | Ticket message isolation | Customer A opens ticket; B attempts to fetch and reply by ID | B sees no message and cannot post | High | Not run | — |
 | TC-086 | F-02 | Privacy export access | Complete access request for A; B uses request ID and expired artifact proof | No export returned; A reauthenticates for a new scoped download | High | Passed in API integration | [Privacy HTTP integration](../apps/api/test/integration/privacy-export.integration-spec.ts). Browser UI pending. |
 | TC-087 | F-02 | Privacy deletion retention | Process verified deletion request with paid orders and outstanding financial obligations | Eligible contact data anonymized, credentials revoked, required financial totals unchanged | High | Passed in API integration | [Privacy HTTP integration](../apps/api/test/integration/privacy-export.integration-spec.ts). Operational hold review and UI pending. |
-| TC-088 | F-18 | Isolated recovery | Restore encrypted snapshot with integrations disabled; match stock lots, supplier obligations and statement lines | No outgoing transactional calls; all reconciled totals agree before authorized reopening | High | Not run | — |
+| TC-088 | F-18 | Isolated recovery | Restore encrypted snapshot with integrations disabled; match stock lots, supplier obligations and statement lines | No outgoing transactional calls; all reconciled totals agree before authorized reopening | High | Passed with synthetic PostgreSQL data | [Encrypted backup rehearsal](13_deployment_guide.md#encrypted-backup-rehearsal). Hosted recovery remains pending. |
 
 ## 5. Non-functional Checks
 
@@ -134,7 +134,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | Accessibility | Review keyboard flow, labels, contrast and WCAG criteria | Not run |
 | Browser support | Run critical order journeys on each target browser | Not run |
 | Security | Verify DOC-12 with two isolated users and distinct finance/privacy/staff grants | Not run |
-| Recovery | Restore snapshot and match stock lots, supplier balance, expense postings and external events | Local fixture restore and notice queue passed. Encrypted restore and external reconciliation pending. |
+| Recovery | Restore snapshot and match stock lots, supplier balance, expense postings and external events | Local encrypted restore and fixture notice recovery passed. Hosted restore and external reconciliation pending. |
 | Financial integrity | Reconcile posted income, COGS, expense, credit and statement events in paisa | Not run |
 | Consent suppression | Withdraw consent after queueing and prove reminder suppressed | Not run |
 
