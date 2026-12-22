@@ -20,6 +20,7 @@ export default defineConfig({
       "test/integration/online-settlement.integration-spec.ts",
       "test/integration/cod-reconciliation.integration-spec.ts",
       "test/integration/expenses.integration-spec.ts",
+      "test/integration/finance.integration-spec.ts",
       "test/integration/support.integration-spec.ts",
       "test/integration/privacy-export.integration-spec.ts",
       "test/integration/data-retention.integration-spec.ts",
