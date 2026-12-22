@@ -151,7 +151,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-121 | Implement verified data access request and scoped export | M-5 | F-02 | 1–2 days | Pending | [Backend request, review and same-session export APIs](07_api_documentation.md#api-243) implemented. Customer and staff UI pending. No live provider dependency. |
 | T-122 | Implement deletion review and eligible anonymization | M-5 | F-02 | 1–2 days | Pending | [Backend review and eligible anonymization](07_api_documentation.md#api-248) implemented. UI and operational hold review pending. No live provider dependency. |
 | T-123 | Schedule retention cleanup using approved policy | M-5 | F-02 | 1–2 days | Pending | [Scheduled worker and local PostgreSQL rehearsal](13_deployment_guide.md#privacy-retention-worker) implemented. Hosted report-only rehearsal and operational hold review pending. No UI or live provider dependency. |
-| T-124 | Run encrypted backup and isolated restore verification | M-5 | F-18 | 1–2 days | Pending | To Do |
+| T-124 | Run encrypted backup and isolated restore verification | M-5 | F-18 | 1–2 days | Pending | [Local encrypted rehearsal and runbook](13_deployment_guide.md#encrypted-backup-rehearsal) implemented. Hosted artifact storage, key custody and release RPO/RTO remain pending. No UI dependency. |
 | T-125 | Show restricted backup and recovery history | M-5 | F-18 | 1–2 days | Pending | To Do |
 | T-126 | Reconcile sample end-to-end receipts, costs and profit | M-5 | F-20 | 1–2 days | Pending | To Do |
 | T-127 | Replay flagged paid order cancellation and refund review | M-5 | F-09 | 1–2 days | Pending | To Do |
