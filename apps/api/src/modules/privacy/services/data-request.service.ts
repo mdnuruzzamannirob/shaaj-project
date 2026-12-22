@@ -1,11 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
+import { hashPassword } from "../../auth/services/password.service.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
 import { dataRequestResponse } from "../dto/data-request-response.dto.ts";
 import {
   createDataRequest, findActiveRequest, findCompletedAccess, findRequestReplay, lockDataRequest,
   lockVerifiedCustomer, readScopedExport, updateRequestResolution,
 } from "../repositories/data-requests.repository.ts";
+
+import { anonymizeDeletionSubject, hasDeletionObligations, lockDeletionSubject } from "../repositories/data-deletion.repository.ts";
 
 const exportAudience = "shaaj-privacy-export";
 const freshSessionMs = 10 * 60 * 1000;
@@ -52,24 +56,35 @@ export function submitDataRequest(
   });
 }
 
-export function resolveAccessRequest(
+export function resolveDataRequest(
   prisma: PrismaClient, id: string, reviewerId: string, resolveKey: string,
-  input: { action: "approve" | "reject"; reason: string },
+  input: { action: "approve" | "reject"; reason: string; retentionReviewed?: true },
 ) {
   const status = input.action === "approve" ? "completed" : "rejected";
   return prisma.$transaction(async (tx) => {
     const request = await lockDataRequest(tx, id);
     if (!request) throw new DataRequestError(404);
-    if (request.kind !== "access") throw new DataRequestError(409);
+    const deletion = request.kind === "deletion";
+    const approvingDeletion = deletion && input.action === "approve";
+    if (approvingDeletion !== (input.retentionReviewed === true)) throw new DataRequestError(409);
     if (request.status !== "pending") {
       if (request.reviewerId === reviewerId && request.resolveKey === resolveKey
         && request.status === status && request.reason === input.reason) return dataRequestResponse(request);
       throw new DataRequestError(409);
     }
+    if (approvingDeletion) {
+      const subject = await lockDeletionSubject(tx, request.customerId);
+      if (!subject || await hasDeletionObligations(tx, request.customerId, subject.userId)) throw new DataRequestError(409);
+      await anonymizeDeletionSubject(tx, request.customerId, subject.userId, {
+        email: `deleted-${randomUUID()}@account.invalid`,
+        passwordHash: await hashPassword(randomUUID()),
+      }, new Date());
+    }
+
     const resolved = await updateRequestResolution(tx, id, {
       status, reason: input.reason, reviewerId, resolveKey, resolvedAt: new Date(),
     });
-    await recordStaffMutation(tx, reviewerId, `privacy.access-${input.action}`, `privacy-requests/${id}`);
+    await recordStaffMutation(tx, reviewerId, `privacy.${deletion ? "deletion" : "access"}-${input.action}`, `privacy-requests/${id}`);
     return dataRequestResponse(resolved);
   });
 }

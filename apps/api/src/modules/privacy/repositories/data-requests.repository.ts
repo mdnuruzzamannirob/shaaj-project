@@ -3,11 +3,12 @@ import { reviewRequestFields } from "../dto/data-request-response.dto.ts";
 
 export async function lockVerifiedCustomer(tx: Prisma.TransactionClient, userId: string) {
   const [customer] = await tx.$queryRaw<{ id: string }[]>`
-    SELECT customers.id FROM customers JOIN users ON users.id = customers.user_id
-    WHERE user_id = ${userId}::uuid AND users.status = 'ACTIVE' AND users.verified_at IS NOT NULL
-    FOR UPDATE OF customers
+    SELECT id FROM customers WHERE user_id = ${userId}::uuid FOR UPDATE
   `;
-  return customer;
+  return customer && await tx.user.findFirst({
+    where: { id: userId, kind: "CUSTOMER", status: "ACTIVE", verifiedAt: { not: null } },
+    select: { id: true },
+  }) ? customer : undefined;
 }
 
 export async function lockDataRequest(tx: Prisma.TransactionClient, id: string) {

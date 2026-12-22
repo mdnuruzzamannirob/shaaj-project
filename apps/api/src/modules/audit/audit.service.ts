@@ -52,6 +52,8 @@ const auditReasons = {
   "support.reply": "Support ticket reply recorded",
   "privacy.access-approve": "Verified privacy access request approved",
   "privacy.access-reject": "Verified privacy access request rejected",
+  "privacy.deletion-approve": "Verified deletion executed after retention review",
+  "privacy.deletion-reject": "Verified deletion rejected",
   "expense.post": "Expense posted",
   "expense.reverse": "Expense reversed",
   "expense.update": "Expense draft edited",
