@@ -86,6 +86,7 @@ Provision named staff accounts with the smallest grant set needed for their duti
 | --- | --- |
 | Access administration | `permissions.read`, `roles.read`, `roles.create`, `roles.update`, `roles.assign`, `users.read`, `users.update`. Reserve for designated access administrators. |
 | Expense posting | Grant `expenses.post` to designated posting staff with `EXPENSE_POSTER_ROLE` and `pnpm --filter @shaaj/api seed:expense-posting`. The seed also grants `expenses.read`. |
+| Support agents | Grant `support.read` and `support.reply` to designated agents via `SUPPORT_AGENT_ROLE` and `pnpm --filter @shaaj/api seed:support`. Agents can access unassigned tickets and their own assignments. |
 | Catalog and merchandising | Catalog, category, attribute, variant, media, pricing, coupon, collection, banner and lookbook grants for assigned resources. Split read and write access by duty. |
 | Receiving and stock | Purchase receiving, inventory and movement reads for stock operators. Assign inventory adjustment, transfer, disposal and quality inspection only to staff responsible for those operations. Keep supplier settlement under finance. |
 | Fulfillment | `orders.read`, `orders.transition`, `shipments.read`, `shipments.create`, `shipments.transition` for dispatch staff. Assign `shipping.sync` only to staff responsible for carrier bookings and status checks. |
