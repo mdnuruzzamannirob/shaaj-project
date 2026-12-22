@@ -12,7 +12,7 @@ import { signAccessToken } from "../../src/modules/auth/services/token.service.t
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl || new URL(databaseUrl).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("verified privacy requests and scoped export enforce review, fresh login and owner isolation", async () => {
+test("verified privacy requests and scoped export enforce review, fresh login and owner isolation before deletion", async () => {
   const prisma = createPrismaClient(databaseUrl);
   const key = randomBytes(32);
   const customerOrigin = "https://privacy.example.test";
@@ -149,6 +149,57 @@ test("verified privacy requests and scoped export enforce review, fresh login an
     expect((await alice.request(issue)).status).toBe(403);
     expect((await alice.request(link.url)).status).toBe(403);
     expect((await differentSession.request(issue)).status).toBe(200);
+
+    const deletion = await (await differentSession.request(path, { kind: "deletion" })).json();
+    const deletionAction = `${queue}/${deletion.id}/actions`;
+    const approveDeletion = { action: "approve", reason: "Verified request and checked retention obligations",
+      retentionReviewed: true };
+    expect((await reviewer.request(deletionAction, approve)).status).toBe(409);
+    expect((await reviewer.request(deletionAction, approveDeletion)).status).toBe(409);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: alice.user.id } })).status).toBe("ACTIVE");
+
+    await prisma.order.update({ where: { id: ownOrder.id }, data: { status: "delivered" } });
+    const payment = await prisma.payment.create({ data: {
+      orderId: ownOrder.id, provider: "bkash", amount: ownOrder.total!, currency: "BDT",
+      status: "paid", verifiedAt: new Date(),
+    } });
+    const posting = await prisma.financialEvent.create({ data: {
+      kind: "revenue", amount: ownOrder.total!, direction: "credit",
+      eventKey: `order:${ownOrder.id}:fixture-revenue`, recognizedAt: new Date(),
+    } });
+    expect((await reviewer.request(deletionAction, approveDeletion)).status).toBe(409);
+    await prisma.supportTicket.updateMany({ where: { customerId: alice.customerId }, data: { status: "closed" } });
+
+    const cart = await prisma.cart.create({ data: { status: "open", customerId: alice.customerId, lastActivityAt: new Date() } });
+    const reminder = await prisma.abandonedCart.create({ data: { cartId: cart.id, activityAt: cart.lastActivityAt,
+      status: "detected", detectedAt: new Date(), reminderState: "queued", recoveryDigest: randomUUID(), expiresAt: new Date(Date.now() + 600_000) } });
+    const token = await prisma.token.create({ data: { userId: alice.user.id, purpose: "password_reset",
+      digest: randomUUID(), expiresAt: new Date(Date.now() + 600_000) } });
+    const resolutionKey = randomUUID();
+    const completed = await Promise.all([
+      reviewer.request(deletionAction, approveDeletion, resolutionKey),
+      reviewer.request(deletionAction, approveDeletion, resolutionKey),
+    ]);
+    expect(completed.map((response) => response.status)).toEqual([200, 200]);
+    expect(await completed[0].json()).toEqual({ id: deletion.id, status: "completed" });
+    expect((await differentSession.request(issue)).status).toBe(403);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: alice.user.id }, include: { customer: true } })).toMatchObject({
+      status: "DISABLED", email: expect.stringMatching(/@account\.invalid$/), verifiedAt: null,
+      customer: { phone: "", name: "Deleted customer", preferences: {} },
+    });
+    expect(await prisma.token.findUniqueOrThrow({ where: { id: token.id } })).toMatchObject({ usedAt: expect.any(Date) });
+    expect(await prisma.abandonedCart.findUniqueOrThrow({ where: { id: reminder.id } })).toMatchObject({
+      reminderState: "suppressed", recoveryDigest: null, expiresAt: null,
+    });
+    expect(await prisma.supportMessage.findMany({ where: { ticket: { customerId: alice.customerId } } }))
+      .toEqual([expect.objectContaining({ body: "[removed]" }), expect.objectContaining({ body: "[removed]" })]);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: ownOrder.id } }))
+      .toMatchObject({ total: ownOrder.total, address: ownOrder.address });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).toEqual(payment);
+    expect(await prisma.financialEvent.findUniqueOrThrow({ where: { id: posting.id } })).toEqual(posting);
+    expect(await prisma.audit.count({ where: {
+      action: "privacy.deletion-approve", target: `privacy-requests/${deletion.id}`,
+    } })).toBe(1);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();
