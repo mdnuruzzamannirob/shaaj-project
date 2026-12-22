@@ -155,7 +155,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-125 | Show restricted backup and recovery history | M-5 | F-18 | 1–2 days | Pending | [Restricted history API](07_api_documentation.md#api-249) already implemented in T-018. Backup and restore status, safe projection and pagination verified. Admin UI and hosted history ingestion pending. |
 | T-126 | Reconcile sample end-to-end receipts, costs and profit | M-5 | F-20 | 1–2 days | Pending | Done ([end-to-end finance reconciliation test](../apps/api/test/integration/finance.integration-spec.ts) verified in isolated PostgreSQL). Admin UI and live courier statement acceptance remain separate. |
 | T-127 | Replay flagged paid order cancellation and refund review | M-5 | F-09 | 1–2 days | Done (backend) | Staff API atomically requests the full verified refund, cancels and releases holds; tested with PostgreSQL. Admin UI and live provider payout remain separate acceptance. |
-| T-128 | Test duplicate and mismatched courier statement lines | M-5 | F-10 | 1–2 days | Pending | To Do |
+| T-128 | Test duplicate and mismatched courier statement lines | M-5 | F-10 | 1–2 days | Done (backend test) | Existing mounted PostgreSQL integration verifies duplicate tracking, invalid batch arithmetic, COD amount mismatch, prior-match replay and competing batches. Live courier statements and admin UI remain separate acceptance. |
 | T-129 | Verify withdrawal after reminder queue and privacy export isolation | M-5 | F-02 | 1–2 days | Pending | To Do |
 
 ## 4. Definition of Done
