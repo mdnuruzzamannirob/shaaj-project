@@ -22,6 +22,7 @@ export default defineConfig({
       "test/integration/expenses.integration-spec.ts",
       "test/integration/support.integration-spec.ts",
       "test/integration/privacy-export.integration-spec.ts",
+      "test/integration/data-retention.integration-spec.ts",
       "test/integration/fraud-prevention.integration-spec.ts",
       "test/integration/risk-review.integration-spec.ts",
       "test/integration/abandoned-cart.integration-spec.ts",

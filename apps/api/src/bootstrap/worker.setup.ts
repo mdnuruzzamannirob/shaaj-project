@@ -1,3 +1,5 @@
+import { processDataRetention } from "../modules/privacy/processors/data-retention.processor.ts";
+import { loadRetentionPolicy, retentionIntervalMs } from "../modules/privacy/policies/data-retention.policy.ts";
 import { processCartReminder } from "../modules/cart/services/cart-reminder.service.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { loadCartReminderOrigin, loadCartInactivityPolicy } from "../config/cart-recovery.config.ts";
@@ -14,6 +16,7 @@ import { expireDueStockHolds } from "../modules/inventory/processors/stock-expir
 const { DATABASE_URL } = process.env;
 if (!DATABASE_URL) throw new Error("Set DATABASE_URL to run the stock expiry worker");
 
+const retention = loadRetentionPolicy(process.env);
 const inactivity = loadCartInactivityPolicy(process.env);
 const sms = loadSmsProvider(process.env);
 const reminderOrigin = loadCartReminderOrigin(process.env);
@@ -24,22 +27,22 @@ const shutdown = new AbortController();
 process.once("SIGTERM", () => shutdown.abort());
 process.once("SIGINT", () => shutdown.abort());
 
-async function waitForNextRun() {
+async function waitForNextRun(interval = 5_000) {
   try {
-    await delay(5_000, undefined, { signal: shutdown.signal });
+    await delay(interval, undefined, { signal: shutdown.signal });
   } catch (error) {
     if (!shutdown.signal.aborted) throw error;
   }
 }
 
-async function runPollingLoop(process: () => Promise<unknown>, failure: string) {
+async function runPollingLoop(process: () => Promise<unknown>, failure: string, interval?: number) {
   while (!shutdown.signal.aborted) {
     try {
       await process();
     } catch {
       logger.error(failure);
     }
-    await waitForNextRun();
+    await waitForNextRun(interval);
   }
 }
 
@@ -54,6 +57,11 @@ const cartReminderLoop = sendReminderEmail && reminderOrigin
 
 const codReconciliationLoop = process.env.COD_RECONCILIATION_ENABLED === "true"
   && runPollingLoop(() => processDueCodStatements(prisma), "COD reconciliation failed");
+
+const retentionLoop = retention && runPollingLoop(async () => {
+  const counts = await processDataRetention(prisma, retention);
+  if (counts) logger.info({ mode: retention.mode, counts }, "Privacy retention sweep");
+}, "Privacy retention sweep failed", retentionIntervalMs);
 
 try {
   while (!shutdown.signal.aborted) {
@@ -75,6 +83,6 @@ try {
   }
 } finally {
   shutdown.abort();
-  await Promise.all([smsLoop, emailLoop, codReconciliationLoop, cartReminderLoop]);
+  await Promise.all([smsLoop, emailLoop, codReconciliationLoop, cartReminderLoop, retentionLoop]);
   await prisma.$disconnect();
 }
