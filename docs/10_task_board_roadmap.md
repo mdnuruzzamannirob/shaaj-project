@@ -147,7 +147,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-117 | Restore valid carts, reprice and flag unavailable variants | M-5 | F-07 | 1–2 days | Pending | [Backend recovery API](07_api_documentation.md#api-221) implemented. Current price and stock availability are returned without reserving stock. Storefront and live-email journey pending. |
 | T-118 | Create customer support ticket and own list views | M-5 | F-12 | 1–2 days | Pending | [Customer create and own-list API implemented](07_api_documentation.md#api-232). Staff conversations follow T-119, UI pending. No live provider dependency. |
 | T-119 | Implement scoped conversations and staff replies | M-5 | F-12 | 1–2 days | Pending | [Conversation, agent queue and reply backend implemented](07_api_documentation.md#api-234). Assignment and resolution follow T-120. Customer and staff UI pending; no live provider dependency. |
-| T-120 | Assign and resolve tickets with status notices | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-120 | Assign and resolve tickets with status notices | M-5 | F-12 | 1–2 days | Pending | [Staff assignment and status backend implemented](07_api_documentation.md#api-239). Inbox notices are transactional; admin and customer UI pending. No live provider dependency. |
 | T-121 | Implement verified data access request and scoped export | M-5 | F-02 | 1–2 days | Pending | To Do |
 | T-122 | Implement deletion review and eligible anonymization | M-5 | F-02 | 1–2 days | Pending | To Do |
 | T-123 | Schedule retention cleanup using approved policy | M-5 | F-02 | 1–2 days | Pending | To Do |

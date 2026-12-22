@@ -9316,7 +9316,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Assignee must hold support grant. Enforce open, in_progress, resolved, closed transitions and separate assignment or status action grants.
+- **Validation rules** — Require CSRF and `support.assign` for the endpoint, with the additional `support.status` grant for a status field. An assignee must be active staff with `support.read`; use a null assignee to unassign. Open tickets can move to in progress or resolved. In-progress tickets can return to open or move to resolved. Resolved tickets can return to in progress or close. Reopen a closed ticket to open before or with reassignment. Status changes add a generic private inbox notice for active customers with in-app notifications enabled.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
