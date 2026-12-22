@@ -135,6 +135,7 @@ The table records implementation and representative verification for each delive
 | T-115 | [Net expense report](07_api_documentation.md#api-265) and [expense HTTP integration](../apps/api/test/integration/expenses.integration-spec.ts) | Covers finance grant, date validation, Asia/Dhaka period boundaries, archived categories, compensating entries and exact large amounts. Staff report UI pending. |
 | T-116 | [Reminder API](07_api_documentation.md#api-220) and [inactive cart HTTP integration](../apps/api/test/integration/abandoned-cart.integration-spec.ts) | Covers scoped queueing, CSRF, retry, frequency cap, withdrawal after queueing, concurrent worker claims and digest-backed link delivery with a fixture mailer. Redemption, storefront and live SMTP pending. |
 | T-117 | [Recovery contract](07_api_documentation.md#api-221) and [inactive cart HTTP integration](../apps/api/test/integration/abandoned-cart.integration-spec.ts) | Covers current owner proof, token expiry, concurrent retry, single-use consumption, current pricing and unavailable lines without reservations. Storefront and live-email journey pending. |
+| T-118 | [Customer support API](07_api_documentation.md#api-232) and [HTTP integration](../apps/api/test/integration/support.integration-spec.ts) | Covers order ownership, session and CSRF, bounded input, same-key replay, atomic opening message and filtered owner-only listing. Conversations and UI pending. |
 
 ## Findings corrected in this audit
 

@@ -145,7 +145,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-115 | Build net expense report by category | M-5 | F-20 | 1–2 days | Pending | [Backend categorized expense report implemented](07_api_documentation.md#api-265); staff report UI pending. No live provider dependency. |
 | T-116 | Issue expiring recovery links and recheck consent at send | M-5 | F-07 | 1–2 days | Pending | [Backend queue, consent recheck and expiring links](07_api_documentation.md#api-220) implemented. Redemption follows T-117. Storefront and live SMTP acceptance pending; worker delivery defaults disabled. |
 | T-117 | Restore valid carts, reprice and flag unavailable variants | M-5 | F-07 | 1–2 days | Pending | [Backend recovery API](07_api_documentation.md#api-221) implemented. Current price and stock availability are returned without reserving stock. Storefront and live-email journey pending. |
-| T-118 | Create customer support ticket and own list views | M-5 | F-12 | 1–2 days | Pending | To Do |
+| T-118 | Create customer support ticket and own list views | M-5 | F-12 | 1–2 days | Pending | [Customer create and own-list API implemented](07_api_documentation.md#api-232). Staff conversations follow T-119, UI pending. No live provider dependency. |
 | T-119 | Implement scoped conversations and staff replies | M-5 | F-12 | 1–2 days | Pending | To Do |
 | T-120 | Assign and resolve tickets with status notices | M-5 | F-12 | 1–2 days | Pending | To Do |
 | T-121 | Implement verified data access request and scoped export | M-5 | F-02 | 1–2 days | Pending | To Do |
