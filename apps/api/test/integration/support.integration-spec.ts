@@ -11,11 +11,12 @@ import { signAccessToken } from "../../src/modules/auth/services/token.service.t
 const url = process.env.TEST_DATABASE_URL;
 if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
 
-test("customers create and list only their own support tickets", async () => {
+test("support ticket creation, conversations and replies enforce ownership and assignment", async () => {
   const prisma = createPrismaClient(url);
   const key = randomBytes(32);
   const origin = "https://support.example.test";
-  const server = createApp(prisma, undefined, { origins: new Map([[origin, "CUSTOMER"]]), key, secureCookies: false })
+  const staffOrigin = "https://support-admin.example.test";
+  const server = createApp(prisma, undefined, { origins: new Map([[origin, "CUSTOMER"], [staffOrigin, "STAFF"]]), key, secureCookies: false })
     .listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
@@ -45,6 +46,33 @@ test("customers create and list only their own support tickets", async () => {
     return { user, customerId: user.customer!.id, request };
   }
 
+  async function agent(codes: string[]) {
+    const grants = await Promise.all(codes.map((code) => prisma.permission.upsert({
+      where: { code }, create: { code, description: code }, update: {},
+    })));
+    const role = await prisma.role.create({ data: { name: randomUUID(),
+      permissions: { create: grants.map(({ id }) => ({ permissionId: id })) } } });
+    const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, passwordHash: "unused",
+      kind: "STAFF", status: "ACTIVE", roles: { create: { roleId: role.id } } } });
+    const { session } = await createSession(prisma, user.id);
+    const token = await signAccessToken(key, user.id, session.id, "STAFF", new Date(Date.now() + 600_000));
+    const proof = await fetch(base + "/auth/csrf", { headers: { Origin: staffOrigin } });
+    const { csrfToken } = await proof.json();
+    const cookies = proof.headers.getSetCookie().map((header) => parseSetCookie(header)).map((cookie) => `${cookie?.name}=${cookie?.value}`);
+    cookies.push(`shaaj_staff_access=${token}`);
+
+    function request(target: string, body?: object, retry = randomUUID()) {
+      const headers = new Headers({ Origin: staffOrigin, Cookie: cookies.join("; ") });
+      if (body) {
+        headers.set("Content-Type", "application/json");
+        headers.set("Idempotency-Key", retry);
+        headers.set("X-CSRF-Token", csrfToken);
+      }
+      return fetch(base + target, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
+    }
+    return { user, request };
+  }
+
   try {
     const alice = await shopper();
     const bob = await shopper();
@@ -71,6 +99,50 @@ test("customers create and list only their own support tickets", async () => {
     expect(await (await alice.request(`${path}?status=closed`)).json()).toMatchObject({ items: [], total: 0 });
     expect(await (await bob.request()).json()).toMatchObject({ items: [{ subject: "Sizing" }], total: 1 });
     expect((await alice.request(`${path}?limit=101`)).status).toBe(400);
+    const ownDetail = `${path}/${ticket.id}`;
+    expect((await bob.request(ownDetail)).status).toBe(404);
+    expect((await bob.request(`${ownDetail}/messages`, { body: "Unauthorized" })).status).toBe(404);
+    const customerReply = await alice.request(`${ownDetail}/messages`, { body: "Thanks for checking." });
+    expect(customerReply.status).toBe(200);
+    const assigned = await agent(["support.read", "support.reply"]);
+    const otherAgent = await agent(["support.read", "support.reply"]);
+    const reader = await agent(["support.read"]);
+    const queue = "/admin/support/tickets";
+    const staffDetail = `${queue}/${ticket.id}`;
+    expect((await reader.request(staffDetail)).status).toBe(200);
+    expect((await reader.request(`${staffDetail}/messages`, { body: "No reply grant" })).status).toBe(403);
+    await prisma.supportTicket.update({ where: { id: ticket.id }, data: { assignedTo: assigned.user.id } });
+    expect((await otherAgent.request(staffDetail)).status).toBe(404);
+    expect((await otherAgent.request(`${staffDetail}/messages`, { body: "Not assigned" })).status).toBe(404);
+    expect(await (await otherAgent.request(`${queue}?assigneeId=${assigned.user.id}`)).json())
+      .toMatchObject({ items: [], total: 0 });
+    expect(await (await assigned.request(`${queue}?q=delivery&assigneeId=${assigned.user.id}`)).json())
+      .toMatchObject({ items: [{ id: ticket.id, assigneeId: assigned.user.id }], total: 1 });
+
+    const replyKey = randomUUID();
+    const message = { body: "Your parcel is on the way." };
+    const replies = await Promise.all([assigned.request(`${staffDetail}/messages`, message, replyKey),
+      assigned.request(`${staffDetail}/messages`, message, replyKey)]);
+    expect(replies.map((response) => response.status)).toEqual([200, 200]);
+    const reply = await replies[0].json();
+    expect(await replies[1].json()).toEqual(reply);
+    expect(await prisma.audit.count({ where: {
+      actorId: assigned.user.id, action: "support.reply", target: `support-tickets/${ticket.id}`,
+    } })).toBe(1);
+    expect(await prisma.notification.findMany({ where: { userId: alice.user.id, eventKey: { endsWith: reply.id } },
+      select: { channel: true, message: true } })).toEqual([{ channel: "in_app", message: "SHAAJ support replied to your ticket." }]);
+    expect((await assigned.request(`${staffDetail}/messages`, { body: "Different" }, replyKey)).status).toBe(409);
+    expect(await (await alice.request(ownDetail)).json()).toMatchObject({ messages: [
+      { body: "When will this arrive?", author: "customer" },
+      { body: "Thanks for checking.", author: "customer" },
+      { id: reply.id, body: message.body, author: "staff" },
+    ] });
+    await prisma.supportTicket.update({ where: { id: ticket.id }, data: { status: "closed" } });
+    expect((await alice.request(`${ownDetail}/messages`, { body: "Closed" })).status).toBe(409);
+    expect((await assigned.request(`${staffDetail}/messages`, { body: "Closed" })).status).toBe(409);
+    await prisma.supportTicket.update({ where: { id: ticket.id }, data: { assignedTo: otherAgent.user.id } });
+    expect((await assigned.request(`${staffDetail}/messages`, message, replyKey)).status).toBe(404);
+
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();
