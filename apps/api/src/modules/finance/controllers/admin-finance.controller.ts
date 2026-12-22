@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { reportDateRange } from "../../analytics/schemas/date-range.schema.ts";
 import { filterPostingSources } from "../schemas/filter-finance-report.schema.ts";
+import { expenseReport } from "../services/expense-report.service.ts";
 import { costOfGoodsSold, postingSources, profitLoss } from "../services/profit-loss.service.ts";
 import { inventoryValuation } from "../services/inventory-valuation.service.ts";
 
@@ -30,5 +31,5 @@ export function createFinanceController(prisma: PrismaClient) {
     response.json(await postingSources(prisma, query.data));
   };
 
-  return { getInventoryValuation, getProfitLoss: report(profitLoss), getCogs: report(costOfGoodsSold), getPostingSources };
+  return { getInventoryValuation, getProfitLoss: report(profitLoss), getCogs: report(costOfGoodsSold), getExpenseReport: report(expenseReport), getPostingSources };
 }

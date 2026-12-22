@@ -57,3 +57,19 @@ export function readPostingSources(prisma: PrismaClient, from: string, to: strin
     LIMIT ${limit + 1} OFFSET ${(page - 1) * limit}
   `;
 }
+
+export function readExpenseCategoryTotals(prisma: PrismaClient, from: string, to: string) {
+  return prisma.$queryRaw<{ categoryId: string; name: string; netPosted: string }[]>`
+    SELECT c.id AS "categoryId", c.name,
+      SUM(CASE f.direction WHEN 'debit' THEN f.amount ELSE -f.amount END)::text AS "netPosted"
+    FROM financial_events f
+    JOIN expenses e ON e.id = f.expense_id
+    JOIN expense_categories c ON c.id = e.category_id
+    WHERE f.kind IN ('expense', 'expense_reversal')
+      AND f.direction IN ('debit', 'credit')
+      AND f.recognized_at >= ${from}::date::timestamp AT TIME ZONE 'Asia/Dhaka'
+      AND f.recognized_at < (${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Dhaka'
+    GROUP BY c.id, c.name
+    ORDER BY c.normalized_name, c.id
+  `;
+}

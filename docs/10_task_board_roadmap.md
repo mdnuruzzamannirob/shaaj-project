@@ -142,7 +142,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-112 | Create expense categories and draft expense editor | M-5 | F-20 | 1–2 days | Pending | [Category and draft APIs implemented](07_api_documentation.md#api-255); editor UI pending. Posting and reversals follow T-113. |
 | T-113 | Post expense and compensating correction with audit | M-5 | F-20 | 1–2 days | Pending | [Backend posting and compensating reversal implemented](07_api_documentation.md#api-262); admin UI pending. No live provider dependency. |
 | T-114 | Build COGS, valuation and profit views with source links | M-5 | F-20 | 1–2 days | Pending | [Backend reports and ledger source references](07_api_documentation.md#api-269) implemented. Existing valuation exposes the warehouse breakdown. Admin UI pending; no live provider dependency. |
-| T-115 | Build net expense report by category | M-5 | F-20 | 1–2 days | Pending | To Do |
+| T-115 | Build net expense report by category | M-5 | F-20 | 1–2 days | Pending | [Backend categorized expense report implemented](07_api_documentation.md#api-265); staff report UI pending. No live provider dependency. |
 | T-116 | Issue expiring recovery links and recheck consent at send | M-5 | F-07 | 1–2 days | Pending | To Do |
 | T-117 | Restore valid carts, reprice and flag unavailable variants | M-5 | F-07 | 1–2 days | Pending | To Do |
 | T-118 | Create customer support ticket and own list views | M-5 | F-12 | 1–2 days | Pending | To Do |
