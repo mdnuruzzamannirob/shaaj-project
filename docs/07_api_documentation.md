@@ -8619,7 +8619,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Consume unexpired token bound to owner proof once. Require account sign-in for customer carts. Merge available lines and reprice without stock reservation; use existing guest or authenticated account proof in addition to the link token.
+- **Validation rules** — Require customer-origin CSRF proof and the owner's authenticated account or valid guest cookie. Consume an unexpired token once to resume the same open, unchanged cart. Reprice from current catalog and stock data, retain unavailable lines with `available: false`, and use `price: null` when the item is no longer purchasable. The subtotal includes lines that still have a price. No stock is reserved. Exact retries return the saved snapshot; subsequent cart reads use current data.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

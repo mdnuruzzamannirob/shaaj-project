@@ -134,6 +134,7 @@ The table records implementation and representative verification for each delive
 | T-114 | [COGS, valuation, profit and posting APIs](07_api_documentation.md#api-250) and [shipment HTTP integration](../apps/api/test/integration/shipment-handover.integration-spec.ts) | Checks posted revenue, FIFO COGS, operating profit and ledger source keys after verified delivery. Valuation retains its warehouse breakdown. Admin UI pending. |
 | T-115 | [Net expense report](07_api_documentation.md#api-265) and [expense HTTP integration](../apps/api/test/integration/expenses.integration-spec.ts) | Covers finance grant, date validation, Asia/Dhaka period boundaries, archived categories, compensating entries and exact large amounts. Staff report UI pending. |
 | T-116 | [Reminder API](07_api_documentation.md#api-220) and [inactive cart HTTP integration](../apps/api/test/integration/abandoned-cart.integration-spec.ts) | Covers scoped queueing, CSRF, retry, frequency cap, withdrawal after queueing, concurrent worker claims and digest-backed link delivery with a fixture mailer. Redemption, storefront and live SMTP pending. |
+| T-117 | [Recovery contract](07_api_documentation.md#api-221) and [inactive cart HTTP integration](../apps/api/test/integration/abandoned-cart.integration-spec.ts) | Covers current owner proof, token expiry, concurrent retry, single-use consumption, current pricing and unavailable lines without reservations. Storefront and live-email journey pending. |
 
 ## Findings corrected in this audit
 
