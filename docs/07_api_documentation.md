@@ -10233,7 +10233,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Include only posted expense and reversal events in selected period.
+- **Validation rules** — Include only linked expense debits and reversal credits in the inclusive Asia/Dhaka period. Each event falls in its own recognition period. Keep historical postings for archived categories and use the current category name. A reversal-only period can have negative totals. Amounts beyond the safe JSON integer range are decimal strings.
 - **Idempotent?** Yes, read only.
 
 **Errors**
