@@ -615,11 +615,14 @@ test("backup runs require an explicit grant and return only filtered status meta
       verifiedAt: new Date("2027-01-01T19:15:00.000Z"),
     },
   });
-  await prisma.backupRun.create({
+  const drill = await prisma.backupRun.create({
     data: {
       kind: "restore_drill",
       status: "failed",
       reference: "other-drill",
+      artifactKey: "internal/restore-source",
+      checksum: "private-restore-checksum",
+      result: { details: "private-restore-failure" },
       startedAt: new Date("2027-01-01T19:00:00.000Z"),
     },
   });
@@ -632,6 +635,20 @@ test("backup runs require an explicit grant and return only filtered status meta
     limit: 20,
     total: 1,
   });
+
+  const { response: recoveryHistory } = await reader.request(
+    `${path}?kind=restore_drill&status=failed&from=2027-01-02&to=2027-01-02&limit=1`, "GET",
+  );
+  expect(recoveryHistory.status).toBe(200);
+  expect(recoveryHistory.headers.get("cache-control")).toBe("no-store");
+  expect(await recoveryHistory.json()).toEqual({
+    items: [{ id: drill.id, kind: "restore_drill", status: "failed", completedAt: null }],
+    page: 1, limit: 1, total: 1,
+  });
+  const { response: emptyPage } = await reader.request(
+    `${path}?kind=restore_drill&status=failed&limit=1&page=2`, "GET",
+  );
+  expect(await emptyPage.json()).toEqual({ items: [], page: 2, limit: 1, total: 1 });
 
   const { response: invalid } = await reader.request(`${path}?from=2027-01-03&to=2027-01-02`, "GET");
   expect(invalid.status).toBe(400);
