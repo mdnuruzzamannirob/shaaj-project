@@ -940,7 +940,7 @@ Keep consumed digests until the session family expires so that a replay can revo
 | status | text | No | Required | — | — | Open or converted basket state |
 | last_activity_at | timestamptz | No | Required | — | — | Last activity at |
 
-**Indexes** — Primary key, customer_id, unique guest_hash and at most one open cart per customer. Exactly one customer or guest owner is required.
+**Indexes** — Primary key, customer_id, unique guest_hash and at most one open cart per customer. Customer carts carry no guest proof or guest expiry. Guest carts retain their expiry after a scheduled sweep clears the proof from a referenced cart.
 
 Guest-to-customer merges are recorded in `cart_merges`, with a unique guest cart reference and a customer reference. The guest cart is marked merged in the same transaction as account line updates. Replays cannot apply the guest quantities again or transfer the proof to a different customer.
 

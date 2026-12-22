@@ -55,6 +55,14 @@ Order notices use the worker’s `SMTP_URL` and `MAIL_FROM` for email. The worke
 
 Enable scheduled COD reconciliation on the worker with `COD_RECONCILIATION_ENABLED=true` after approving the courier statement workflow. Each poll processes up to four due statements. Unresolved batches retry after 15 minutes and stop scheduling after 12 automatic attempts. Operators can retry exhausted statements through the staff API. Statement list and detail show last attempt, next scheduled attempt and automatic attempt count.
 
+### Privacy retention worker
+
+The worker defaults to `PRIVACY_RETENTION_MODE=off`. In staging, first run `report-only` and record aggregate eligibility counts. Compare counts against the retention rules and open holds. Review database recovery readiness before selecting `apply`. Hosted rehearsal and production activation require the normal operator workflow.
+
+The scheduled sweep runs at startup and hourly. In `apply`, it handles up to 100 items per category per sweep, with the database coordinating concurrent workers. Set `PRIVACY_RETENTION_HOLDS` to a comma-separated set of held categories. The accepted names are `tokens`, `refreshProofs`, `guestCarts`, `recoveryProofs` and `visits`. Pause any category that may contain evidence under a dispute, investigation or preservation hold, or switch the worker to `off` while reviewing an unknown scope. A hold covering a guest cart and its recovery record pauses both categories. Roll out updated hold settings to every worker before resuming cleanup. Each run logs only mode and counts.
+
+The worker clears old account and recovery proofs, deletes unreferenced expired guest carts and their lines, clears the guest proof on referenced carts, and deletes old visits and their attribution links. Expired refresh-proof replay evidence stays available while its session is active. Review consent, audit, privacy requests, delivery contacts and support through their manual policies. To roll back the job, switch to `off`. Keep the additive guest-proof schema change after cleanup has run.
+
 Run `pnpm --filter @shaaj/api seed:expenses` with `EXPENSE_EDITOR_ROLE` set to the designated operating expense editor role. The seed grants category and draft permissions. Assign read-only access separately as needed.
 
 ## 3. Pre-deploy Checklist
