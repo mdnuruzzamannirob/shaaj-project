@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { Prisma } from "../../../generated/prisma/client.ts";
-import type { filterOwnTickets } from "../schemas/filter-tickets.schema.ts";
+import type { filterOwnTickets, filterStaffTickets } from "../schemas/filter-tickets.schema.ts";
+import { ticketScope, type TicketAccess } from "../policies/ticket-access.policy.ts";
 
 export async function listOwnTickets(tx: Prisma.TransactionClient, customerId: string,
   { status, page, limit }: z.infer<typeof filterOwnTickets>) {
@@ -27,4 +28,47 @@ export function insertSupportTicket(tx: Prisma.TransactionClient, data: {
   const { authorId, body, ...ticket } = data;
   return tx.supportTicket.create({ data: { ...ticket, messages: { create: { authorId, body } } },
     select: { id: true, status: true } });
+}
+
+export async function listStaffTickets(tx: Prisma.TransactionClient, staffId: string,
+  { status, assigneeId, q, page, limit }: z.infer<typeof filterStaffTickets>) {
+  const where = {
+    ...ticketScope({ staffId }), status, assignedTo: assigneeId,
+    subject: q ? { contains: q, mode: "insensitive" as const } : undefined,
+  };
+  const rows = await tx.supportTicket.findMany({
+    where, skip: (page - 1) * limit, take: limit, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, subject: true, status: true, assignedTo: true },
+  });
+  const total = await tx.supportTicket.count({ where });
+  return { items: rows.map(({ assignedTo, ...row }) => ({ ...row, assigneeId: assignedTo })), page, limit, total };
+}
+
+export function readTicketConversation(tx: Prisma.TransactionClient, id: string, access: TicketAccess) {
+  return tx.supportTicket.findFirst({ where: { id, ...ticketScope(access) }, select: {
+    id: true, subject: true, status: true, messages: {
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, body: true, author: { select: { kind: true } } },
+    },
+  } });
+}
+
+export async function lockSupportTicket(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT id FROM support_tickets WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
+export function findTicketForReply(tx: Prisma.TransactionClient, id: string, access: TicketAccess) {
+  return tx.supportTicket.findFirst({ where: { id, ...ticketScope(access) }, select: {
+    status: true,
+    customer: { select: { userId: true, preferences: true, user: { select: { status: true } } } },
+  } });
+}
+
+export function canReplyAsStaff(tx: Prisma.TransactionClient, userId: string, sessionId: string) {
+  return tx.session.findFirst({ where: {
+    id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() },
+    user: { status: "ACTIVE", kind: "STAFF", roles: { some: {
+      role: { permissions: { some: { permission: { code: "support.reply" } } } },
+    } } },
+  }, select: { id: true } });
 }
