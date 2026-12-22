@@ -53,7 +53,7 @@ export function mountAdminRoutes(
   app.use("/api/v1/admin/orders", createAdminOrdersRouter(prisma, sessionConfig));
   app.options(
     [
-      "/api/v1/admin/orders/:id/actions",
+      "/api/v1/admin/orders/:id/actions", "/api/v1/admin/abandoned-carts/:id/remind",
       "/api/v1/admin/shipments", "/api/v1/admin/shipments/:id/actions", "/api/v1/admin/shipments/:id/sync",
       "/api/v1/admin/payments/:id/settlements", "/api/v1/admin/cod-settlements", "/api/v1/admin/cod-settlements/:id/reconcile",
       "/api/v1/admin/expenses", "/api/v1/admin/expenses/:id", "/api/v1/admin/expenses/:id/actions", "/api/v1/admin/expense-categories", "/api/v1/admin/expense-categories/:id",

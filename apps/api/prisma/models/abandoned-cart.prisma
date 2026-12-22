@@ -8,11 +8,13 @@ model AbandonedCart {
   reminderState  String    @default("not_queued") @map("reminder_state")
   recoveryDigest String?   @unique @map("recovery_digest")
   expiresAt      DateTime? @map("expires_at") @db.Timestamptz
+  reminderQueuedAt DateTime? @map("reminder_queued_at") @db.Timestamptz
   remindedAt     DateTime? @map("reminded_at") @db.Timestamptz
   recoveredAt    DateTime? @map("recovered_at") @db.Timestamptz
   cart           Cart      @relation(fields: [cartId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([cartId, activityAt])
   @@index([status, detectedAt, id])
+  @@index([reminderState, reminderQueuedAt, id])
   @@map("abandoned_carts")
 }

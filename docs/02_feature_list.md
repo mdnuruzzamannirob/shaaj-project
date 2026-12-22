@@ -597,4 +597,4 @@ The release covers F-01 through F-20. Block launch if staff cannot receive and i
 | 7 | Which inspection criteria, supplier invoice matching and return-credit policies apply? | Nirob | Pending |
 | 8 | Confirm FIFO costing, operating revenue recognition, fee allocation and expense classifications. | Nirob | Pending |
 | 9 | Which COD risk thresholds and manual review limits apply? | Nirob | Delegated v1: configurable, disabled-by-default rules; final COD RTO events on the verified account, 90-day default window; explicit operator activation and manual review for insufficient evidence. Review queue follows T-080. |
-| 10 | What cart inactivity window, reminder cap and consent policy are approved? | Nirob | Pending |
+| 10 | What cart inactivity window, reminder cap and consent policy apply? | Project owner | 24 hours of inactivity, one reminder per episode and one per customer per seven days. Verified email, enabled email preference and current-policy opt-in required. Links expire after 24 hours. |

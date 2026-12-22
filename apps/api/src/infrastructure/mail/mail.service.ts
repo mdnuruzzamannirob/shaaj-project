@@ -48,11 +48,11 @@ export function createAccountMailer(smtpUrl: string, from: string, webOrigin: st
   };
 }
 
-export function createOrderNoticeMailer(smtpUrl: string, from: string) {
+export function createOrderNoticeMailer(smtpUrl: string, from: string, subject = "SHAAJ order update") {
   const transport = nodemailer.createTransport({
     url: smtpUrl, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000,
   });
   return async (to: string, message: string) => {
-    await transport.sendMail({ from, to, subject: "SHAAJ order update", text: message });
+    await transport.sendMail({ from, to, subject, text: message });
   };
 }

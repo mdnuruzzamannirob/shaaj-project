@@ -13,7 +13,7 @@ export class PrivacyRequestError extends Error {
   }
 }
 
-async function currentPolicyVersion(transaction: Prisma.TransactionClient): Promise<string> {
+export async function currentPolicyVersion(transaction: Prisma.TransactionClient): Promise<string> {
   const row = await transaction.setting.findUnique({
     where: { key: "privacy-policy", public: true },
     select: { value: true },
@@ -26,7 +26,7 @@ async function currentPolicyVersion(transaction: Prisma.TransactionClient): Prom
   return version;
 }
 
-async function latestConsent(
+export async function latestConsent(
   transaction: Prisma.TransactionClient,
   customerId: string,
   purpose: ConsentPurpose,

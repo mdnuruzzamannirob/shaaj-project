@@ -41,3 +41,54 @@ export async function listAbandonedCarts(database: Prisma.TransactionClient,
   ]);
   return { items, total, page: query.page, limit: query.limit };
 }
+
+export function findReminderEpisode(database: Prisma.TransactionClient, id: string) {
+  return database.abandonedCart.findUnique({
+    where: { id },
+    include: { cart: { include: { customer: { include: { user: {
+      select: { status: true, verifiedAt: true, email: true },
+    } } }, _count: { select: { lines: true } } } } },
+  });
+}
+
+export async function lockReminderCart(database: Prisma.TransactionClient, episodeId: string) {
+  await database.$queryRaw`
+    SELECT c.id FROM carts c JOIN abandoned_carts a ON a.cart_id = c.id
+    WHERE a.id = ${episodeId}::uuid FOR UPDATE OF c
+  `;
+}
+
+export function updateReminder(database: Prisma.TransactionClient, id: string, data: Prisma.AbandonedCartUpdateInput) {
+  return database.abandonedCart.update({ where: { id }, data, select: { id: true } });
+}
+
+export async function nextQueuedReminder(database: Prisma.TransactionClient) {
+  const [row] = await database.$queryRaw<{ id: string }[]>`
+    SELECT a.id FROM abandoned_carts a JOIN carts c ON c.id = a.cart_id
+    WHERE a.reminder_state = 'queued'
+    ORDER BY a.reminder_queued_at, a.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED
+  `;
+  return row;
+}
+
+export function findRecentReminder(database: Prisma.TransactionClient, customerId: string, cutoff: Date, excludeId?: string) {
+  return database.abandonedCart.findFirst({ where: {
+    id: { not: excludeId }, cart: { customerId },
+    OR: excludeId ? [{ remindedAt: { gt: cutoff } }]
+      : [{ reminderQueuedAt: { gt: cutoff } }, { remindedAt: { gt: cutoff } }],
+  }, select: { id: true } });
+}
+
+export function flagExpiredReminderClaims(database: Prisma.TransactionClient, cutoff: Date) {
+  return database.abandonedCart.updateMany({
+    where: { reminderState: "sending", reminderQueuedAt: { lte: cutoff } },
+    data: { reminderState: "review", recoveryDigest: null, expiresAt: null },
+  });
+}
+
+export function finishReminder(database: Prisma.TransactionClient, id: string, reminderState: "sent" | "review") {
+  return database.abandonedCart.updateMany({
+    where: { id, reminderState: "sending" },
+    data: { reminderState, remindedAt: reminderState === "sent" ? new Date() : undefined },
+  });
+}

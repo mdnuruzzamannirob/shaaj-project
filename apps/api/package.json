@@ -15,6 +15,7 @@
     "bootstrap:staff": "node --env-file-if-exists=.env prisma/seeds/admin.seed.ts",
     "seed:fulfillment": "node --env-file-if-exists=.env prisma/seeds/fulfillment.seed.ts",
     "seed:cart-recovery": "node --env-file-if-exists=.env prisma/seeds/cart-recovery.seed.ts",
+    "seed:cart-reminder": "node --env-file-if-exists=.env prisma/seeds/cart-reminder.seed.ts",
     "seed:risk-review": "node --env-file-if-exists=.env prisma/seeds/risk-review.seed.ts",
     "seed:risk-rules": "node --env-file-if-exists=.env prisma/seeds/fraud-prevention.seed.ts",
     "seed:payments": "node --env-file-if-exists=.env prisma/seeds/payments.seed.ts",
