@@ -28,6 +28,7 @@
     "seed:refunds": "node --env-file-if-exists=.env prisma/seeds/refunds.seed.ts",
     "seed:reviews": "node --env-file-if-exists=.env prisma/seeds/reviews.seed.ts",
     "seed:support": "node --env-file-if-exists=.env prisma/seeds/support.seed.ts",
+    "seed:support-supervisor": "node --env-file-if-exists=.env prisma/seeds/support-supervisor.seed.ts",
     "seed:supplier-payables": "node --env-file-if-exists=.env prisma/seeds/supplier-payables.seed.ts",
     "seed:quality-control": "node --env-file-if-exists=.env prisma/seeds/quality-control.seed.ts",
     "seed:inventory-supervisor": "node --env-file-if-exists=.env prisma/seeds/inventory-supervisor.seed.ts",

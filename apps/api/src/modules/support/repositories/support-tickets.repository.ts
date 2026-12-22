@@ -72,3 +72,23 @@ export function canReplyAsStaff(tx: Prisma.TransactionClient, userId: string, se
     } } },
   }, select: { id: true } });
 }
+
+export function findSupportAssignee(tx: Prisma.TransactionClient, userId: string) {
+  return tx.user.findFirst({ where: {
+    id: userId, kind: "STAFF", status: "ACTIVE",
+    roles: { some: { role: { permissions: { some: { permission: { code: "support.read" } } } } } },
+  }, select: { id: true } });
+}
+
+export function readTicketLifecycle(tx: Prisma.TransactionClient, id: string) {
+  return tx.supportTicket.findUnique({ where: { id }, select: {
+    id: true, status: true, assignedTo: true,
+    customer: { select: { userId: true, preferences: true, user: { select: { status: true } } } },
+  } });
+}
+
+export function updateTicketLifecycle(tx: Prisma.TransactionClient, id: string, data: {
+  assignedTo?: string | null; status?: string; closedAt?: Date | null;
+}) {
+  return tx.supportTicket.update({ where: { id }, data, select: { id: true, status: true } });
+}
