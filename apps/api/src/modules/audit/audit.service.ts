@@ -50,6 +50,8 @@ const auditReasons = {
   "support.assign": "Support assignment changed",
   "support.status": "Support ticket status changed",
   "support.reply": "Support ticket reply recorded",
+  "privacy.access-approve": "Verified privacy access request approved",
+  "privacy.access-reject": "Verified privacy access request rejected",
   "expense.post": "Expense posted",
   "expense.reverse": "Expense reversed",
   "expense.update": "Expense draft edited",

@@ -1826,9 +1826,10 @@ Stores each published version, a content digest and its publication timestamp. A
 | reason | text | No | Required | — | — | Recorded justification |
 | reviewer_id | uuid | Yes | NULL | FK | Index | References users.id |
 | resolved_at | timestamptz | Yes | NULL | — | — | Resolved at |
-| artifact_key | text | Yes | NULL | — | — | Artifact key |
+| request_key | text | No | Required | — | Unique per customer | Intake replay key |
+| resolve_key | text | Yes | NULL | — | — | Staff resolution replay key |
 
-**Indexes** — Primary key, customer_id, reviewer_id.
+**Indexes** — Primary key, customer and intake key, reviewer, and a partial unique index on customer and kind for pending or processing requests. Export data is projected at download time.
 
 **On delete / update** — Restrict referenced keys.
 

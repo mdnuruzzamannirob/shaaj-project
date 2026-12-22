@@ -16,7 +16,7 @@ export function requirePrivacyCustomer(prisma: PrismaClient, config: SessionConf
   return async (request, response, next) => {
     response.set("Cache-Control", "no-store");
     const origin = request.get("origin");
-    const write = request.method === "PUT";
+    const write = request.method === "PUT" || request.method === "POST";
     const preflight = request.method === "OPTIONS";
     if (((write || preflight) && !origin) || (origin && config.origins.get(origin) !== "CUSTOMER")) {
       response.status(403).json(errors[403]);
@@ -28,8 +28,8 @@ export function requirePrivacyCustomer(prisma: PrismaClient, config: SessionConf
       response.set("Access-Control-Allow-Credentials", "true");
     }
     if (preflight) {
-      response.set("Access-Control-Allow-Methods", "GET, PUT");
-      response.set("Access-Control-Allow-Headers", "X-CSRF-Token, Content-Type");
+      response.set("Access-Control-Allow-Methods", "GET, PUT, POST");
+      response.set("Access-Control-Allow-Headers", "X-CSRF-Token, Content-Type, Idempotency-Key");
       response.sendStatus(204);
       return;
     }
@@ -41,6 +41,7 @@ export function requirePrivacyCustomer(prisma: PrismaClient, config: SessionConf
       return;
     }
     response.locals.customerUserId = session.userId;
+    response.locals.privacySession = session;
     next();
   };
 }

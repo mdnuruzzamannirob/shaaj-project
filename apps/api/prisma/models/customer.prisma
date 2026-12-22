@@ -8,6 +8,7 @@ model Customer {
   locale      String
   preferences Json     @db.JsonB
   consents    ConsentEvent[]
+  dataRequests DataRequest[]
   addresses   Address[]
   carts       Cart[]
   cartMerges  CartMerge[]
