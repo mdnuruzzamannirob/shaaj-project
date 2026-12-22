@@ -22,13 +22,14 @@ export function createCartRouter(prisma: PrismaClient, config: SessionConfig): e
     }
     next();
   });
-  router.options(["/", "/items/:id", "/merge"], (_request, response) => {
+  router.options(["/", "/items/:id", "/merge", "/recover"], (_request, response) => {
     response.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE");
     response.set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token, Idempotency-Key");
     response.sendStatus(204);
   });
   router.get("/", controller.readCart);
   router.post("/merge", controller.mergeCart);
+  router.post("/recover", express.json({ limit: "1kb" }), controller.recoverCart);
   router.put("/items/:id", express.json({ limit: "1kb" }), controller.saveItem);
   router.delete("/items/:id", controller.removeItem);
   return router;

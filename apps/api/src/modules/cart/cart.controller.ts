@@ -7,7 +7,8 @@ import type { SessionConfig } from "../../config/jwt.config.ts";
 import type { PrismaClient } from "../../generated/prisma/client.ts";
 import { CartMergeError, guestProofHash, guestCookieName as proofName } from "./cart-merge.service.ts";
 import { CartError, ownerFor } from "./cart-owner.ts";
-import { getCart, guestLifetimeMs, mergeCart as mergeOwnedCart, removeCartItem, saveCartItem } from "./cart.service.ts";
+import { recoverCartInput } from "./schemas/recover-cart.schema.ts";
+import { getCart, guestLifetimeMs, mergeCart as mergeOwnedCart, recoverCart as redeemRecoveryLink, removeCartItem, saveCartItem } from "./cart.service.ts";
 
 const invalid = { error: { code: "INVALID_INPUT", message: "Check request fields" } };
 
@@ -57,6 +58,20 @@ export function createCartController(prisma: PrismaClient, config: SessionConfig
     }
   };
 
+  const recoverCart: RequestHandler = async (request, response) => {
+    const input = recoverCartInput.safeParse(request.body);
+    const key = z.string().trim().min(1).max(100).safeParse(request.get("Idempotency-Key"));
+    if (!input.success || !key.success) { response.status(400).json(invalid); return; }
+    try {
+      const owner = await ownerFor(prisma, config.key, parseCookie(request.get("cookie") ?? ""));
+      if (!owner) throw new CartError(403);
+      response.json(await redeemRecoveryLink(prisma, owner, key.data, input.data.token));
+    } catch (error) {
+      if (!(error instanceof CartError)) throw error;
+      response.status(error.status).json(error.status === 409 ? conflict : denied);
+    }
+  };
+
   const saveItem: RequestHandler = async (request, response) => {
     const id = idSchema.safeParse(request.params.id);
     const input = quantitySchema.safeParse(request.body);
@@ -95,5 +110,5 @@ export function createCartController(prisma: PrismaClient, config: SessionConfig
     }
   };
 
-  return { readCart, mergeCart, saveItem, removeItem };
+  return { readCart, mergeCart, recoverCart, saveItem, removeItem };
 }

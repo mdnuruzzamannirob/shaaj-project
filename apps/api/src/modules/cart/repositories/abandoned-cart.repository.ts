@@ -92,3 +92,28 @@ export function finishReminder(database: Prisma.TransactionClient, id: string, r
     data: { reminderState, remindedAt: reminderState === "sent" ? new Date() : undefined },
   });
 }
+
+export async function lockRecoverableEpisode(database: Prisma.TransactionClient, cartId: string, digest: string) {
+  const [episode] = await database.$queryRaw<{ id: string }[]>`
+    SELECT a.id
+    FROM abandoned_carts a JOIN carts c ON c.id = a.cart_id
+    WHERE c.id = ${cartId}::uuid AND a.recovery_digest = ${digest}
+      AND c.status = 'open' AND a.status = 'detected'
+      AND a.activity_at = c.last_activity_at
+      AND a.expires_at > CURRENT_TIMESTAMP
+      AND (c.customer_id IS NOT NULL OR c.guest_expires_at > CURRENT_TIMESTAMP)
+      AND EXISTS (SELECT 1 FROM cart_lines l WHERE l.cart_id = c.id)
+    FOR UPDATE OF c, a
+  `;
+  return episode;
+}
+
+export function markEpisodeRecovered(database: Prisma.TransactionClient, id: string, cartId: string, now: Date) {
+  return database.abandonedCart.update({
+    where: { id },
+    data: {
+      status: "recovered", recoveredAt: now, recoveryDigest: null, expiresAt: null,
+      cart: { update: { where: { id: cartId }, data: { lastActivityAt: now } } },
+    },
+  });
+}

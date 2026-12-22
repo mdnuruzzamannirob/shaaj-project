@@ -3,7 +3,7 @@ import { publicProduct } from "../products/services/publication.service.ts";
 import { priceCartLines } from "./cart-calculator.service.ts";
 import { guestProofHash, mergeGuestCartTx } from "./cart-merge.service.ts";
 import { CartError, type CartOwner } from "./cart-owner.ts";
-import { closeAbandonedEpisodes } from "./repositories/abandoned-cart.repository.ts";
+import { closeAbandonedEpisodes, lockRecoverableEpisode, markEpisodeRecovered } from "./repositories/abandoned-cart.repository.ts";
 import { findCart } from "./cart.repository.ts";
 
 export const guestLifetimeMs = 30 * 24 * 60 * 60 * 1000;
@@ -47,6 +47,37 @@ export async function mergeCart(prisma: PrismaClient, customerId: string, key: s
       : (await tx.cart.findFirst({ where: { customerId: customerId, status: "open" }, select: { id: true } }))?.id ?? null;
     const result = await cartResponse(tx, cartId);
     await tx.idempotency.create({ data: { scope, key: key, requestHash, result, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
+    return result;
+  });
+}
+
+export function recoverCart(prisma: PrismaClient, owner: CartOwner, key: string, token: string) {
+  const digest = guestProofHash(token);
+  const scope = `${owner.customerId ?? owner.guestHash}:cart:recover`;
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify(owner)}, 0))`;
+    const guestCart = owner.guestHash ? await findCart(tx, owner) : null;
+    const where = { scope_key: { scope, key } };
+    const previous = await tx.idempotency.findUnique({ where });
+    const now = new Date();
+    if (previous && previous.expiresAt > now) {
+      if (previous.requestHash !== digest) throw new CartError(409);
+      return previous.result;
+    }
+    if (previous) await tx.idempotency.delete({ where });
+
+    const cart = guestCart ?? await findCart(tx, owner);
+    const episode = cart && await lockRecoverableEpisode(tx, cart.id, digest);
+    if (!cart || !episode) throw new CartError(409);
+
+    const snapshot = await cartResponse(tx, cart.id);
+    const result = {
+      ...snapshot, lines: snapshot.lines.map(({ unitPrice, ...line }) => ({ ...line, price: unitPrice })),
+    };
+    await markEpisodeRecovered(tx, episode.id, cart.id, now);
+    await tx.idempotency.create({
+      data: { scope, key, requestHash: digest, result, expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000) },
+    });
     return result;
   });
 }
