@@ -33,6 +33,7 @@ export function changeTicketLifecycle(prisma: PrismaClient, actor: { userId: str
     await lockSupportTicket(tx, id);
     const ticket = await readTicketLifecycle(tx, id);
     if (!ticket) throw new ProcurementWriteError(404);
+    if (ticket.customer.dataRequests.length > 0) throw new ProcurementWriteError(409);
     const statusChanged = status !== undefined && status !== ticket.status;
     const assignmentChanged = assigneeId !== undefined && assigneeId !== ticket.assignedTo;
     if (statusChanged && !transitions[ticket.status]?.includes(status)) throw new ProcurementWriteError(409);
