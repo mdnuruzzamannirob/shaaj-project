@@ -4,7 +4,7 @@ import { listDataRequests, readDataRequest } from "../repositories/data-requests
 import { privacyId, privacyRequestKey } from "../schemas/create-data-request.schema.ts";
 import { filterDataRequestsSchema } from "../schemas/filter-data-requests.schema.ts";
 import { resolveDataRequestSchema } from "../schemas/resolve-data-request.schema.ts";
-import { DataRequestError, resolveAccessRequest } from "../services/data-request.service.ts";
+import { DataRequestError, resolveDataRequest } from "../services/data-request.service.ts";
 
 const errors = {
   400: { error: { code: "INVALID_INPUT", message: "Check request fields" } },
@@ -50,7 +50,7 @@ export function createAdminPrivacyController(prisma: PrismaClient) {
       return;
     }
     try {
-      response.json(await resolveAccessRequest(prisma, id.data, response.locals.staffActor.userId, key.data, input.data));
+      response.json(await resolveDataRequest(prisma, id.data, response.locals.staffActor.userId, key.data, input.data));
     } catch (error) {
       if (!(error instanceof DataRequestError)) throw error;
       response.status(error.status).json(errors[error.status]);

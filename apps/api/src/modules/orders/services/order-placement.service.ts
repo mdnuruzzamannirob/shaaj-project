@@ -9,7 +9,7 @@ import { reserveOrderStock } from "../../inventory/services/stock-reservation.se
 import { assessOrderRisk } from "../../fraud-prevention/services/order-risk.service.ts";
 import { createCodCollection } from "../../payments/repositories/payments.repository.ts";
 import { localizedProductText } from "../../products/localized-product-text.ts";
-import { findPlacedOrder, readOrderLineMetadata, recordPlacedOrder, writeOrderSnapshot } from "../repositories/orders.repository.ts";
+import { findActiveOrderCustomer, findPlacedOrder, readOrderLineMetadata, recordPlacedOrder, writeOrderSnapshot } from "../repositories/orders.repository.ts";
 import type { PlaceOrderInput } from "../schemas/create-order.schema.ts";
 
 export async function placeOrder(
@@ -25,6 +25,7 @@ export async function placeOrder(
 
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify(owner)}, 0))`;
+    if (owner.customerId && !await findActiveOrderCustomer(tx, owner.customerId)) throw new QuoteError(403);
     const at = new Date();
     const where = { scope_key: { scope, key } };
     const prior = await tx.idempotency.findUnique({ where });

@@ -148,8 +148,8 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-118 | Create customer support ticket and own list views | M-5 | F-12 | 1–2 days | Pending | [Customer create and own-list API implemented](07_api_documentation.md#api-232). Staff conversations follow T-119, UI pending. No live provider dependency. |
 | T-119 | Implement scoped conversations and staff replies | M-5 | F-12 | 1–2 days | Pending | [Conversation, agent queue and reply backend implemented](07_api_documentation.md#api-234). Assignment and resolution follow T-120. Customer and staff UI pending; no live provider dependency. |
 | T-120 | Assign and resolve tickets with status notices | M-5 | F-12 | 1–2 days | Pending | [Staff assignment and status backend implemented](07_api_documentation.md#api-239). Inbox notices are transactional; admin and customer UI pending. No live provider dependency. |
-| T-121 | Implement verified data access request and scoped export | M-5 | F-02 | 1–2 days | Pending | [Backend request, review and same-session export APIs](07_api_documentation.md#api-243) implemented. Customer and staff UI pending. No live provider dependency. Deletion fulfillment follows T-122. |
-| T-122 | Implement deletion review and eligible anonymization | M-5 | F-02 | 1–2 days | Pending | To Do |
+| T-121 | Implement verified data access request and scoped export | M-5 | F-02 | 1–2 days | Pending | [Backend request, review and same-session export APIs](07_api_documentation.md#api-243) implemented. Customer and staff UI pending. No live provider dependency. |
+| T-122 | Implement deletion review and eligible anonymization | M-5 | F-02 | 1–2 days | Pending | [Backend review and eligible anonymization](07_api_documentation.md#api-248) implemented. UI and operational hold review pending. No live provider dependency. |
 | T-123 | Schedule retention cleanup using approved policy | M-5 | F-02 | 1–2 days | Pending | To Do |
 | T-124 | Run encrypted backup and isolated restore verification | M-5 | F-18 | 1–2 days | Pending | To Do |
 | T-125 | Show restricted backup and recovery history | M-5 | F-18 | 1–2 days | Pending | To Do |

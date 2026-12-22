@@ -9456,7 +9456,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require verified email and a password-authenticated customer session started within the previous 10 minutes. Refreshing a session does not restart this window. POST requires customer origin and CSRF proof. One pending or processing request per customer and kind. Deletion requests can be submitted for review under T-122.
+- **Validation rules** — Require verified email and a password-authenticated customer session started within the previous 10 minutes. Refreshing a session does not restart this window. POST requires customer origin and CSRF proof. One pending or processing request per customer and kind. Deletion requests use the same intake and staff review flow.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
@@ -9632,7 +9632,9 @@ The version 1 projection includes profile and account metadata, address-book loc
 }
 ```
 
-- **Validation rules** — Resolve a pending access request after verifying identity. Require a staff origin, CSRF proof and a reason. Approval permits on-demand generation of the scoped export and returns `completed`. Rejection returns `rejected`. Deletion resolution is tracked under T-122.
+- **Validation rules** — Resolve a pending access request after verifying identity. Require a staff origin, CSRF proof and a reason. Approval permits on-demand generation of the scoped export and returns `completed`. Rejection returns `rejected`.
+
+For deletion approval, the reviewer must set `retentionReviewed: true` after checking disputes, investigations and preservation holds. A missing attestation or an open fulfillment, return, refund, support or outbound-send obligation returns 409 and leaves the request pending. Approval atomically disables sign-in, revokes active sessions and proofs, redacts eligible account contacts and closed support text, expires unused quote addresses and clears recovery links. Order and issued quote snapshots, payment, settlement, tax, inventory, ledger, and consent evidence are preserved under the retention policy. Deletion approval returns `completed`.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

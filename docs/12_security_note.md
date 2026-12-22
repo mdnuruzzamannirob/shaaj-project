@@ -112,7 +112,7 @@ These are project operating windows. Expiry controls access immediately. Cleanup
 | Delivery contacts and support | Keep contact details needed for active orders, returns, disputes or support. Review eligibility for anonymization 90 days after all related obligations close, or through an approved verified privacy request. Preserve necessary evidence under an active hold. |
 | Financial, tax and settlement evidence | Preserve order amounts, payments, refunds, settlements, stock history and financial postings. Exempt these records from automated deletion and use the authorized finance records process for disposition. |
 
-Exclude active disputes, investigations and preservation holds from cleanup. Recheck eligibility inside the cleanup transaction and log aggregate counts without personal data. Use the isolated recovery rehearsal to measure the proposed 24-hour RPO and four-hour RTO. [NIST data minimization guidance](https://csrc.nist.gov/glossary/term/minimization)
+Exclude active disputes, investigations and preservation holds from cleanup. For a deletion request, the designated reviewer checks the organization's hold and dispute records before attesting to the retention review in API-248. The API blocks supported in-flight obligations and preserves issued invoice snapshots and financial evidence. Provision production reviewer grants after the operational hold-review process is in place. Recheck eligibility inside the cleanup transaction and log aggregate counts without personal data. Use the isolated recovery rehearsal to measure the proposed 24-hour RPO and four-hour RTO. [NIST data minimization guidance](https://csrc.nist.gov/glossary/term/minimization)
 
 ## 6. Incident Plan
 

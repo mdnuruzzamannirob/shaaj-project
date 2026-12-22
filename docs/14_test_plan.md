@@ -42,7 +42,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-004 | F-02 | Two shipping addresses | I select a new default | Only that shipping address is the default | High | Not run | — |
 | TC-005 | F-02 | An existing order | I edit the address book | The order retains its original address | High | Not run | — |
 | TC-006 | F-02 | A customer withdraws recovery consent | The next reminder is processed | No recovery message is sent | High | Not run | — |
-| TC-007 | F-02 | A verified deletion request | An authorized reviewer resolves it | Eligible contact data is anonymized and necessary order amounts remain | High | Not run | — |
+| TC-007 | F-02 | A verified deletion request | An authorized reviewer resolves it | Eligible contact data is anonymized and necessary order amounts remain | High | Passed in API integration | [Privacy HTTP integration](../apps/api/test/integration/privacy-export.integration-spec.ts) |
 | TC-008 | F-03 | A complete draft | I publish it | The product appears in its public collection | High | Not run | — |
 | TC-009 | F-03 | An existing SKU | I reuse it for another size | The second variant is rejected | High | Not run | — |
 | TC-010 | F-04 | A red M and blue L | I filter for red L | Neither variant matches | High | Not run | — |
@@ -122,7 +122,7 @@ Use isolated staging with a resettable supplier, two warehouses, a navy shirt in
 | TC-084 | F-07 | Recovery replay | Consume owner-verified link, then reuse link after catalog repricing | Second consumption fails; restored basket is priced at current rates with no hold | High | Not run | — |
 | TC-085 | F-12 | Ticket message isolation | Customer A opens ticket; B attempts to fetch and reply by ID | B sees no message and cannot post | High | Not run | — |
 | TC-086 | F-02 | Privacy export access | Complete access request for A; B uses request ID and expired artifact proof | No export returned; A reauthenticates for a new scoped download | High | Passed in API integration | [Privacy HTTP integration](../apps/api/test/integration/privacy-export.integration-spec.ts). Browser UI pending. |
-| TC-087 | F-02 | Privacy deletion retention | Process verified deletion request with paid orders and outstanding financial obligations | Eligible contact data anonymized, credentials revoked, required financial totals unchanged | High | Not run | — |
+| TC-087 | F-02 | Privacy deletion retention | Process verified deletion request with paid orders and outstanding financial obligations | Eligible contact data anonymized, credentials revoked, required financial totals unchanged | High | Passed in API integration | [Privacy HTTP integration](../apps/api/test/integration/privacy-export.integration-spec.ts). Operational hold review and UI pending. |
 | TC-088 | F-18 | Isolated recovery | Restore encrypted snapshot with integrations disabled; match stock lots, supplier obligations and statement lines | No outgoing transactional calls; all reconciled totals agree before authorized reopening | High | Not run | — |
 
 ## 5. Non-functional Checks

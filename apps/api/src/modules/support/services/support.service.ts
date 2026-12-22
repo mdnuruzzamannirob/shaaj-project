@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { PrismaClient } from "../../../generated/prisma/client.ts";
 import { findOrderOperationRetry, recordOrderOperationRetry } from "../../orders/repositories/orders.repository.ts";
-import { findTicketAuthor, findTicketOrder, insertSupportTicket, listOwnTickets, listStaffTickets } from "../repositories/support-tickets.repository.ts";
+import { findTicketAuthor, findTicketOrder, insertSupportTicket, listOwnTickets, listStaffTickets, lockTicketCustomer } from "../repositories/support-tickets.repository.ts";
 import type { filterOwnTickets, filterStaffTickets } from "../schemas/filter-tickets.schema.ts";
 import type { createTicketInput } from "../schemas/create-ticket.schema.ts";
 
@@ -19,6 +19,7 @@ export function openSupportTicket(prisma: PrismaClient, customerId: string, key:
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${JSON.stringify([scope, key])}, 0))`;
+    await lockTicketCustomer(tx, customerId);
     const author = await findTicketAuthor(tx, customerId);
     if (!author || (input.orderId && !await findTicketOrder(tx, customerId, input.orderId))) return { status: 403 } as const;
 

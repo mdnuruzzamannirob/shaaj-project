@@ -2,6 +2,13 @@ import type { Prisma } from "../../../generated/prisma/client.ts";
 import { closeAbandonedEpisodes } from "../../cart/repositories/abandoned-cart.repository.ts";
 import type { CartOwner } from "../../cart/cart-owner.ts";
 
+export function findActiveOrderCustomer(tx: Prisma.TransactionClient, customerId: string) {
+  return tx.customer.findFirst({
+    where: { id: customerId, user: { kind: "CUSTOMER", status: "ACTIVE" } },
+    select: { id: true },
+  });
+}
+
 export function findPlacedOrder(tx: Prisma.TransactionClient, quoteId: string, owner: CartOwner) {
   return tx.order.findFirst({ where: { quoteId, ...owner }, select: { id: true } });
 }

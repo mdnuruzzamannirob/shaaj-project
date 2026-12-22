@@ -16,15 +16,16 @@ export class AddressRequestError extends Error {
 
 async function lockCustomer(transaction: Prisma.TransactionClient, actor: CustomerActor): Promise<string> {
   const [customer] = await transaction.$queryRaw<{ id: string }[]>`
-    SELECT customers.id FROM customers
-    JOIN users ON users.id = customers.user_id
-    JOIN sessions ON sessions.user_id = users.id
-    WHERE customers.user_id = ${actor.userId}::uuid AND sessions.id = ${actor.sessionId}::uuid
-      AND sessions.revoked_at IS NULL AND sessions.expires_at > now()
-      AND users.kind = 'CUSTOMER' AND users.status = 'ACTIVE'
-    FOR UPDATE OF customers
+    SELECT id FROM customers WHERE user_id = ${actor.userId}::uuid FOR UPDATE
   `;
-  if (!customer) throw new AddressRequestError(403);
+  const activeSession = customer && await transaction.session.findFirst({
+    where: {
+      id: actor.sessionId, userId: actor.userId, revokedAt: null, expiresAt: { gt: new Date() },
+      user: { kind: "CUSTOMER", status: "ACTIVE" },
+    },
+    select: { id: true },
+  });
+  if (!customer || !activeSession) throw new AddressRequestError(403);
   return customer.id;
 }
 

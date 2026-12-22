@@ -14,6 +14,10 @@ export async function listOwnTickets(tx: Prisma.TransactionClient, customerId: s
   return { items, page, limit, total };
 }
 
+export async function lockTicketCustomer(tx: Prisma.TransactionClient, customerId: string) {
+  await tx.$queryRaw`SELECT id FROM customers WHERE id = ${customerId}::uuid FOR UPDATE`;
+}
+
 export function findTicketAuthor(tx: Prisma.TransactionClient, customerId: string) {
   return tx.customer.findFirst({ where: { id: customerId, user: { kind: "CUSTOMER", status: "ACTIVE" } }, select: { userId: true } });
 }
@@ -83,7 +87,10 @@ export function findSupportAssignee(tx: Prisma.TransactionClient, userId: string
 export function readTicketLifecycle(tx: Prisma.TransactionClient, id: string) {
   return tx.supportTicket.findUnique({ where: { id }, select: {
     id: true, status: true, assignedTo: true,
-    customer: { select: { userId: true, preferences: true, user: { select: { status: true } } } },
+    customer: { select: {
+      userId: true, preferences: true, user: { select: { status: true } },
+      dataRequests: { where: { kind: "deletion", status: "completed" }, take: 1, select: { id: true } },
+    } },
   } });
 }
 
