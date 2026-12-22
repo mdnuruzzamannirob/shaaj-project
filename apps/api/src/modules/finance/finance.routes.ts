@@ -7,6 +7,11 @@ import { createFinanceController } from "./controllers/admin-finance.controller.
 export function createFinanceRouter(prisma: PrismaClient, config: SessionConfig): express.Router {
   const router = express.Router();
   const controller = createFinanceController(prisma);
-  router.get("/inventory-valuation", requireStaffPermission(prisma, config, "finance.read"), controller.getInventoryValuation);
+  const read = requireStaffPermission(prisma, config, "finance.read");
+  router.get("/inventory-valuation", read, controller.getInventoryValuation);
+  router.get("/overview", read, controller.getProfitLoss);
+  router.get("/profit-loss", read, controller.getProfitLoss);
+  router.get("/cogs", read, controller.getCogs);
+  router.get("/postings", read, controller.getPostingSources);
   return router;
 }

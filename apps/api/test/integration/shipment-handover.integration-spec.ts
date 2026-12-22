@@ -32,7 +32,7 @@ test("handover, verified delivery and RTO preserve and post original FIFO costs 
     return fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
   }
   try {
-    const grants = await Promise.all(["shipments.read", "shipments.create", "shipments.transition", "orders.transition", "quality-control.inspect"].map((code) =>
+    const grants = await Promise.all(["shipments.read", "shipments.create", "shipments.transition", "orders.transition", "quality-control.inspect", "finance.read"].map((code) =>
       prisma.permission.upsert({ where: { code }, update: {}, create: { code, description: code } })));
     const role = await prisma.role.create({ data: { name: randomUUID(), permissions: { create: grants.map(({ id }) => ({ permissionId: id })) } } });
     const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, passwordHash: "unused", kind: "STAFF", status: "ACTIVE",
@@ -165,6 +165,12 @@ test("handover, verified delivery and RTO preserve and post original FIFO costs 
     const deliveryKey = randomUUID();
     expect((await request(deliveryPath, "POST", delivery, deliveryKey, false)).status).toBe(403);
     expect((await request(deliveryPath, "POST", { ...delivery, deliveredAt: "2000-01-01T00:00:00Z" }, deliveryKey)).status).toBe(409);
+    const reportDay = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date(delivery.deliveredAt));
+    const reportQuery = `from=${reportDay}&to=${reportDay}`;
+    const profitPath = `/admin/finance/profit-loss?${reportQuery}`;
+    const beforeProfit = await (await request(profitPath)).json();
     const deliveries = await Promise.all([request(deliveryPath, "POST", delivery, deliveryKey), request(deliveryPath, "POST", delivery, deliveryKey)]);
     expect(deliveries.map(({ status }) => status)).toEqual([200, 200]);
     const delivered = await deliveries[0].json();
@@ -181,6 +187,21 @@ test("handover, verified delivery and RTO preserve and post original FIFO costs 
       { kind: "cogs", amount: 40_000n, direction: "debit", recognizedAt: new Date(delivery.deliveredAt) },
       { kind: "revenue", amount: 49_999n, direction: "credit", recognizedAt: new Date(delivery.deliveredAt) },
     ]);
+    const profit = await request(profitPath);
+    expect(profit.status).toBe(200);
+    const afterProfit = await profit.json();
+    expect(BigInt(afterProfit.netRevenue) - BigInt(beforeProfit.netRevenue)).toBe(49_999n);
+    expect(BigInt(afterProfit.cogs) - BigInt(beforeProfit.cogs)).toBe(40_000n);
+    expect(BigInt(afterProfit.operatingProfit) - BigInt(beforeProfit.operatingProfit)).toBe(9_999n);
+    const cogs = await request(`/admin/finance/cogs?${reportQuery}`);
+    expect(cogs.status).toBe(200);
+    expect((await cogs.json()).cogs).toEqual(afterProfit.cogs);
+    const postings = await request(`/admin/finance/postings?${reportQuery}&limit=100`);
+    expect(postings.status).toBe(200);
+    expect((await postings.json()).items).toContainEqual(expect.objectContaining({
+      eventKey: `cost-issue:${deliveryIssue.id}:cogs`, amount: 40_000,
+    }));
+    expect((await request("/admin/finance/profit-loss?from=invalid")).status).toBe(400);
     expect((await inventoryValuation(prisma)).warehouses.find(({ warehouseId }) => warehouseId === secondWarehouse.id))
       .toMatchObject({ inTransit: 0 });
     expect(await prisma.audit.count({ where: { action: "shipment.deliver", target: `shipments/${replacement.id}` } })).toBe(1);

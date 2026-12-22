@@ -296,6 +296,7 @@ The contract below is shared across all four HTTP frameworks. The generated file
 | finance | GET | `/admin/finance/cogs` | Staff session | finance.read | [Read cost of goods sold](#api-251) | F-20 |
 | finance | GET | `/admin/finance/inventory-valuation` | Staff session | finance.read | [Read inventory cost by condition](#api-252) | F-20 |
 | finance | GET | `/admin/finance/profit-loss` | Staff session | finance.read | [Read operating profit and loss](#api-253) | F-20 |
+| finance | GET | `/admin/finance/postings` | Staff session | finance.read | [List financial posting sources](#api-269) | F-20 |
 | finance | GET | `/admin/finance/events` | Staff session | finance.read | [Trace posted financial events](#api-254) | F-20 |
 | expenses | GET | `/admin/expense-categories` | Staff session | expenses.read | [List expense classifications](#api-255) | F-20 |
 | expenses | POST | `/admin/expense-categories` | Staff session | expenses.category | [Create expense category](#api-256) | F-20 |
@@ -9735,7 +9736,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Use linked cost issues and recognized recovery events, not current catalog cost.
+- **Validation rules** — Use original shipment cost issues and recognized recovery events. Include only sellable returns in the returned-unit count. Legacy order lines without a frozen SKU use a null SKU group. Use [API-269](#api-269) to trace the underlying postings.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -9800,7 +9801,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Summarize immutable signed postings in selected local period with traceable sources; use signed sums by event kind; gross and operating profit may be negative.
+- **Validation rules** — Summarize immutable postings in the inclusive Asia/Dhaka period. Apply debits and credits by event kind. Gross and operating profit may be negative. Amounts beyond the safe JSON integer range are decimal strings. Use [API-269](#api-269) to trace the underlying postings.
 - **Idempotent?** Yes, read only.
 
 **Errors**
@@ -10370,3 +10371,14 @@ Common errors include 401 for expired credentials, 403 for denied access, 429 fo
 ## 7. Rate Limits & Security Headers
 
 Proposed per-minute limits are 5 sign-in or recovery attempts per account and IP, 20 checkout mutations per shopper and 120 reads per IP. Return Retry-After when limited. Isolate provider traffic. Apply Helmet, strict allowed origins, TLS, no-store on private data and content type protection. Register operations alongside Express routes with the same Zod request/response schemas in src/docs/openapi.document.ts and openapi.schemas.ts. Serve the assembled document in Swagger UI through bootstrap/swagger.setup.ts. Validate the exported specification and use openapi-to-postmanv2 for the Postman collection. See the [framework reference](https://expressjs.com/en/guide/using-middleware/).
+
+
+### API-269
+
+**`GET /admin/finance/postings`** — List underlying financial postings.
+
+- **Auth / Role** — Staff session · finance.read
+- **Query parameters** — from, to, page, limit. Dates are inclusive in Asia/Dhaka. Page defaults to 1, limit defaults to 20 and accepts up to 100.
+- **Success response (200)** — `{ items, page, limit, hasMore }`. Each item contains `id`, `eventKey`, `kind`, `direction`, `amount` and `recognizedAt`. Amounts beyond the safe JSON integer range are decimal strings.
+- **Source references** — The event key identifies the originating entity and action. For example, `cost-issue:{id}:cogs` references the FIFO cost issue and `expense:{id}:reverse` references the reversed expense.
+- **Errors** — 400 for invalid dates or pagination, 403 for insufficient permission.
