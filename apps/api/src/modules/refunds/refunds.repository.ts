@@ -26,12 +26,28 @@ export function createRefund(database: Prisma.TransactionClient, data: Prisma.Re
   return database.refund.create({ data, select: { id: true } });
 }
 
+export function findPaidCancellationPayment(database: Prisma.TransactionClient, id: string) {
+  return database.payment.findUnique({ where: { id }, select: {
+    id: true, orderId: true, provider: true, amount: true, currency: true, status: true, verifiedAt: true,
+    transactionReference: true, reviewReason: true,
+    order: { select: {
+      status: true, riskStatus: true, paymentMethod: true, subtotal: true, discount: true, tax: true, shipping: true, total: true,
+      shipments: { select: { id: true }, take: 1 },
+    } },
+  } });
+}
+
+export function findRefundForPayment(database: Prisma.TransactionClient, paymentId: string) {
+  return database.refund.findFirst({ where: { paymentId }, select: { id: true } });
+}
+
 export function findRefundForAction(database: Prisma.TransactionClient, id: string) {
   return database.refund.findUnique({ where: { id }, select: {
     id: true, returnId: true, provider: true, amount: true, status: true, merchandiseCredit: true, shippingCredit: true, taxCredit: true,
     claim: { select: claimSelection },
     payment: { select: { id: true, amount: true, orderId: true, provider: true, currency: true, status: true, transactionReference: true,
-      reference: true, collectedAt: true, verifiedAt: true, order: { select: { total: true, shipping: true, paymentMethod: true } },
+      reference: true, collectedAt: true, verifiedAt: true, reviewReason: true,
+      order: { select: { total: true, shipping: true, paymentMethod: true } },
     } },
   } });
 }

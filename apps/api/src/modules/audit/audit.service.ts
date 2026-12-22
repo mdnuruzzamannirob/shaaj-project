@@ -81,6 +81,7 @@ const auditReasons = {
   "return.recover-cost": "Original return inventory recovered",
   "exchange.reserve": "Same-price replacement stock reserved",
   "exchange.dispatch": "Replacement handed over with FIFO cost evidence",
+  "refund.request": "Paid cancellation refund requested",
   "refund.approve": "Refund components and original collection approved",
   "refund.reject": "Refund request rejected",
   "refund.process": "Approved refund released for manual provider processing",

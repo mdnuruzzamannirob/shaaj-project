@@ -38,7 +38,8 @@ test("risk decisions serialize with packing and retain paid rejection for refund
   const warehouse = await prisma.warehouse.create({ data: { code: token, name: "Risk fixture", active: true } });
   const stock = await prisma.stock.create({ data: { warehouseId: warehouse.id, variantId: product.variants[0].id, onHand: 20 } });
   async function fixture(provider = "cod", risk = "flagged", orderStatus = "confirmed") {
-    const order = await prisma.order.create({ data: { number: randomUUID(), status: "pending", total: 1000n, paymentMethod: provider,
+      const order = await prisma.order.create({ data: { number: randomUUID(), status: "pending", subtotal: 1000n, discount: 0n,
+        tax: 0n, shipping: 0n, total: 1000n, paymentMethod: provider,
       riskStatus: risk, lines: { create: { variantId: product.variants[0].id, quantity: 1 } } } });
     await prisma.$transaction((tx) => reserveOrderStock(tx, order.id, [warehouse.id], null));
     await prisma.order.update({ where: { id: order.id }, data: { status: orderStatus } });
@@ -50,7 +51,7 @@ test("risk decisions serialize with packing and retain paid rejection for refund
     return { order, assessment };
   }
   try {
-    const grants = await Promise.all(["fraud-prevention.review", "fraud-prevention.decide", "orders.transition"].map((code) =>
+    const grants = await Promise.all(["fraud-prevention.review", "fraud-prevention.decide", "orders.transition", "refunds.create", "refunds.transition"].map((code) =>
       prisma.permission.upsert({ where: { code }, update: {}, create: { code, description: code } })));
     const role = await prisma.role.create({ data: { name: randomUUID(), permissions: { create: grants.map(({ id }) => ({ permissionId: id })) } } });
     const user = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, passwordHash: "unused", kind: "STAFF", status: "ACTIVE",
@@ -105,14 +106,40 @@ test("risk decisions serialize with packing and retain paid rejection for refund
     expect(await rejectedPaid.json()).toMatchObject({ status: "rejected", dispatchAllowed: false, cancellationStatus: "refund_review_pending" });
     expect((await prisma.order.findUniqueOrThrow({ where: { id: paid.order.id } })).status).toBe("confirmed");
     expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(balance);
-    expect(await prisma.payment.findFirstOrThrow({ where: { orderId: paid.order.id } }))
-      .toMatchObject({ status: "review", reviewReason: "risk_rejection_refund_review", verifiedAt: expect.any(Date) });
+    const paidPayment = await prisma.payment.findFirstOrThrow({ where: { orderId: paid.order.id } });
+    expect(paidPayment).toMatchObject({ status: "review", reviewReason: "risk_rejection_refund_review", verifiedAt: expect.any(Date) });
     expect((await request(`/admin/orders/${paid.order.id}/actions`, "POST", { action: "pack", reason: "Pack" }, randomUUID())).status).toBe(409);
+    const refundKey = randomUUID();
+    const refundInput = { paymentId: paidPayment.id, reason: "Rejected risk review" };
+    const refunds = await Promise.all([
+      request("/admin/refunds", "POST", refundInput, refundKey),
+      request("/admin/refunds", "POST", refundInput, refundKey),
+    ]);
+    expect(refunds.map(({ status }) => status)).toEqual([200, 200]);
+    const refund = await refunds[0].json();
+    expect(await refunds[1].json()).toEqual(refund);
+    expect(await request("/admin/refunds", "POST", { ...refundInput, reason: "Changed" }, refundKey)).toHaveProperty("status", 409);
+    expect(await prisma.refund.count({ where: { paymentId: paidPayment.id } })).toBe(1);
+    expect(await prisma.refund.findFirstOrThrow({ where: { paymentId: paidPayment.id } })).toMatchObject({
+      id: refund.id, amount: 1000n, status: "requested", returnId: null,
+    });
+    expect(await prisma.audit.count({ where: { actorId: user.id, action: "refund.request", target: `refunds/${refund.id}` } })).toBe(1);
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: paid.order.id } })).status).toBe("cancelled");
+    expect(await prisma.reservation.count({ where: { line: { orderId: paid.order.id }, status: "released" } })).toBe(1);
+    const approval = await request(`/admin/refunds/${refund.id}/actions`, "POST", {
+      action: "approve", reason: "Approved risk cancellation", merchandiseCredit: 1000, shippingCredit: 0, taxCredit: 0,
+    }, randomUUID());
+    expect(approval.status).toBe(200);
+    expect(await approval.json()).toMatchObject({ id: refund.id, status: "approved" });
 
     const reviewedPayment = await fixture("sslcommerz");
     await prisma.payment.updateMany({ where: { orderId: reviewedPayment.order.id }, data: { status: "review", reviewReason: "provider_review" } });
     expect((await request(`/admin/risk-reviews/${reviewedPayment.assessment.id}/actions`, "POST", rejection, randomUUID())).status).toBe(200);
     expect((await prisma.payment.findFirstOrThrow({ where: { orderId: reviewedPayment.order.id } })).reviewReason).toBe("provider_review");
+    expect((await request("/admin/refunds", "POST", {
+      paymentId: (await prisma.payment.findFirstOrThrow({ where: { orderId: reviewedPayment.order.id } })).id,
+      reason: "Provider review must remain untouched",
+    }, randomUUID())).status).toBe(409);
 
     const unpaid = await fixture("sslcommerz", "pending", "awaiting_payment");
     const unpaidApproval = await request(`/admin/risk-reviews/${unpaid.assessment.id}/actions`, "POST", input, randomUUID());
