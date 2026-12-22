@@ -46,6 +46,7 @@ test("expense drafts, postings and reversals enforce scoped grants and preserve 
   try {
     const editor = await staff(["expenses.read", "expenses.category", "expenses.create", "expenses.update"]);
     const reader = await staff(["expenses.read"]);
+    const finance = await staff(["finance.read"]);
     const denied = await staff([]);
     const cats = "/admin/expense-categories";
     const expenses = "/admin/expenses";
@@ -134,6 +135,35 @@ test("expense drafts, postings and reversals enforce scoped grants and preserve 
     expect(await (await reader.request(`${expenses}/${draft.id}`)).json()).toMatchObject({
       status: "reversed", correction: { id: (await replacement.json()).id, status: "draft" },
     });
+
+    const report = "/admin/finance/expense-report";
+    const postingDay = `${report}?from=2001-02-03&to=2001-02-03`;
+    const reversalDay = `${report}?from=2001-02-04&to=2001-02-04`;
+    // Use the last and first instants of adjacent Asia/Dhaka days.
+    await prisma.financialEvent.update({
+      where: { eventKey: `expense:${draft.id}:post` },
+      data: { amount: 9007199254740993n, recognizedAt: new Date("2001-02-03T17:59:59.999Z") },
+    });
+    await prisma.financialEvent.update({
+      where: { eventKey: `expense:${draft.id}:reverse` },
+      data: { amount: 9007199254740993n, recognizedAt: new Date("2001-02-03T18:00:00.000Z") },
+    });
+    await prisma.expenseCategory.update({ where: { id: category.id }, data: { active: false } });
+    expect((await reader.request(postingDay)).status).toBe(403);
+    expect((await finance.request(`${report}?from=2001-02-04&to=2001-02-03`)).status).toBe(400);
+    for (const [path, amount] of [
+      [postingDay, "9007199254740993"],
+      [reversalDay, "-9007199254740993"],
+      [`${report}?from=2001-02-03&to=2001-02-04`, 0],
+    ] as const) {
+      const response = await finance.request(path);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        total: amount, categories: [{ categoryId: category.id, name: label, netPosted: amount }],
+      });
+    }
+    expect(await (await finance.request(`${report}?from=2001-02-05&to=2001-02-05`)).json())
+      .toEqual({ total: 0, categories: [] });
 
     await prisma.rolePermission.deleteMany({ where: { roleId: editor.role.id, permission: { code: "expenses.create" } } });
     expect((await editor.request(expenses, "POST", draftInput, draftKey)).status).toBe(403);
