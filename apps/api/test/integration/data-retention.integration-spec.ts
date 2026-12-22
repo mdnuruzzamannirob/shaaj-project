@@ -11,7 +11,8 @@ if (!url || new URL(url).pathname !== "/shaaj_test") throw new Error("Use the is
 
 test("retention dry run counts eligible rows and bounded application preserves references, fresh proofs and holds", async () => {
   const prisma = createPrismaClient(url);
-  const at = new Date("2020-06-01T00:00:00Z");
+  // Keep the sweep before the epoch fixture used by the shared session HTTP suite.
+  const at = new Date("1900-06-01T00:00:00Z");
   const proofCutoff = new Date(at.getTime() - proofGraceMs);
   const justInsideGrace = new Date(proofCutoff.getTime() + 1);
   const visitCutoff = new Date(at.getTime() - anonymousVisitRetentionMs);
