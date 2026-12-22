@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "vitest";
@@ -6,6 +6,8 @@ import { createApp } from "../../src/app.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { createSession } from "../../src/modules/auth/services/session.service.ts";
 import { loadCartInactivityPolicy } from "../../src/config/cart-recovery.config.ts";
+import { recordPreference } from "../../src/modules/privacy/services/consent.service.ts";
+import { processCartReminder } from "../../src/modules/cart/services/cart-reminder.service.ts";
 import { processInactiveCarts } from "../../src/modules/cart/processors/abandoned-cart.processor.ts";
 import { saveCartItem } from "../../src/modules/cart/cart.service.ts";
 import { guestProofHash, mergeGuestCartTx } from "../../src/modules/cart/cart-merge.service.ts";
@@ -25,8 +27,10 @@ test("inactive carts are detected once per activity window and lifecycle changes
   await once(server, "listening");
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
   const cookies = new Map<string, string>();
+  let csrf: string | undefined;
   async function request(path: string, method = "GET", body?: object, retry?: string) {
     const headers = new Headers({ Origin: origin, Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; ") });
+    if (csrf) headers.set("X-CSRF-Token", csrf);
     if (body) headers.set("Content-Type", "application/json");
     if (retry) headers.set("Idempotency-Key", retry);
     return fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
@@ -103,6 +107,71 @@ test("inactive carts are detected once per activity window and lifecycle changes
     for (const sensitive of ["guestHash", "recoveryDigest", "customerId", "@example.test", "+8801700000000"]) expect(text).not.toContain(sensitive);
     expect((await request("/admin/abandoned-carts?from=2027-01-01T00:00:00Z&to=2026-01-01T00:00:00Z")).status).toBe(400);
     expect(await prisma.outbox.count({ where: { kind: { startsWith: "cart" } } })).toBe(0);
+    const oldPolicy = await prisma.setting.findUnique({ where: { key: "privacy-policy" } });
+    const version = `reminder-${randomUUID()}`;
+    const policyFields = { public: true, value: { version, en: "Reminder fixture", bn: "সম্মতির উদাহরণ" } };
+    await prisma.privacyPolicyVersion.create({ data: { version, contentHash: version } });
+    await prisma.setting.upsert({ where: { key: "privacy-policy" }, create: { key: "privacy-policy", ...policyFields }, update: policyFields });
+    try {
+      const sendGrant = await prisma.permission.upsert({ where: { code: "cart.recovery.send" }, update: {},
+        create: { code: "cart.recovery.send", description: "Queue reminders" } });
+      const inactivity = new Date(Date.now() - 25 * 3_600_000);
+      async function reminderEpisode(target: string) {
+        const cart = await prisma.cart.create({ data: { customerId: target, status: "open", lastActivityAt: inactivity,
+          lines: { create: { variantId, quantity: 1 } } } });
+        return prisma.abandonedCart.create({ data: { cartId: cart.id, activityAt: inactivity, detectedAt: new Date(), status: "detected" } });
+      }
+      const first = await reminderEpisode(customerId);
+      const reminderPath = (id: string) => `/admin/abandoned-carts/${id}/remind`;
+      expect((await request(reminderPath(first.id), "POST", undefined, randomUUID())).status).toBe(403);
+      await prisma.rolePermission.create({ data: { roleId: role.id, permissionId: sendGrant.id } });
+      expect((await request(reminderPath(first.id), "POST", undefined, randomUUID())).status).toBe(403);
+
+      const proofResponse = await request("/auth/csrf");
+      csrf = (await proofResponse.json()).csrfToken;
+      for (const header of proofResponse.headers.getSetCookie()) {
+        const [pair] = header.split(";");
+        const split = pair.indexOf("=");
+        cookies.set(pair.slice(0, split), pair.slice(split + 1));
+      }
+      expect((await request(reminderPath(first.id), "POST", undefined, randomUUID())).status).toBe(409);
+      await recordPreference(prisma, user.id, "cart_recovery", { policyVersion: version, granted: true });
+      const retry = randomUUID();
+      const replays = await Promise.all([request(reminderPath(first.id), "POST", undefined, retry),
+        request(reminderPath(first.id), "POST", undefined, retry)]);
+      expect(replays.map((response) => response.status)).toEqual([200, 200]);
+      expect((await request(reminderPath(first.id), "POST", undefined, randomUUID())).status).toBe(409);
+
+      const messages: { to: string; text: string }[] = [];
+      const send = async (to: string, text: string) => { messages.push({ to, text }); };
+      const webOrigin = new URL("https://store.example.test");
+      await recordPreference(prisma, user.id, "cart_recovery", { policyVersion: version, granted: false });
+      await processCartReminder(prisma, webOrigin, send);
+      expect(messages).toEqual([]);
+      expect(await prisma.abandonedCart.findUniqueOrThrow({ where: { id: first.id } }))
+        .toMatchObject({ reminderState: "suppressed", recoveryDigest: null });
+
+      await prisma.cart.update({ where: { id: first.cartId }, data: { status: "converted" } });
+      await recordPreference(prisma, user.id, "cart_recovery", { policyVersion: version, granted: true });
+      const second = await reminderEpisode(customerId);
+      expect((await request(reminderPath(second.id), "POST", undefined, randomUUID())).status).toBe(409);
+      await prisma.abandonedCart.update({ where: { id: first.id }, data: { reminderQueuedAt: new Date(Date.now() - 8 * 86_400_000) } });
+      expect((await request(reminderPath(second.id), "POST", undefined, randomUUID())).status).toBe(200);
+      await Promise.all([processCartReminder(prisma, webOrigin, send), processCartReminder(prisma, webOrigin, send)]);
+      expect(messages).toHaveLength(1);
+      expect(messages[0].to).toBe(user.email);
+      const link = new URL(messages[0].text.match(/https:\/\/\S+$/)![0]);
+      expect(link.pathname).toBe("/en/cart/recover");
+      expect(link.search).toBe("");
+      const token = new URLSearchParams(link.hash.slice(1)).get("token")!;
+      expect(await prisma.abandonedCart.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({
+        reminderState: "sent", recoveryDigest: createHash("sha256").update(token).digest("hex"),
+        expiresAt: expect.any(Date), remindedAt: expect.any(Date),
+      });
+    } finally {
+      if (oldPolicy) await prisma.setting.update({ where: { key: oldPolicy.key }, data: { value: oldPolicy.value ?? {}, public: oldPolicy.public } });
+      else await prisma.setting.delete({ where: { key: "privacy-policy" } });
+    }
     await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
     expect((await request("/admin/abandoned-carts")).status).toBe(403);
   } finally {
