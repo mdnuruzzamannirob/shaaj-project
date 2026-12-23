@@ -35,7 +35,7 @@ export function createAdminOrdersController(prisma: PrismaClient) {
       const actor = response.locals.staffActor as { userId: string; sessionId: string };
       response.json(input.data.action === "pack"
         ? await packOrder(prisma, actor, id.data, key.data, input.data.reason)
-        : await cancelOrder(prisma, id.data, key.data, input.data.reason, { staffId: actor.userId }));
+        : await cancelOrder(prisma, id.data, key.data, input.data.reason, { staffId: actor.userId, sessionId: actor.sessionId }));
     } catch (error) {
       if (!(error instanceof OrderCancellationError) && !(error instanceof OrderPackingError)) throw error;
       const body = error.status === 403 ? { code: "ACCESS_DENIED", message: "Access denied" } : error.status === 404

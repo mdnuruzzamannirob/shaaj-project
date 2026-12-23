@@ -1576,7 +1576,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 }
 ```
 
-- **Validation rules** — Require storefront origin, CSRF proof and the same shopper ownership as [API-034](#api-034). The reason is required and limited to 500 characters. The current endpoint accepts confirmed or packed COD checkout orders with no active carrier booking and a pending collection. Cancellation records one event, voids the pending collection and releases active stock holds and any committed coupon redemption in the same transaction. Active bookings, dispatched orders, online payment methods and collections already under review or verified return 409. Booking void and online refund review require their respective integrations.
+- **Validation rules** — Require storefront origin, CSRF proof and the same shopper ownership as [API-034](#api-034). The reason is required and limited to 500 characters. Confirmed or packed COD checkout orders with no active carrier booking and a pending collection are cancelled atomically, releasing holds and coupon redemption. For an independently verified online payment, the eligible order enters refund review; its hold remains active and its payment is blocked from packing until staff requests the refund through [API-201](#api-201). The acknowledgement does not confirm completed cancellation or provider payout. Active bookings, dispatched orders and payments with unrelated review reasons return 409. Carrier booking void remains separate.
 - **Idempotent?** Yes. Replay the same Idempotency-Key and reason for 24 hours. A changed reason for the same key returns 409.
 
 **Errors**
@@ -7118,7 +7118,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require staff origin, CSRF, `orders.transition`, a nonempty reason and Idempotency-Key. `cancel` uses the COD cancellation rules in [API-035](#api-035). `pack` changes a confirmed order to `packed` only when risk is `cleared` or `approved`, there is no active carrier booking or cost issue, every line has its full permanent stock hold, and the frozen BDT payment is either COD due or independently verified online paid with no review reason. A risk approval alone cannot bypass payment or stock checks. Packing, its timeline event, audit and replay record commit atomically under the order lock. Current session and permission are rechecked for packing retries. Dispatch and carrier handover follow T-082.
+- **Validation rules** — Require staff origin, CSRF, `orders.transition`, a nonempty reason and Idempotency-Key. `cancel` uses the rules in [API-035](#api-035) and returns `refund_review_pending` for eligible online payments. `pack` changes a confirmed order to `packed` only when risk is `cleared` or `approved`, there is no active carrier booking or cost issue, every line has its full permanent stock hold, and the frozen BDT payment is either COD due or independently verified online paid with no review reason. A risk approval alone cannot bypass payment or stock checks. Packing, its timeline event, audit and replay record commit atomically under the order lock. Current session and permission are rechecked for packing and cancellation retries. Dispatch and carrier handover follow T-082.
 - **Idempotent?** Yes. Replay the same Idempotency-Key and reason for 24 hours. A changed reason for the same key returns 409.
 
 **Errors**
@@ -7872,7 +7872,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 }
 ```
 
-- **Validation rules** — Require a paid cancellation with refundable balance.
+- **Validation rules** — Require an independently verified online payment flagged for a shopper/staff cancellation or rejected risk review, the frozen full amount and no active shipment or existing refund. Create the refund request, cancel the order and release its stock and coupon once in one transaction. Provider payout is separate and requires external evidence.
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**

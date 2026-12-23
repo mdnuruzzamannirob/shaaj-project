@@ -50,8 +50,8 @@ export function findOrderToCancel(transaction: Prisma.TransactionClient, id: str
   return transaction.order.findFirst({
     where: { ...access, id },
     select: {
-      status: true, paymentMethod: true,
-      payments: { where: { provider: "cod" }, take: 1, select: { status: true } },
+      status: true, paymentMethod: true, total: true,
+      payments: { select: { id: true, provider: true, status: true, amount: true, currency: true, verifiedAt: true, transactionReference: true, reviewReason: true } },
       shipments: {
         where: { OR: [{ status: { not: "cancelled" } }, { costIssues: { some: {} } }] },
         take: 1,
