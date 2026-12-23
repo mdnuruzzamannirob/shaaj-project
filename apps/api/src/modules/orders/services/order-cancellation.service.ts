@@ -36,7 +36,7 @@ export function cancelOrder(prisma: PrismaClient, id: string, key: string, reaso
       return prior.result;
     }
     const unpaidOnline = ["bkash", "sslcommerz"].includes(order.paymentMethod ?? "") && order.status === "awaiting_payment"
-      && order.shipments.length === 0 && order.payments.every((payment) => ["pending", "void"].includes(payment.status)
+      && order.shipments.length === 0 && order.payments.every((payment) => payment.provider === order.paymentMethod && ["pending", "void"].includes(payment.status)
         && !payment.verifiedAt && !payment.reviewReason);
     const paid = order.payments.filter((payment) => payment.provider === order.paymentMethod && payment.status === "paid"
       && payment.currency === "BDT" && payment.amount === order.total && payment.verifiedAt && payment.transactionReference

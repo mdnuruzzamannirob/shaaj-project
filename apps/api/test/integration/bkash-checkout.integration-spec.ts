@@ -272,6 +272,10 @@ test("bKash sandbox opens and independently verifies payment against the frozen 
     const unpaidSession = await (await unpaidBuyer.request(init, "POST", unpaid, randomUUID())).json();
     const unpaidKey = randomUUID();
     const unpaidPath = `/orders/${unpaid.orderId}/cancel`;
+    const foreignAttempt = await prisma.payment.create({ data: { orderId: unpaid.orderId, provider: "sslcommerz", status: "pending",
+      amount: 2746n, currency: "BDT", reference: randomUUID() } });
+    expect((await unpaidBuyer.request(unpaidPath, "POST", reason, randomUUID())).status).toBe(409);
+    await prisma.payment.delete({ where: { id: foreignAttempt.id } });
     const unpaidCancels = await Promise.all([
       unpaidBuyer.request(unpaidPath, "POST", reason, unpaidKey), unpaidBuyer.request(unpaidPath, "POST", reason, unpaidKey),
     ]);
