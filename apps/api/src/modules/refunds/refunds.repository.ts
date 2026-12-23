@@ -32,7 +32,7 @@ export function findPaidCancellationPayment(database: Prisma.TransactionClient, 
     transactionReference: true, reviewReason: true,
     order: { select: {
       status: true, riskStatus: true, paymentMethod: true, subtotal: true, discount: true, tax: true, shipping: true, total: true,
-      shipments: { select: { id: true }, take: 1 },
+      shipments: { where: { OR: [{ status: { not: "cancelled" } }, { costIssues: { some: {} } }] }, select: { id: true }, take: 1 },
     } },
   } });
 }

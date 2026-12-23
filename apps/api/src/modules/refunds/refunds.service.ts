@@ -27,9 +27,10 @@ export function requestPaidCancellationRefund(prisma: PrismaClient, actor: { use
     if (!payment) throw new ProcurementWriteError(404);
     const { order } = payment;
     if (!["bkash", "sslcommerz"].includes(payment.provider) || payment.status !== "review"
-      || payment.reviewReason !== "risk_rejection_refund_review" || !payment.verifiedAt || !payment.transactionReference
-      || payment.currency !== "BDT" || payment.provider !== order.paymentMethod || order.status !== "confirmed"
-      || order.riskStatus !== "rejected" || order.shipments.length > 0 || await findRefundForPayment(tx, payment.id)
+      || !["risk_rejection_refund_review", "cancellation_refund_review"].includes(payment.reviewReason ?? "") || !payment.verifiedAt || !payment.transactionReference
+      || payment.currency !== "BDT" || payment.provider !== order.paymentMethod || !["confirmed", "packed"].includes(order.status)
+      || (payment.reviewReason === "risk_rejection_refund_review" && (order.riskStatus !== "rejected" || order.status !== "confirmed"))
+      || order.shipments.length > 0 || await findRefundForPayment(tx, payment.id)
       || order.subtotal === null || order.discount === null || order.tax === null || order.shipping === null || order.total === null) {
       throw new ProcurementWriteError(409);
     }
@@ -99,8 +100,8 @@ export function transitionRefund(prisma: PrismaClient, actor: { userId: string; 
     }
 
     const { payment } = refund;
-    const riskCancellationReview = payment.status === "review" && payment.reviewReason === "risk_rejection_refund_review";
-    if ((!(["paid", "partially_refunded"].includes(payment.status)) && !riskCancellationReview)
+    const cancellationReview = payment.status === "review" && ["risk_rejection_refund_review", "cancellation_refund_review"].includes(payment.reviewReason ?? "");
+    if ((!(["paid", "partially_refunded"].includes(payment.status)) && !cancellationReview)
       || payment.currency !== "BDT" || payment.provider !== refund.provider
       || payment.provider !== payment.order.paymentMethod || payment.amount !== payment.order.total
       || (payment.provider === "cod" ? !payment.collectedAt : !payment.verifiedAt || !payment.transactionReference)) {

@@ -7,6 +7,10 @@ import { createApp } from "../../src/app.ts";
 import { loadCheckoutPolicy } from "../../src/config/checkout.config.ts";
 import { createPrismaClient } from "../../src/infrastructure/database/prisma.service.ts";
 import { createBkashProvider } from "../../src/integrations/payment/bkash/bkash.provider.ts";
+import { createSession } from "../../src/modules/auth/services/session.service.ts";
+import { requestPaidCancellationRefund, transitionRefund } from "../../src/modules/refunds/refunds.service.ts";
+import { packOrder } from "../../src/modules/orders/services/order-fulfillment.service.ts";
+import { cancelOrder } from "../../src/modules/orders/services/order-cancellation.service.ts";
 
 const connectionString = process.env.TEST_DATABASE_URL;
 if (!connectionString || new URL(connectionString).pathname !== "/shaaj_test") throw new Error("Use the isolated shaaj_test database");
@@ -197,8 +201,93 @@ test("bKash sandbox opens and independently verifies payment against the frozen 
     expect((await callback(`fixture-${disputedOrder.orderId}`)).status).toBe(409);
     expect(await prisma.payment.findFirstOrThrow({ where: { orderId: disputedOrder.orderId } }))
       .toMatchObject({ status: "review", reviewReason: "verification_mismatch", verifiedAt: null });
+    expect((await disputedBuyer.request(`/orders/${disputedOrder.orderId}/cancel`, "POST", { reason: "Cancel disputed checkout" }, randomUUID())).status).toBe(409);
     expect(await prisma.orderEvent.count({ where: { orderId: disputedOrder.orderId, status: "confirmed" } })).toBe(0);
     expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(3);
+
+    // A paid shopper cancellation is held for finance review; retries must not release stock twice.
+    const cancelKey = randomUUID();
+    const cancelPath = `/orders/${request.orderId}/cancel`;
+    const reason = { reason: "Customer changed their mind" };
+    expect((await stranger.request(cancelPath, "POST", reason, randomUUID())).status).toBe(404);
+    expect((await shopper.request(cancelPath, "POST", reason, cancelKey, false)).status).toBe(403);
+    const cancels = await Promise.all([shopper.request(cancelPath, "POST", reason, cancelKey), shopper.request(cancelPath, "POST", reason, cancelKey)]);
+    expect(cancels.map((response) => response.status)).toEqual([200, 200]);
+    expect((await shopper.request(cancelPath, "POST", { reason: "Changed" }, cancelKey)).status).toBe(409);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: opened.id } })).toMatchObject({ status: "review", reviewReason: "cancellation_refund_review" });
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: request.orderId } })).toMatchObject({ status: "confirmed" });
+    expect(await prisma.reservation.count({ where: { line: { orderId: request.orderId }, status: "active" } })).toBe(1);
+    expect(await prisma.orderEvent.count({ where: { orderId: request.orderId, status: "refund_review_pending" } })).toBe(1);
+
+    const permissions = await Promise.all(["refunds.create", "refunds.transition", "orders.transition"].map((code) =>
+      prisma.permission.upsert({ where: { code }, create: { code, description: code }, update: {} })));
+    const role = await prisma.role.create({ data: { name: randomUUID(), permissions: { create: permissions.map(({ id }) => ({ permissionId: id })) } } });
+    const staff = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, passwordHash: "unused", kind: "STAFF", status: "ACTIVE", roles: { create: { roleId: role.id } } } });
+    const { session } = await createSession(prisma, staff.id);
+    const actor = { userId: staff.id, sessionId: session.id };
+    await prisma.order.update({ where: { id: request.orderId }, data: { riskStatus: "cleared" } });
+    await expect(packOrder(prisma, actor, request.orderId, randomUUID(), "Must not pack during refund review"))
+      .rejects.toMatchObject({ status: 409 });
+    const refundKey = randomUUID();
+    const refundInput = { paymentId: opened.id, reason: "Approve cancellation review" };
+    const [refund, refundReplay] = await Promise.all([requestPaidCancellationRefund(prisma, actor, refundKey, refundInput), requestPaidCancellationRefund(prisma, actor, refundKey, refundInput)]);
+    expect(refundReplay).toEqual(refund);
+    const refundId = (refund as { id: string }).id;
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: request.orderId } })).toMatchObject({ status: "cancelled" });
+    expect(await prisma.reservation.count({ where: { line: { orderId: request.orderId }, status: "released" } })).toBe(1);
+    expect(await prisma.refund.count({ where: { paymentId: opened.id } })).toBe(1);
+    await transitionRefund(prisma, actor, randomUUID(), refundId, { action: "approve", reason: "Approved", merchandiseCredit: 2006, shippingCredit: 700, taxCredit: 40 });
+    expect(await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })).toMatchObject({ status: "approved", amount: 2746n });
+    await transitionRefund(prisma, actor, randomUUID(), refundId, { action: "process", reason: "Released for processing" });
+    const verifiedRefund = { action: "verify" as const, reason: "Matched external evidence", reference: `refund-${token}`,
+      sourceReference: `trx-${reference}`, merchandiseCredit: 2006, shippingCredit: 700, taxCredit: 40 };
+    await expect(transitionRefund(prisma, actor, randomUUID(), refundId, { ...verifiedRefund, sourceReference: "wrong-capture" }))
+      .rejects.toMatchObject({ status: 409 });
+    const verifyKey = randomUUID();
+    const verified = await transitionRefund(prisma, actor, verifyKey, refundId, verifiedRefund);
+    expect(await transitionRefund(prisma, actor, verifyKey, refundId, verifiedRefund)).toEqual(verified);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: opened.id } })).toMatchObject({ status: "refunded" });
+    expect(await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })).toMatchObject({ status: "refunded", reference: verifiedRefund.reference });
+
+    await prisma.price.update({ where: { variantId }, data: { regular: 2006n } });
+    mismatchOnVerify = false;
+    const secondBuyer = guest();
+    const second = await place(secondBuyer);
+    expect((await secondBuyer.request(init, "POST", second, randomUUID())).status).toBe(200);
+    expect((await callback(`fixture-${second.orderId}`)).status).toBe(200);
+    const staffKey = randomUUID();
+    const staffActor = { staffId: staff.id, sessionId: session.id };
+    const [staffCancel, staffReplay] = await Promise.all([
+      cancelOrder(prisma, second.orderId, staffKey, "Staff cancellation", staffActor),
+      cancelOrder(prisma, second.orderId, staffKey, "Staff cancellation", staffActor),
+    ]);
+    expect(staffCancel).toEqual({ id: second.orderId, status: "refund_review_pending" });
+    expect(staffReplay).toEqual(staffCancel);
+    await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
+    await expect(cancelOrder(prisma, second.orderId, staffKey, "Staff cancellation", staffActor)).rejects.toMatchObject({ status: 403 });
+
+    await prisma.stock.update({ where: { id: stock.id }, data: { onHand: 4 } });
+    const unpaidBuyer = guest();
+    const unpaid = await place(unpaidBuyer);
+    const unpaidSession = await (await unpaidBuyer.request(init, "POST", unpaid, randomUUID())).json();
+    const unpaidKey = randomUUID();
+    const unpaidPath = `/orders/${unpaid.orderId}/cancel`;
+    const foreignAttempt = await prisma.payment.create({ data: { orderId: unpaid.orderId, provider: "sslcommerz", status: "pending",
+      amount: 2746n, currency: "BDT", reference: randomUUID() } });
+    expect((await unpaidBuyer.request(unpaidPath, "POST", reason, randomUUID())).status).toBe(409);
+    await prisma.payment.delete({ where: { id: foreignAttempt.id } });
+    const unpaidCancels = await Promise.all([
+      unpaidBuyer.request(unpaidPath, "POST", reason, unpaidKey), unpaidBuyer.request(unpaidPath, "POST", reason, unpaidKey),
+    ]);
+    expect(unpaidCancels.map((response) => response.status)).toEqual([200, 200]);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: unpaid.orderId } })).toMatchObject({ status: "cancelled" });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: unpaidSession.id } })).toMatchObject({ status: "void" });
+    expect(await prisma.reservation.count({ where: { line: { orderId: unpaid.orderId }, status: "released" } })).toBe(1);
+    expect(await prisma.orderEvent.count({ where: { orderId: unpaid.orderId, status: "cancelled" } })).toBe(1);
+    // A verified late capture is never applied to the cancelled order.
+    expect((await callback(`fixture-${unpaid.orderId}`)).status).toBe(200);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: unpaidSession.id } })).toMatchObject({ status: "review", reviewReason: "hold_unavailable", verifiedAt: expect.any(Date) });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: unpaid.orderId } })).status).toBe("cancelled");
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();
