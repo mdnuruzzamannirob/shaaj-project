@@ -167,6 +167,16 @@ test("SSLCommerz sandbox opens a single session and validates IPN independently"
     expect(await prisma.reservation.findMany({ where: { line: { orderId: order } }, select: { expiresAt: true, status: true } }))
       .toEqual([{ expiresAt: null, status: "active" }]);
 
+    const cancelKey = randomUUID();
+    const cancelBody = { reason: "Customer requested cancellation" };
+    expect((await request(`/orders/${order}/cancel`, "POST", cancelBody, cancelKey)).status).toBe(200);
+    expect((await request(`/orders/${order}/cancel`, "POST", cancelBody, cancelKey)).status).toBe(200);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: result.id } }))
+      .toMatchObject({ status: "review", reviewReason: "cancellation_refund_review", verifiedAt: expect.any(Date) });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order } })).status).toBe("confirmed");
+    expect(await prisma.reservation.count({ where: { line: { orderId: order }, status: "active" } })).toBe(1);
+    expect(await prisma.orderEvent.count({ where: { orderId: order, status: "refund_review_pending" } })).toBe(1);
+
     cookies.clear();
     for (const [name, value] of disputedCookies) cookies.set(name, value);
     csrf = disputedCsrf;
