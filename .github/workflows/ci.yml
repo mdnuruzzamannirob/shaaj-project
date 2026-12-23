@@ -23,5 +23,6 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @shaaj/api docs:check
       - run: pnpm exec turbo run lint typecheck test build --filter=@shaaj/api --output-logs=errors-only
       - run: pnpm test:integration --restore-rehearsal

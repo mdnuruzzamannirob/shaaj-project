@@ -13,6 +13,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "docs:generate": "node scripts/docs/generate-api-docs.mjs",
     "docs:validate": "node scripts/docs/validate-openapi.mjs",
+    "docs:check": "node scripts/docs/generate-api-docs.mjs check && node scripts/docs/validate-openapi.mjs",
     "docs:export:openapi": "node scripts/docs/export-openapi.mjs",
     "docs:generate:postman": "node scripts/docs/generate-postman.mjs",
     "generate": "prisma generate",

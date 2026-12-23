@@ -1,8 +1,13 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openApiSchemas } from "../../src/docs/openapi.schemas.ts";
 import { openApiSecuritySchemes } from "../../src/docs/openapi.security.ts";
+
+const require = createRequire(import.meta.url);
+const openApiToPostman = require("openapi-to-postmanv2");
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../../../..");
@@ -24,16 +29,23 @@ if (operations.length === 0) {
 }
 
 const openApi = createOpenApi(operations);
-const collection = createPostmanCollection(operations);
+const collection = await createPostmanCollection(openApi);
 const outputMode = process.argv[2] ?? "all";
 
-if (!["all", "openapi", "postman"].includes(outputMode)) {
-  throw new Error("Output mode must be all, openapi, or postman.");
+if (!["all", "openapi", "postman", "check"].includes(outputMode)) {
+  throw new Error("Output mode must be all, openapi, postman, or check.");
 }
-if (outputMode !== "postman") await writeJson(openApiPath, openApi);
-if (outputMode !== "openapi") await writeJson(collectionPath, collection);
+if (outputMode === "check") {
+  await checkJson(openApiPath, openApi);
+  await checkJson(collectionPath, collection);
+} else {
+  if (outputMode !== "postman") await writeJson(openApiPath, openApi);
+  if (outputMode !== "openapi") await writeJson(collectionPath, collection);
+}
 console.log(
-  `Generated ${operations.length} operations in ${outputMode === "all" ? "OpenAPI and Postman artifacts" : `${outputMode} artifact`}.`,
+  outputMode === "check"
+    ? `Verified ${operations.length} generated operations against the checked-in OpenAPI and Postman artifacts.`
+    : `Generated ${operations.length} operations in ${outputMode === "all" ? "OpenAPI and Postman artifacts" : `${outputMode} artifact`}.`,
 );
 
 function parseContract(markdown) {
@@ -384,75 +396,176 @@ function parseInlineJson(text) {
   return match ? parseJson(match[1]) : undefined;
 }
 
-function createPostmanCollection(operations) {
-  const grouped = new Map();
-  for (const operation of operations) {
-    const detail = parseDetail(operation.detail);
-    const items = grouped.get(operation.module) ?? [];
-    const path = operation.path.replace(/\{([^}]+)\}/g, ":$1");
-    const url = {
-      raw: `{{baseUrl}}${path}`,
-      host: ["{{baseUrl}}"],
-      path: path.split("/").filter(Boolean),
-      ...(detail.parameters.some((parameter) => parameter.in === "query")
-        ? {
-            query: detail.parameters
-              .filter((parameter) => parameter.in === "query")
-              .map((parameter) => ({
-                key: parameter.name,
-                value: "",
-                disabled: true,
-              })),
-          }
-        : {}),
-    };
-    items.push({
-      name: `${operation.method.toUpperCase()} ${operation.path} - ${operation.summary}`,
-      request: {
-        method: operation.method.toUpperCase(),
-        header:
-          operation.method === "get" || operation.method === "delete"
-            ? []
-            : [
-                { key: "Content-Type", value: "application/json" },
-                { key: "X-CSRF-Token", value: "{{csrfToken}}", disabled: true },
-                { key: "Idempotency-Key", value: "{{$guid}}", disabled: true },
-              ],
-        ...(detail.requestExample !== undefined
-          ? {
-              body: {
-                mode: "raw",
-                raw: JSON.stringify(detail.requestExample, null, 2),
-                options: { raw: { language: "json" } },
-              },
-            }
-          : {}),
-        url,
-        description: `${operation.auth}; required role: ${operation.role}. See DOC-07 section ${operation.anchor.toUpperCase()}.`,
+async function createPostmanCollection(document) {
+  const result = await new Promise((resolve, reject) => {
+    openApiToPostman.convert(
+      { type: "json", data: document },
+      {
+        folderStrategy: "Tags",
+        requestNameSource: "fallback",
+        requestParametersResolution: "Example",
+        includeAuthInfoInExample: false,
+        schemaFaker: false,
       },
-      response: [],
-    });
-    grouped.set(operation.module, items);
+      (error, conversion) => {
+        if (error) reject(error);
+        else if (!conversion?.result) {
+          reject(new Error(conversion?.reason ?? "Postman conversion failed."));
+        } else
+          resolve(
+            conversion.output?.find(({ type }) => type === "collection")?.data,
+          );
+      },
+    );
+  });
+
+  if (!result || typeof result !== "object") {
+    throw new Error("Postman converter did not return a collection.");
   }
-  return {
-    info: {
-      name: "SHAAJ Extended API",
-      description:
-        "Generated from docs/07_api_documentation.md. Set baseUrl to the API origin and /api/v1 prefix. Browser cookie authentication is managed by the client cookie jar.",
-      schema:
-        "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    },
-    variable: [
-      { key: "baseUrl", value: "http://localhost:4000/api/v1" },
-      { key: "csrfToken", value: "" },
-    ],
-    item: [...grouped.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([name, item]) => ({ name, item })),
-  };
+  const collection = result;
+  if (collection.id) collection.id = stableUuid("collection");
+  if (collection.info?._postman_id) {
+    collection.info._postman_id = stableUuid("collection-info");
+  }
+  collection.variable ??= [];
+  if (!collection.variable.some(({ key }) => key === "csrfToken")) {
+    collection.variable.push({ key: "csrfToken", value: "" });
+  }
+
+  const cookieNames = new Set(
+    Object.values(openApiSecuritySchemes)
+      .filter((scheme) => scheme.in === "cookie")
+      .map((scheme) => scheme.name),
+  );
+  const operationsBySignature = new Map(
+    Object.entries(document.paths).flatMap(([path, pathItem]) =>
+      Object.entries(pathItem)
+        .filter(([method]) =>
+          ["get", "post", "put", "patch", "delete"].includes(method),
+        )
+        .map(([method, operation]) => [
+          `${method.toUpperCase()} ${path}`,
+          operation,
+        ]),
+    ),
+  );
+  for (const item of flattenCollectionItems(collection.item ?? [])) {
+    const request = item.request;
+    if (!request) continue;
+    const operation = operationsBySignature.get(
+      postmanRequestSignature(request),
+    );
+    item.response = (item.response ?? []).filter((response) => {
+      const example =
+        operation?.responses?.[String(response.code)]?.content?.[
+          "application/json"
+        ]?.example;
+      if (example === undefined) return false;
+      response.body = JSON.stringify(example, null, 2);
+      return true;
+    });
+    const apiKeyName =
+      request.auth?.type === "apikey"
+        ? request.auth.apikey?.find(({ key }) => key === "key")?.value
+        : undefined;
+    if (cookieNames.has(apiKeyName)) delete request.auth;
+    for (const header of request.header ?? []) {
+      if (header.key.toLowerCase() === "x-csrf-token") {
+        header.value = "{{csrfToken}}";
+      } else if (header.key.toLowerCase() === "idempotency-key") {
+        header.value = "{{$guid}}";
+      }
+    }
+  }
+  normalizePostmanIds(collection.item ?? [], "collection");
+  collection.info.description = `${collection.info.description ?? ""} Browser session cookies are managed by the Postman cookie jar.`;
+  return collection;
+}
+
+function flattenCollectionItems(items) {
+  return items.flatMap((item) =>
+    item.request ? [item] : flattenCollectionItems(item.item ?? []),
+  );
+}
+
+function postmanRequestSignature(request) {
+  const path = (request.url?.path ?? [])
+    .map((part) => String(part).replace(/^:([^/]+)$/, "{$1}"))
+    .join("/");
+  return `${request.method.toUpperCase()} /${path}`;
+}
+
+function normalizePostmanIds(items, parentKey) {
+  items.forEach((item, index) => {
+    const identity = item.request
+      ? `request:${item.request.method}:${item.request.url.path.join("/")}:${item.name}`
+      : `folder:${item.name}`;
+    const itemKey = `${parentKey}/${identity}/${index}`;
+    if (item.id) item.id = stableUuid(itemKey);
+    for (const [responseIndex, response] of (item.response ?? []).entries()) {
+      if (response.id) {
+        response.id = stableUuid(
+          `${itemKey}/response:${response.name ?? ""}/${responseIndex}`,
+        );
+      }
+    }
+    if (item.item) normalizePostmanIds(item.item, itemKey);
+  });
+}
+
+function stableUuid(name) {
+  const namespace = Buffer.from("2f1742b49bfb5ac3a15d0a619b213d70", "hex");
+  const bytes = createHash("sha1")
+    .update(namespace)
+    .update(name)
+    .digest()
+    .subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 async function writeJson(path, data) {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+async function checkJson(path, expected) {
+  const actual = await readFile(path, "utf8");
+  const expectedText = `${JSON.stringify(expected, null, 2)}\n`;
+  if (actual !== expectedText) {
+    let difference = "unknown";
+    try {
+      difference = firstDifference(JSON.parse(actual), expected) ?? difference;
+    } catch {
+      difference = "invalid JSON";
+    }
+    throw new Error(
+      `Generated artifact is out of date at ${difference}: ${path}. Run docs:generate.`,
+    );
+  }
+}
+
+function firstDifference(actual, expected, path = "$") {
+  if (Object.is(actual, expected)) return undefined;
+  if (
+    !actual ||
+    !expected ||
+    typeof actual !== "object" ||
+    typeof expected !== "object"
+  ) {
+    return path;
+  }
+  const keys = new Set([...Object.keys(actual), ...Object.keys(expected)]);
+  for (const key of keys) {
+    if (!(key in actual) || !(key in expected)) return `${path}.${key}`;
+    const difference = firstDifference(
+      actual[key],
+      expected[key],
+      `${path}.${key}`,
+    );
+    if (difference) return difference;
+  }
+  return undefined;
 }

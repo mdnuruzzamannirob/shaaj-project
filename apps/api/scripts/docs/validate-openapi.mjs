@@ -37,6 +37,9 @@ const [
 ]);
 const openApi = JSON.parse(openApiText);
 const collection = JSON.parse(collectionText);
+const collectionVariables = Object.fromEntries(
+  (collection.variable ?? []).map(({ key, value }) => [key, value]),
+);
 const localEnvironment = JSON.parse(localEnvironmentText);
 const stagingEnvironment = JSON.parse(stagingEnvironmentText);
 const expectedCount = countSummaryOperations(contract);
@@ -102,11 +105,53 @@ if (collectionRequests.length !== expectedCount) {
     `Postman collection has ${collectionRequests.length} requests; DOC-07 has ${expectedCount}.`,
   );
 }
-const requestNames = new Set(collectionRequests.map((item) => item.name));
+const collectionBySignature = new Map();
+const cookieNames = new Set(
+  Object.values(securitySchemes)
+    .filter((scheme) => scheme.in === "cookie")
+    .map((scheme) => scheme.name),
+);
+for (const item of collectionRequests) {
+  const signature = requestSignature(item.request);
+  if (collectionBySignature.has(signature))
+    errors.push(`Duplicate Postman request: ${signature}.`);
+  collectionBySignature.set(signature, item);
+}
 for (const { path, method, operation } of operations) {
-  const expectedName = `${method.toUpperCase()} ${path} - ${operation.summary}`;
-  if (!requestNames.has(expectedName))
-    errors.push(`Postman request missing: ${expectedName}.`);
+  const signature = `${method.toUpperCase()} ${path}`;
+  const item = collectionBySignature.get(signature);
+  if (!item) {
+    errors.push(`Postman request missing: ${signature}.`);
+    continue;
+  }
+  const apiKeyName =
+    item.request.auth?.type === "apikey"
+      ? item.request.auth.apikey?.find(({ key }) => key === "key")?.value
+      : undefined;
+  if (cookieNames.has(apiKeyName))
+    errors.push(
+      `Postman must use its cookie jar, not an API-key header, for ${signature}.`,
+    );
+  for (const parameter of operation.parameters ?? []) {
+    if (parameter.in !== "header") continue;
+    const header = (item.request.header ?? []).find(
+      ({ key }) => key.toLowerCase() === parameter.name.toLowerCase(),
+    );
+    if (!header)
+      errors.push(
+        `Postman header ${parameter.name} is missing on ${signature}.`,
+      );
+    if (
+      parameter.name.toLowerCase() === "x-csrf-token" &&
+      header?.value !== "{{csrfToken}}"
+    )
+      errors.push(`Postman CSRF variable is not wired on ${signature}.`);
+    if (
+      parameter.name.toLowerCase() === "idempotency-key" &&
+      header?.value !== "{{$guid}}"
+    )
+      errors.push(`Postman idempotency key is not generated on ${signature}.`);
+  }
 }
 
 validateEnvironment(localEnvironment, "local", errors);
@@ -123,6 +168,13 @@ if (environmentValues(stagingEnvironment).baseUrl !== "") {
     "Staging baseUrl must remain blank until the real staging origin is supplied.",
   );
 }
+if (collectionVariables.baseUrl !== "http://localhost:4000/api/v1") {
+  errors.push(
+    "Postman collection must default to the documented local API URL.",
+  );
+}
+if (!("csrfToken" in collectionVariables))
+  errors.push("Postman collection is missing its csrfToken variable.");
 
 if (errors.length > 0) {
   console.error(errors.map((error) => `- ${error}`).join("\n"));
@@ -150,6 +202,13 @@ function flattenItems(items) {
   return items.flatMap((item) =>
     item.request ? [item] : flattenItems(item.item ?? []),
   );
+}
+
+function requestSignature(request) {
+  const path = (request.url?.path ?? [])
+    .map((part) => String(part).replace(/^:([^/]+)$/, "{$1}"))
+    .join("/");
+  return `${request.method.toUpperCase()} /${path}`;
 }
 
 function environmentValues(environment) {

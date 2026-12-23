@@ -18,9 +18,10 @@ From the repository root, run:
 ```bash
 pnpm --filter @shaaj/api docs:generate
 pnpm --filter @shaaj/api docs:validate
+pnpm --filter @shaaj/api docs:check
 ```
 
-Generation writes the OpenAPI specification and its Postman collection. Validation checks JSON syntax, documented operation counts, unique operation IDs, required path parameters, and parity between the two artifacts. The generated schemas reflect the examples in the contract; DOC-07 remains authoritative for full validation rules and behavior.
+Generation writes the OpenAPI specification and converts it to a Postman collection with `openapi-to-postmanv2`. Validation checks JSON syntax, documented operation counts, unique operation IDs, required path parameters, security references, request parity, cookie handling, CSRF/idempotency headers, and safe environments. `docs:check` also verifies the checked-in exports exactly match regenerated output; CI runs this check. The generated schemas reflect documented examples; DOC-07 remains authoritative for full validation rules and behavior.
 
 With the API running locally, open `http://localhost:4000/api/v1/docs/` for Swagger UI or `http://localhost:4000/api/v1/openapi.json` for the raw specification. The API server reads the checked-in OpenAPI export, so run generation after changing the contract.
 
