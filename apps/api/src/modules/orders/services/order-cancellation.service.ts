@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "../../../generated/prisma/client.ts";
 import { recordStaffMutation } from "../../audit/audit.service.ts";
 import { releaseActiveStockHolds } from "../../inventory/repositories/stock-reservation.repository.ts";
-import { voidPendingCodCollection } from "../../payments/repositories/payments.repository.ts";
+import { voidPendingCodCollection, voidUnpaidOnlineAttempts } from "../../payments/repositories/payments.repository.ts";
 import { canCancelCodOrder } from "../policies/order-cancellation.policy.ts";
 import {
   findOrderOperationRetry, findOrderToCancel, findPackingActor, lockCheckoutOrder, recordOrderOperationRetry, recordOrderCancellation,
@@ -35,6 +35,9 @@ export function cancelOrder(prisma: PrismaClient, id: string, key: string, reaso
       if (prior.requestHash !== requestHash) throw new OrderCancellationError(409);
       return prior.result;
     }
+    const unpaidOnline = ["bkash", "sslcommerz"].includes(order.paymentMethod ?? "") && order.status === "awaiting_payment"
+      && order.shipments.length === 0 && order.payments.every((payment) => ["pending", "void"].includes(payment.status)
+        && !payment.verifiedAt && !payment.reviewReason);
     const paid = order.payments.filter((payment) => payment.provider === order.paymentMethod && payment.status === "paid"
       && payment.currency === "BDT" && payment.amount === order.total && payment.verifiedAt && payment.transactionReference
       && !payment.reviewReason);
@@ -48,10 +51,11 @@ export function cancelOrder(prisma: PrismaClient, id: string, key: string, reaso
       await recordOrderOperationRetry(transaction, { scope, key, requestHash, result, expiresAt: new Date(now.getTime() + 86_400_000) });
       return result;
     }
-    if (!canCancelCodOrder(order)) throw new OrderCancellationError(409);
+    if (!unpaidOnline && !canCancelCodOrder(order)) throw new OrderCancellationError(409);
 
     await releaseActiveStockHolds(transaction, id, "released");
     await voidPendingCodCollection(transaction, id);
+    if (unpaidOnline) await voidUnpaidOnlineAttempts(transaction, id);
     await recordOrderCancellation(transaction, id, reason);
     await queueOrderNotice(transaction, "order.cancelled", id);
     if ("staffId" in actor) await recordStaffMutation(transaction, actor.staffId, "order.cancel", `orders/${id}`);

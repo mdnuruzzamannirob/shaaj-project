@@ -201,6 +201,7 @@ test("bKash sandbox opens and independently verifies payment against the frozen 
     expect((await callback(`fixture-${disputedOrder.orderId}`)).status).toBe(409);
     expect(await prisma.payment.findFirstOrThrow({ where: { orderId: disputedOrder.orderId } }))
       .toMatchObject({ status: "review", reviewReason: "verification_mismatch", verifiedAt: null });
+    expect((await disputedBuyer.request(`/orders/${disputedOrder.orderId}/cancel`, "POST", { reason: "Cancel disputed checkout" }, randomUUID())).status).toBe(409);
     expect(await prisma.orderEvent.count({ where: { orderId: disputedOrder.orderId, status: "confirmed" } })).toBe(0);
     expect((await prisma.stock.findUniqueOrThrow({ where: { id: stock.id } })).reserved).toBe(3);
 
@@ -254,6 +255,25 @@ test("bKash sandbox opens and independently verifies payment against the frozen 
     expect(staffReplay).toEqual(staffCancel);
     await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
     await expect(cancelOrder(prisma, second.orderId, staffKey, "Staff cancellation", staffActor)).rejects.toMatchObject({ status: 403 });
+
+    await prisma.stock.update({ where: { id: stock.id }, data: { onHand: 4 } });
+    const unpaidBuyer = guest();
+    const unpaid = await place(unpaidBuyer);
+    const unpaidSession = await (await unpaidBuyer.request(init, "POST", unpaid, randomUUID())).json();
+    const unpaidKey = randomUUID();
+    const unpaidPath = `/orders/${unpaid.orderId}/cancel`;
+    const unpaidCancels = await Promise.all([
+      unpaidBuyer.request(unpaidPath, "POST", reason, unpaidKey), unpaidBuyer.request(unpaidPath, "POST", reason, unpaidKey),
+    ]);
+    expect(unpaidCancels.map((response) => response.status)).toEqual([200, 200]);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: unpaid.orderId } })).toMatchObject({ status: "cancelled" });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: unpaidSession.id } })).toMatchObject({ status: "void" });
+    expect(await prisma.reservation.count({ where: { line: { orderId: unpaid.orderId }, status: "released" } })).toBe(1);
+    expect(await prisma.orderEvent.count({ where: { orderId: unpaid.orderId, status: "cancelled" } })).toBe(1);
+    // A verified late capture is never applied to the cancelled order.
+    expect((await callback(`fixture-${unpaid.orderId}`)).status).toBe(200);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: unpaidSession.id } })).toMatchObject({ status: "review", reviewReason: "hold_unavailable", verifiedAt: expect.any(Date) });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: unpaid.orderId } })).status).toBe("cancelled");
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await prisma.$disconnect();
