@@ -10,6 +10,8 @@ Express.js on Node.js is the backend for the storefront and staff application.
 
 ## Environment setup
 
+For the isolated local PostgreSQL, Redis and Mailpit setup and remaining provider fields, see the [local environment guide](../../docs/local-environment-guide.md).
+
 The API reads its private environment from `apps/api/.env`. Start with the checked-in [`apps/api/.env.example`](.env.example):
 
 ```bash
