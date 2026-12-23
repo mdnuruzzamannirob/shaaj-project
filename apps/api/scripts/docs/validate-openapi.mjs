@@ -13,14 +13,32 @@ const collectionPath = resolve(
   repositoryRoot,
   "apps/api/docs/postman/SHAAJ.postman_collection.json",
 );
+const localEnvironmentPath = resolve(
+  repositoryRoot,
+  "apps/api/docs/postman/environments/local.postman_environment.json",
+);
+const stagingEnvironmentPath = resolve(
+  repositoryRoot,
+  "apps/api/docs/postman/environments/staging.postman_environment.json",
+);
 
-const [contract, openApiText, collectionText] = await Promise.all([
+const [
+  contract,
+  openApiText,
+  collectionText,
+  localEnvironmentText,
+  stagingEnvironmentText,
+] = await Promise.all([
   readFile(contractPath, "utf8"),
   readFile(openApiPath, "utf8"),
   readFile(collectionPath, "utf8"),
+  readFile(localEnvironmentPath, "utf8"),
+  readFile(stagingEnvironmentPath, "utf8"),
 ]);
 const openApi = JSON.parse(openApiText);
 const collection = JSON.parse(collectionText);
+const localEnvironment = JSON.parse(localEnvironmentText);
+const stagingEnvironment = JSON.parse(stagingEnvironmentText);
 const expectedCount = countSummaryOperations(contract);
 const operations = Object.entries(openApi.paths ?? {}).flatMap(
   ([path, pathItem]) =>
@@ -35,6 +53,11 @@ const errors = [];
 if (openApi.openapi !== "3.1.0") errors.push("OpenAPI version must be 3.1.0.");
 if (!openApi.info?.title || !openApi.info?.version)
   errors.push("OpenAPI info title and version are required.");
+if (!openApi.components?.schemas?.ErrorEnvelope)
+  errors.push("OpenAPI ErrorEnvelope schema is required.");
+const securitySchemes = openApi.components?.securitySchemes ?? {};
+if (Object.keys(securitySchemes).length === 0)
+  errors.push("OpenAPI security schemes are required.");
 if (operations.length !== expectedCount) {
   errors.push(
     `OpenAPI has ${operations.length} operations; DOC-07 has ${expectedCount}.`,
@@ -63,6 +86,14 @@ for (const { path, method, operation } of operations) {
         `Missing required path parameter ${name} on ${method.toUpperCase()} ${path}.`,
       );
   }
+  for (const requirement of operation.security ?? []) {
+    for (const scheme of Object.keys(requirement)) {
+      if (!securitySchemes[scheme])
+        errors.push(
+          `Unknown security scheme ${scheme} on ${method.toUpperCase()} ${path}.`,
+        );
+    }
+  }
 }
 
 const collectionRequests = flattenItems(collection.item ?? []);
@@ -76,6 +107,21 @@ for (const { path, method, operation } of operations) {
   const expectedName = `${method.toUpperCase()} ${path} - ${operation.summary}`;
   if (!requestNames.has(expectedName))
     errors.push(`Postman request missing: ${expectedName}.`);
+}
+
+validateEnvironment(localEnvironment, "local", errors);
+validateEnvironment(stagingEnvironment, "staging", errors);
+if (
+  environmentValues(localEnvironment).baseUrl !== "http://localhost:4000/api/v1"
+) {
+  errors.push(
+    "Local Postman environment must target the documented local API URL.",
+  );
+}
+if (environmentValues(stagingEnvironment).baseUrl !== "") {
+  errors.push(
+    "Staging baseUrl must remain blank until the real staging origin is supplied.",
+  );
 }
 
 if (errors.length > 0) {
@@ -104,4 +150,26 @@ function flattenItems(items) {
   return items.flatMap((item) =>
     item.request ? [item] : flattenItems(item.item ?? []),
   );
+}
+
+function environmentValues(environment) {
+  return Object.fromEntries(
+    (environment.values ?? []).map(({ key, value }) => [key, value]),
+  );
+}
+
+function validateEnvironment(environment, expectedName, errors) {
+  if (environment._postman_variable_scope !== "environment")
+    errors.push(`${expectedName} Postman file must be an environment export.`);
+  const values = environmentValues(environment);
+  for (const key of ["baseUrl", "csrfToken"]) {
+    if (!(key in values))
+      errors.push(`${expectedName} Postman environment is missing ${key}.`);
+  }
+  for (const { key, value } of environment.values ?? []) {
+    if (/(token|secret|password|credential)/i.test(key) && value)
+      errors.push(
+        `${expectedName} Postman environment must not contain a populated secret variable (${key}).`,
+      );
+  }
 }

@@ -6,6 +6,7 @@ export default defineConfig({
     fileParallelism: false,
     include: [
       "test/integration/database.integration-spec.ts",
+      "test/integration/openapi.integration-spec.ts",
       "test/integration/redis.integration-spec.ts",
       "test/integration/registration.integration-spec.ts",
       "test/integration/email-verification.integration-spec.ts",

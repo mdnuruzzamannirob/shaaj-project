@@ -1,5 +1,5 @@
 import express from "express";
-import type { ShippingGateways } from "./modules/shipping/interfaces/shipping-provider.interface.ts";
+import { setupSwagger } from "./bootstrap/swagger.setup.ts";
 import { handleRequestError } from "./common/middleware/error.middleware.ts";
 import { notFound } from "./common/middleware/not-found.middleware.ts";
 import { requestId } from "./common/middleware/request-id.middleware.ts";
@@ -11,6 +11,7 @@ import type { ImageStorage } from "./infrastructure/storage/interfaces/storage-p
 import type { VerificationDelivery } from "./modules/auth/services/email-verification.service.ts";
 import type { ReadinessConfig } from "./modules/health/health.routes.ts";
 import type { PaymentGateways } from "./modules/payments/services/payments.service.ts";
+import type { ShippingGateways } from "./modules/shipping/interfaces/shipping-provider.interface.ts";
 import { mountRoutes } from "./routes/index.ts";
 
 export function createApp(
@@ -26,6 +27,7 @@ export function createApp(
   const app = express();
   app.disable("x-powered-by");
   app.use(requestId, createRequestLogger());
+  setupSwagger(app);
   mountRoutes(
     app,
     prisma,

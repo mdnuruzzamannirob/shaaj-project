@@ -3,7 +3,7 @@
   "info": {
     "title": "SHAAJ Extended API",
     "version": "1.0.0",
-    "description": "Generated from the endpoint contract in docs/07_api_documentation.md. Monetary examples use integer paisa unless the contract states otherwise."
+    "description": "Generated from docs/07_api_documentation.md. Browser mutations require X-CSRF-Token. Monetary examples use integer paisa unless the contract states otherwise."
   },
   "servers": [
     {
@@ -592,6 +592,17 @@
         ],
         "summary": "Rotate session proof",
         "description": "**Authentication:** Refresh cookie; **required role:** Refresh.\n\n**Feature:** F-01. See [API-005](../../../docs/07_api_documentation.md#api-005) for the complete contract.\n\n\n**Validation:** Require a valid CSRF proof and rotate the refresh cookie within the current family. Reject reuse and revoke the affected family. Fetch a new CSRF proof before the next mutation.\n\n\n**Idempotency:** No, proofs are single use where applicable.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -672,6 +683,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerRefresh": []
+          },
+          {
+            "staffRefresh": []
+          }
+        ],
         "x-authentication": {
           "auth": "Refresh cookie",
           "role": "Refresh"
@@ -687,6 +706,17 @@
         ],
         "summary": "Revoke current session",
         "description": "**Authentication:** Session; **required role:** Signed in.\n\n**Feature:** F-01. See [API-006](../../../docs/07_api_documentation.md#api-006) for the complete contract.\n\n\n**Validation:** Require a valid CSRF proof, clear session cookies and revoke the current session family.\n\n\n**Idempotency:** No, proofs are single use where applicable.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -757,6 +787,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Signed in"
@@ -926,6 +964,17 @@
         ],
         "summary": "Change password",
         "description": "**Authentication:** Session; **required role:** Signed in.\n\n**Feature:** F-01. See [API-009](../../../docs/07_api_documentation.md#api-009) for the complete contract.\n\n\n**Validation:** Verify current password before revoking previous sessions and apply the password policy in DOC-12.\n\n\n**Idempotency:** No, proofs are single use where applicable.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1000,6 +1049,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Signed in"
@@ -1161,6 +1218,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Signed in"
@@ -1181,6 +1246,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -1266,6 +1340,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Signed in"
@@ -1355,6 +1437,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -1368,6 +1455,28 @@
         ],
         "summary": "Update profile",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-02. See [API-013](../../../docs/07_api_documentation.md#api-013) for the complete contract.\n\n\n**Validation:** Accept bn or en and a Bangladesh mobile number.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1458,6 +1567,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -1649,6 +1763,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -1662,6 +1781,28 @@
         ],
         "summary": "Save an address",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-02. See [API-015](../../../docs/07_api_documentation.md#api-015) for the complete contract.\n\n\n**Validation:** Require an active upazila or thana with an active district and division. Keep one default per address kind; the first address of a kind becomes the default.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1752,6 +1893,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -1774,6 +1920,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -1877,6 +2043,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -1895,6 +2066,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -1970,6 +2150,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -2748,6 +2933,28 @@
         ],
         "summary": "Record stock correction",
         "description": "**Authentication:** Staff session; **required role:** inventory.adjust.\n\n**Feature:** F-06. See [API-021](../../../docs/07_api_documentation.md#api-021) for the complete contract.\n\n\n**Validation:** Require a nonzero signed delta, a reason and an existing lot of the selected stock. Preserve reserved units and the lot’s original receipt cost. For a positive correction, authorized staff attest to a verified count with its external reference and the absolute sellable count for that lot. The locked lot count plus delta must equal the attested count. A reference cannot be used twice for the same lot. Quarantined or damaged lots with no sellable units cannot be made sellable by a correction.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2850,6 +3057,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.adjust"
@@ -2865,6 +3077,28 @@
         ],
         "summary": "Move stock between sites",
         "description": "**Authentication:** Staff session; **required role:** inventory.transfer.\n\n**Feature:** F-06. See [API-022](../../../docs/07_api_documentation.md#api-022) for the complete contract.\n\n\n**Validation:** Require distinct stock rows for the same SKU at active warehouses and enough free sellable units. Move lots oldest first, preserve original receipt identity and cost, and write paired movements under the returned transfer reference.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2947,6 +3181,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.transfer"
@@ -2969,6 +3208,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -3076,6 +3335,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchases.receive"
@@ -3199,6 +3463,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestCartProof": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -3219,6 +3491,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -3329,6 +3610,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestCartProof": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -3347,6 +3636,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -3422,6 +3720,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestCartProof": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -3437,6 +3743,28 @@
         ],
         "summary": "Merge guest basket",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-07. See [API-027](../../../docs/07_api_documentation.md#api-027) for the complete contract.\n\n\n**Validation:** Sign-in automatically combines valid guest lines with the customer cart once. This endpoint also accepts a guest proof cookie and an `Idempotency-Key`, returning the recorded response for a retry within 24 hours. Reuse of a key with a different guest proof returns 409. An already-merged proof cannot be claimed by another customer. Merged quantities above 999 are preserved and flagged unavailable until reduced; no stock is reserved. The guest cookie is cleared after merge.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3557,6 +3885,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -3740,6 +4073,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -3760,6 +4098,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -3835,6 +4182,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -3853,6 +4205,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -3918,6 +4279,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -3933,6 +4299,28 @@
         ],
         "summary": "Price current basket",
         "description": "**Authentication:** Session or guest proof; **required role:** Shopper.\n\n**Feature:** F-08. See [API-031](../../../docs/07_api_documentation.md#api-031) for the complete contract.\n\n\n**Validation:** Send a shopper CSRF proof and the customer origin. Provide exactly one of inline `address` or an owned shipping `addressId`. Discover eligible methods at `GET /shipping-methods?locationId=…` and send the selected `methodId`. The API checks current sellable stock and active SKU prices, snapshots the address and breakdown, and adds the selected delivery fee once. Quotes do not reserve stock. COD is available within the configured maximum. Optional `couponCode` is normalized and checked against the active window, eligible subtotal and committed usage. The optional `coupon` result reports whether it applied. Ineligible codes leave the discount at zero. Sale lines are excluded from the coupon base unless `CHECKOUT_ALLOW_COUPON_ON_SALE=true`. Coupon and tax amounts use the configured rounding. Tax applies after discount. Quotes do not consume a coupon use.\n\n\n**Idempotency:** Yes, supply `Idempotency-Key`. For 24 hours, replay returns the original quote including its original expiry. Use a fresh key to obtain a new quote.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4090,6 +4478,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestCartProof": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -4105,6 +4501,28 @@
         ],
         "summary": "Place order and hold units",
         "description": "**Authentication:** Session or guest proof; **required role:** Shopper.\n\n**Feature:** F-09. See [API-032](../../../docs/07_api_documentation.md#api-032) for the complete contract.\n\n\n**Validation:** Send a shopper CSRF proof and the customer origin. Require an owned, unexpired quote. Reprice, snapshot, reserve and commit eligible coupon usage together. COD starts confirmed with risk status pending, an active stock hold and a pending BDT collection. Enabled bKash and SSLCommerz sandbox orders start in `awaiting_payment` with a timed stock hold. SSLCommerz is offered for totals from 10.00 to 500,000.00 BDT.\n\n\n**Idempotency:** Yes, supply `Idempotency-Key`. Same-owner retries return the original order for 24 hours. Each quote can create only one order. Guest placement and replay issue an HttpOnly receipt cookie scoped to that order for 30 days.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4209,6 +4627,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestCartProof": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -4376,6 +4802,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -4675,6 +5106,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestOrderReceipt": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -4697,6 +5136,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -4780,6 +5239,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestOrderReceipt": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -5029,6 +5496,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestOrderReceipt": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -5044,6 +5519,28 @@
         ],
         "summary": "Create gateway session",
         "description": "**Authentication:** Session or guest proof; **required role:** Shopper.\n\n**Feature:** F-10. See [API-037](../../../docs/07_api_documentation.md#api-037) for the complete contract.\n\n\n**Validation:** Require the storefront origin, CSRF proof and an owning session or the unexpired original guest cart cookie. The endpoint supports explicitly enabled bKash v2 and SSLCommerz v4 sandbox gateways. Use the stored BDT total and require a matching awaiting-payment order with a live stock hold. The response expiry is the order hold deadline. Payment confirmation follows [API-039](#api-039).\n\n\n**Idempotency:** Yes, supply Idempotency-Key. Replay the same key and billing details while the order and hold are eligible. A concurrent initiation or a changed key or SSLCommerz billing payload returns 409. An uncertain session outcome enters review.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5136,6 +5633,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestCartProof": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -5255,6 +5760,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestOrderReceipt": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -5381,6 +5894,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -5479,6 +6012,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.reconcile"
@@ -5597,6 +6135,28 @@
         ],
         "summary": "Request return",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-12. See [API-042](../../../docs/07_api_documentation.md#api-042) for the complete contract.\n\n\n**Validation:** Require the customer origin, a customer session, CSRF proof and an owned order line. Use the `id` of the order line from the owned order receipt. Only delivered units within the configured window are eligible. The server excludes configured variants and units already committed to pending or completed claims. Rejected and cancelled claims release their allocations. Each claim reserves units against the oldest eligible deliveries under the order lock. A legacy line can use the first verified order-level delivery event when one delivered parcel contains all units of that line and is the order’s sole delivered parcel. Missing delivery evidence produces zero claimable units.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5675,6 +6235,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -5713,6 +6278,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -5728,6 +6298,28 @@
         ],
         "summary": "Request replacement",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-12. See [API-043](../../../docs/07_api_documentation.md#api-043) for the complete contract.\n\n\n**Validation:** Require customer origin, CSRF, ownership and available delivered quantity under the same return policy and claim pool as API-042. Create the exchange and linked return atomically. The replacement must be a different active variant of the same product and its current effective item price must equal the original frozen unit price before discount and tax. The request does not hold replacement stock until staff reserve it after inspection.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5810,6 +6402,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -5825,6 +6422,28 @@
         ],
         "summary": "Request repayment",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-12. See [API-044](../../../docs/07_api_documentation.md#api-044) for the complete contract.\n\n\n**Validation:** Require customer origin, CSRF and ownership of an inspected return. Resolve the sole verified BDT capture matching the original order and derive merchandise and tax from the received quantity and frozen line totals. Shipping defaults to zero at request. Each inspected claim can open one refund. An active or fulfilled replacement makes its linked return unavailable for a second benefit.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5899,6 +6518,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -5914,6 +6538,28 @@
         ],
         "summary": "Submit buyer rating",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-15. See [API-045](../../../docs/07_api_documentation.md#api-045) for the complete contract.\n\n\n**Validation:** Require a verified active customer, the customer origin, CSRF proof and Idempotency-Key. Allow one review per owned line with a verified delivered unit, stars 1 to 5, and 1–2000 characters of text. A legacy order-level delivery event is usable only for a fully delivered line from the sole delivered original parcel. Review status starts at pending.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5992,6 +6638,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -6170,6 +6821,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -6256,6 +6927,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -6284,6 +6960,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -6297,6 +6978,28 @@
         ],
         "summary": "Choose channels",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-16. See [API-047](../../../docs/07_api_documentation.md#api-047) for the complete contract.\n\n\n**Validation:** Require customer origin and CSRF to update any nonempty subset of the three boolean channels. GET returns the resolved values for the signed-in customer. Defaults are email and in-app enabled, and SMS disabled. Required account verification, recovery and security alerts remain enabled. SMS uses the registered customer contact and checks opt-in again before submission.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -6375,6 +7078,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -6395,6 +7103,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -6480,6 +7197,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Signed in"
@@ -6732,6 +7457,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "analytics.read"
@@ -6872,6 +7602,11 @@
             }
           }
         },
+        "security": [
+          {
+            "readinessBearer": []
+          }
+        ],
         "x-authentication": {
           "auth": "Service identity",
           "role": "Monitor"
@@ -7065,6 +7800,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "users.read"
@@ -7078,6 +7818,28 @@
         ],
         "summary": "Create users",
         "description": "**Authentication:** Staff session; **required role:** users.create.\n\n**Feature:** F-01. See [API-055](../../../docs/07_api_documentation.md#api-055) for the complete contract.\n\n\n**Validation:** Prevent privilege escalation and disabling the last admin.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7165,6 +7927,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "users.create"
@@ -7302,6 +8069,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "users.read"
@@ -7322,6 +8094,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -7422,6 +8214,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "users.update"
@@ -7599,6 +8396,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "roles.read"
@@ -7612,6 +8414,28 @@
         ],
         "summary": "Create roles",
         "description": "**Authentication:** Staff session; **required role:** roles.create.\n\n**Feature:** F-01. See [API-059](../../../docs/07_api_documentation.md#api-059) for the complete contract.\n\n\n**Validation:** Require `roles.create` and `roles.assign`. The actor may assign only permissions they hold.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7691,6 +8515,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "roles.create"
@@ -7812,6 +8641,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "roles.read"
@@ -7832,6 +8666,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -7924,6 +8778,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "roles.update"
@@ -8091,6 +8950,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "permissions.read"
@@ -8202,6 +9066,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "permissions.read"
@@ -8222,6 +9091,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -8305,6 +9194,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "permissions.update"
@@ -8480,6 +9374,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "customers.read"
@@ -8641,6 +9540,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "customers.read"
@@ -8661,6 +9565,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -8752,6 +9676,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "customers.update"
@@ -9148,6 +10077,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "locations.read"
@@ -9161,6 +10095,28 @@
         ],
         "summary": "Create locations",
         "description": "**Authentication:** Staff session; **required role:** locations.create.\n\n**Feature:** F-02. See [API-070](../../../docs/07_api_documentation.md#api-070) for the complete contract.\n\n\n**Validation:** Omit parentId for divisions and reject cycles.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -9247,6 +10203,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "locations.create"
@@ -9382,6 +10343,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "locations.read"
@@ -9402,6 +10368,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -9501,6 +10487,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "locations.update"
@@ -9961,6 +10952,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "products.read"
@@ -9974,6 +10970,28 @@
         ],
         "summary": "Create products",
         "description": "**Authentication:** Staff session; **required role:** products.create.\n\n**Feature:** F-03. See [API-075](../../../docs/07_api_documentation.md#api-075) for the complete contract.\n\n\n**Validation:** Validate existing category IDs and update memberships atomically. This endpoint creates a draft. Supply mediaIds in display order to link validated uploads. Set sizeGuideId to an existing chart ID to link it, or null to remove the link. Omitting it when editing preserves the current link.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -10098,6 +11116,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "products.create"
@@ -10317,6 +11340,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "products.read"
@@ -10337,6 +11365,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -10474,6 +11522,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "products.update"
@@ -10681,6 +11734,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "variants.read"
@@ -10694,6 +11752,28 @@
         ],
         "summary": "Create variants",
         "description": "**Authentication:** Staff session; **required role:** variants.create.\n\n**Feature:** F-03. See [API-079](../../../docs/07_api_documentation.md#api-079) for the complete contract.\n\n\n**Validation:** Require configured size and color choices and a unique combination per product. Omit sku to generate one. Explicit SKUs are normalized to uppercase.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -10788,6 +11868,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "variants.create"
@@ -10939,6 +12024,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "variants.read"
@@ -10959,6 +12049,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -11066,6 +12176,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "variants.update"
@@ -11603,6 +12718,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "categories.read"
@@ -11616,6 +12736,28 @@
         ],
         "summary": "Create categories",
         "description": "**Authentication:** Staff session; **required role:** categories.create.\n\n**Feature:** F-03. See [API-085](../../../docs/07_api_documentation.md#api-085) for the complete contract.\n\n\n**Validation:** Optional parent must not form a loop.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -11710,6 +12852,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "categories.create"
@@ -11861,6 +13008,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "categories.read"
@@ -11881,6 +13033,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -11988,6 +13160,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "categories.update"
@@ -12167,6 +13344,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "attributes.read"
@@ -12180,6 +13362,28 @@
         ],
         "summary": "Create attributes",
         "description": "**Authentication:** Staff session; **required role:** attributes.create.\n\n**Feature:** F-03. See [API-089](../../../docs/07_api_documentation.md#api-089) for the complete contract.\n\n\n**Validation:** Require the size or color dimension and distinct choices. Keep choices referenced by active variants.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -12260,6 +13464,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "attributes.create"
@@ -12383,6 +13592,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "attributes.read"
@@ -12403,6 +13617,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -12496,6 +13730,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "attributes.update"
@@ -13183,6 +14422,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "collections.read"
@@ -13196,6 +14440,28 @@
         ],
         "summary": "Create collections",
         "description": "**Authentication:** Staff session; **required role:** collections.create.\n\n**Feature:** F-03. See [API-095](../../../docs/07_api_documentation.md#api-095) for the complete contract.\n\n\n**Validation:** Require existing published products, unique positions and an end time later than the start time. Update memberships atomically.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -13315,6 +14581,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "collections.create"
@@ -13516,6 +14787,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "collections.read"
@@ -13536,6 +14812,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -13668,6 +14964,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "collections.update"
@@ -14068,6 +15369,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "size-guides.read"
@@ -14081,6 +15387,28 @@
         ],
         "summary": "Create size-guides",
         "description": "**Authentication:** Staff session; **required role:** size-guides.create.\n\n**Feature:** F-03. See [API-100](../../../docs/07_api_documentation.md#api-100) for the complete contract.\n\n\n**Validation:** Require one chart unit (cm or in), case-insensitively unique size rows and at least one positive numeric measurement per row.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -14176,6 +15504,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "size-guides.create"
@@ -14329,6 +15662,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "size-guides.read"
@@ -14349,6 +15687,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -14457,6 +15815,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "size-guides.update"
@@ -14640,6 +16003,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "suppliers.read"
@@ -14653,6 +16021,28 @@
         ],
         "summary": "Create suppliers",
         "description": "**Authentication:** Staff session; **required role:** suppliers.create.\n\n**Feature:** F-05. See [API-104](../../../docs/07_api_documentation.md#api-104) for the complete contract.\n\n\n**Validation:** Require contact name, international phone, email and active status. Email is normalized to lowercase.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -14735,6 +16125,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "suppliers.create"
@@ -14862,6 +16257,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "suppliers.read"
@@ -14882,6 +16282,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -14977,6 +16397,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "suppliers.update"
@@ -15170,6 +16595,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "suppliers.read and purchases.read"
@@ -15411,6 +16841,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchases.read"
@@ -15424,6 +16859,28 @@
         ],
         "summary": "Create purchases",
         "description": "**Authentication:** Staff session; **required role:** purchases.create.\n\n**Feature:** F-05. See [API-108](../../../docs/07_api_documentation.md#api-108) for the complete contract.\n\n\n**Validation:** Require an active supplier, a unique reference and 1 to 100 distinct existing SKU variants. Each line requires a positive integer quantity and a nonnegative unit cost in integer paisa. Use draft status or omit it.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -15527,6 +16984,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchases.create"
@@ -15704,6 +17166,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchases.read"
@@ -15724,6 +17191,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -15840,6 +17327,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchases.update"
@@ -15862,6 +17354,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -15953,6 +17465,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchases.confirm"
@@ -16208,6 +17725,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.read"
@@ -16447,6 +17969,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.read"
@@ -16606,6 +18133,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.read"
@@ -16626,6 +18158,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -16709,6 +18261,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.update"
@@ -16884,6 +18441,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "warehouses.read"
@@ -16897,6 +18459,28 @@
         ],
         "summary": "Create warehouses",
         "description": "**Authentication:** Staff session; **required role:** warehouses.create.\n\n**Feature:** F-06. See [API-115](../../../docs/07_api_documentation.md#api-115) for the complete contract.\n\n\n**Validation:** Require a unique code, a name and active status. Codes are normalized to uppercase.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -16975,6 +18559,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "warehouses.create"
@@ -17094,6 +18683,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "warehouses.read"
@@ -17114,6 +18708,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -17205,6 +18819,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "warehouses.update"
@@ -17396,6 +19015,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "movements.read"
@@ -17515,6 +19139,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "movements.read"
@@ -17698,6 +19327,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "orders.read"
@@ -18021,6 +19655,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "orders.read"
@@ -18220,6 +19859,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.read"
@@ -18355,6 +19999,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.read"
@@ -18727,6 +20376,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipping-methods.read"
@@ -18740,6 +20394,28 @@
         ],
         "summary": "Create shipping-methods",
         "description": "**Authentication:** Staff session; **required role:** shipping-methods.create.\n\n**Feature:** F-11. See [API-126](../../../docs/07_api_documentation.md#api-126) for the complete contract.\n\n\n**Validation:** Expose only eligible methods for the selected location.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -18826,6 +20502,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipping-methods.create"
@@ -18961,6 +20642,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipping-methods.read"
@@ -18981,6 +20667,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -19080,6 +20786,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipping-methods.update"
@@ -19265,6 +20976,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "zones.read"
@@ -19278,6 +20994,28 @@
         ],
         "summary": "Create zones",
         "description": "**Authentication:** Staff session; **required role:** zones.create.\n\n**Feature:** F-11. See [API-130](../../../docs/07_api_documentation.md#api-130) for the complete contract.\n\n\n**Validation:** Use each service area once.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -19361,6 +21099,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "zones.create"
@@ -19490,6 +21233,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "zones.read"
@@ -19510,6 +21258,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -19606,6 +21374,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "zones.update"
@@ -19847,6 +21620,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipments.read"
@@ -19860,6 +21638,28 @@
         ],
         "summary": "Create shipments",
         "description": "**Authentication:** Staff session; **required role:** shipments.create.\n\n**Feature:** F-11. See [API-134](../../../docs/07_api_documentation.md#api-134) for the complete contract.\n\n\n**Validation:** Implemented for a staff-verified `Manual` reference; Pathao sandbox booking is also implemented as described below; Steadfast booking is also implemented as described below. Require staff origin, CSRF, `shipments.create`, Idempotency-Key, a packed order, cleared/approved risk and eligible frozen BDT payment. Specify an active warehouse, a nonempty tracking reference and unique owned order-line IDs with positive quantities. Quantities cannot exceed remaining permanent holds at that warehouse after subtracting other prepared parcel plans. Serialize with all order fulfillment changes; one line may be split across warehouses/parcels without double allocation. Planning changes no stock or cost. Legacy active shipments without warehouse/line evidence block further planning until reconciled; the API never guesses their allocation. Record an audit and stable retry result in the same transaction. A provider or reference uniqueness conflict returns 409.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -19983,6 +21783,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipments.create"
@@ -20168,6 +21973,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipments.read"
@@ -20359,6 +22169,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "returns.read"
@@ -20372,6 +22187,28 @@
         ],
         "summary": "Record an assisted guest return",
         "description": "**Authentication:** Staff session; **required role:** returns.create.\n\n**Feature:** F-12. See [API-202](../../../docs/07_api_documentation.md#api-202) for the complete contract.\n\n\n**Validation:** Require staff origin, CSRF proof and `returns.create`. Staff verify the buyer using the phone saved on the guest order and supply the opaque reference for the completed contact check. The API requires a guest order with a recorded phone and applies normal window, exclusion and delivered-quantity rules. The claim holds its allocated units while awaiting review. Contact evidence and the staff audit are saved without copying the buyer phone or verification secret into the return record.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -20454,6 +22291,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "returns.create"
@@ -20581,6 +22423,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "returns.read"
@@ -20764,6 +22611,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "exchanges.read"
@@ -20883,6 +22735,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "exchanges.read"
@@ -21082,6 +22939,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "refunds.read"
@@ -21095,6 +22957,28 @@
         ],
         "summary": "Start paid cancellation refund",
         "description": "**Authentication:** Staff session; **required role:** refunds.create.\n\n**Feature:** F-12. See [API-201](../../../docs/07_api_documentation.md#api-201) for the complete contract.\n\n\n**Validation:** Require an independently verified online payment flagged for a shopper/staff cancellation or rejected risk review, the frozen full amount and no active shipment or existing refund. Create the refund request, cancel the order and release its stock and coupon once in one transaction. Provider payout is separate and requires external evidence.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -21169,6 +23053,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "refunds.create"
@@ -21296,6 +23185,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "refunds.read"
@@ -21495,6 +23389,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "pricing.read"
@@ -21508,6 +23407,28 @@
         ],
         "summary": "Create pricing",
         "description": "**Authentication:** Staff session; **required role:** pricing.create.\n\n**Feature:** F-13. See [API-143](../../../docs/07_api_documentation.md#api-143) for the complete contract.\n\n\n**Validation:** Use nonnegative integer paisa values. A sale requires an amount below regular and both timestamps. The sale starts inclusively and ends exclusively. Set sale and its dates to null to clear the window.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -21594,6 +23515,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "pricing.create"
@@ -21737,6 +23663,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "pricing.read"
@@ -21757,6 +23688,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -21856,6 +23807,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "pricing.update"
@@ -22063,6 +24019,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "coupons.read"
@@ -22076,6 +24037,28 @@
         ],
         "summary": "Create coupons",
         "description": "**Authentication:** Staff session; **required role:** coupons.create.\n\n**Feature:** F-13. See [API-147](../../../docs/07_api_documentation.md#api-147) for the complete contract.\n\n\n**Validation:** Require a unique uppercase code, a positive global cap and an active interval. Percent must be an integer from 1 to 100. An optional minimumSubtotal is expressed in integer paisa. Quote eligibility evaluates the current interval, subtotal and the committed redemption count supplied by checkout.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -22170,6 +24153,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "coupons.create"
@@ -22321,6 +24309,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "coupons.read"
@@ -22341,6 +24334,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -22448,6 +24461,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "coupons.update"
@@ -22647,6 +24665,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "promotions.read"
@@ -22660,6 +24683,28 @@
         ],
         "summary": "Create promotions",
         "description": "**Authentication:** Staff session; **required role:** promotions.create.\n\n**Feature:** F-13. See [API-151](../../../docs/07_api_documentation.md#api-151) for the complete contract.\n\n\n**Validation:** Validate interval and discount bounds.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -22750,6 +24795,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "promotions.create"
@@ -22893,6 +24943,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "promotions.read"
@@ -22913,6 +24968,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -23016,6 +25091,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "promotions.update"
@@ -23191,6 +25271,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "taxes.read"
@@ -23204,6 +25289,28 @@
         ],
         "summary": "Create taxes",
         "description": "**Authentication:** Staff session; **required role:** taxes.create.\n\n**Feature:** F-13. See [API-155](../../../docs/07_api_documentation.md#api-155) for the complete contract.\n\n\n**Validation:** Rate between zero and 10000 basis points.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -23282,6 +25389,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "taxes.create"
@@ -23401,6 +25513,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "taxes.read"
@@ -23421,6 +25538,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -23512,6 +25649,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "taxes.update"
@@ -23876,6 +26018,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "banners.read"
@@ -23889,6 +26036,28 @@
         ],
         "summary": "Create banners",
         "description": "**Authentication:** Staff session; **required role:** banners.create.\n\n**Feature:** F-14. See [API-160](../../../docs/07_api_documentation.md#api-160) for the complete contract.\n\n\n**Validation:** Use a single-slash internal path and uploaded media. Public browse returns active banners in position order with their image URL and alt text.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -23975,6 +26144,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "banners.create"
@@ -24110,6 +26284,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "banners.read"
@@ -24130,6 +26309,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -24229,6 +26428,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "banners.update"
@@ -24908,6 +27112,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "lookbooks.read"
@@ -24921,6 +27130,28 @@
         ],
         "summary": "Create lookbooks",
         "description": "**Authentication:** Staff session; **required role:** lookbooks.create.\n\n**Feature:** F-14. See [API-166](../../../docs/07_api_documentation.md#api-166) for the complete contract.\n\n\n**Validation:** A pending lookbook may reference draft products. Publishing requires validated uploaded media and visible products for all looks. The authorized publish action approves the selected images.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -25036,6 +27267,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "lookbooks.create"
@@ -25229,6 +27465,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "lookbooks.read"
@@ -25249,6 +27490,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -25377,6 +27638,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "lookbooks.update"
@@ -25544,6 +27810,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "media.read"
@@ -25557,6 +27828,28 @@
         ],
         "summary": "Create media",
         "description": "**Authentication:** Staff session; **required role:** media.create.\n\n**Feature:** F-14. See [API-170](../../../docs/07_api_documentation.md#api-170) for the complete contract.\n\n\n**Validation:** Verify JPEG, PNG or WebP bytes up to 5 MiB and reject animated or oversized images. Generate metadata-free WebP display and thumbnail renditions. Example data is abbreviated.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -25631,6 +27924,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "media.create"
@@ -25742,6 +28040,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "media.read"
@@ -25925,6 +28228,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "reviews.read"
@@ -26052,6 +28360,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "reviews.read"
@@ -26251,6 +28564,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "audit.read"
@@ -26394,6 +28712,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "audit.read"
@@ -26782,6 +29105,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "settings.read"
@@ -26795,6 +29123,28 @@
         ],
         "summary": "Create settings",
         "description": "**Authentication:** Staff session; **required role:** settings.create.\n\n**Feature:** F-18. See [API-179](../../../docs/07_api_documentation.md#api-179) for the complete contract.\n\n\n**Validation:** Validate each key against its value schema. Public keys may be saved as private drafts. `default-notification-channels` accepts `email` and `sms` boolean fields and is always private. Keep credentials outside settings.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -26885,6 +29235,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "settings.create"
@@ -27028,6 +29383,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "settings.read"
@@ -27048,6 +29408,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27151,6 +29531,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "settings.update"
@@ -27173,6 +29558,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27264,6 +29669,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "orders.transition"
@@ -27286,6 +29696,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27377,6 +29807,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.transition"
@@ -27399,6 +29834,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27504,6 +29959,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipments.transition"
@@ -27526,6 +29986,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27629,6 +30109,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "returns.transition"
@@ -27651,6 +30136,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27746,6 +30251,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "exchanges.transition"
@@ -27768,6 +30278,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27879,6 +30409,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "refunds.transition"
@@ -27901,6 +30436,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -27996,6 +30551,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "reviews.transition"
@@ -28147,6 +30707,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -28330,6 +30895,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -28481,6 +31051,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -28648,6 +31223,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -28807,6 +31387,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Signed in"
@@ -28822,6 +31410,28 @@
         ],
         "summary": "Bulk edit products",
         "description": "**Authentication:** Staff session; **required role:** products.update.\n\n**Feature:** F-03. See [API-193](../../../docs/07_api_documentation.md#api-193) for the complete contract.\n\n\n**Validation:** 1–100 distinct IDs. Reject the entire set on validation failure.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -28901,6 +31511,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "products.update"
@@ -28916,6 +31531,28 @@
         ],
         "summary": "Bulk edit pricing",
         "description": "**Authentication:** Staff session; **required role:** pricing.update.\n\n**Feature:** F-13. See [API-194](../../../docs/07_api_documentation.md#api-194) for the complete contract.\n\n\n**Validation:** 1–100 distinct IDs. Reject the entire set on validation failure.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -28995,6 +31632,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "pricing.update"
@@ -29244,6 +31886,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "orders.read"
@@ -29362,6 +32009,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         ],
         "requestBody": {
@@ -29470,6 +32137,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "shipping.sync"
@@ -29637,6 +32309,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "notifications.read"
@@ -29828,6 +32505,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.reconcile"
@@ -30127,6 +32809,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Signed in"
@@ -30326,6 +33016,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "supplier-payables.read"
@@ -30541,6 +33236,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "supplier-payables.read"
@@ -30556,6 +33256,28 @@
         ],
         "summary": "Record supplier invoice",
         "description": "**Authentication:** Staff session; **required role:** supplier-payables.invoice.\n\n**Feature:** F-05. See [API-207](../../../docs/07_api_documentation.md#api-207) for the complete contract.\n\n\n**Validation:** Require one to 100 distinct receipts with recorded liabilities for the supplier. The invoice total in paisa must equal their exact sum. Each receipt can match one invoice, and references are unique per supplier. Accept an integer number or a decimal digit string for totals beyond the JSON safe integer range. Accept the invoice date as YYYY-MM-DD. Matching only adds the invoice and its receipt links.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -30651,6 +33373,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "supplier-payables.invoice"
@@ -30848,6 +33575,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "supplier-payables.read"
@@ -30863,6 +33595,28 @@
         ],
         "summary": "Record verified supplier payment",
         "description": "**Authentication:** Staff session; **required role:** supplier-payables.pay.\n\n**Feature:** F-05. See [API-208](../../../docs/07_api_documentation.md#api-208) for the complete contract.\n\n\n**Validation:** Authorized finance staff record an already verified external payment and its evidence reference. The supplier payment reference must be unique. Distinct receipt allocations must add up to the full payment and cannot exceed remaining liabilities after prior payments and credits. Amounts are integer paisa. For values beyond the JSON safe integer range use decimal digit strings. The API records the payment and does not initiate a bank transfer.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -30974,6 +33728,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "supplier-payables.pay"
@@ -31181,6 +33940,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchase-returns.read"
@@ -31194,6 +33958,28 @@
         ],
         "summary": "Request supplier return",
         "description": "**Authentication:** Staff session; **required role:** purchase-returns.create.\n\n**Feature:** F-05. See [API-211](../../../docs/07_api_documentation.md#api-211) for the complete contract.\n\n\n**Validation:** Require an original receipt lot for the selected supplier and a free quantity in the named condition. Credit derives from the original receipt cost. Requesting a return does not reserve stock; approval rechecks and claims eligible units.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -31297,6 +34083,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchase-returns.create"
@@ -31474,6 +34265,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchase-returns.read"
@@ -31496,6 +34292,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -31587,6 +34403,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "purchase-returns.transition"
@@ -31802,6 +34623,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "quality-control.read"
@@ -31815,6 +34641,28 @@
         ],
         "summary": "Start inspection",
         "description": "**Authentication:** Staff session; **required role:** quality-control.inspect.\n\n**Feature:** F-06. See [API-215](../../../docs/07_api_documentation.md#api-215) for the complete contract.\n\n\n**Validation:** Claim uninspected quarantine under the stock and lot locks. Concurrent claims cannot spend the same quantity. Subtract existing inspection and approved supplier-return claims before admitting another claim.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -31893,6 +34741,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "quality-control.inspect"
@@ -32036,6 +34889,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "quality-control.read"
@@ -32058,6 +34916,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -32161,6 +35039,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "quality-control.complete"
@@ -32368,6 +35251,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.read"
@@ -32383,6 +35271,28 @@
         ],
         "summary": "Record damaged stock or disposal",
         "description": "**Authentication:** Staff session; **required role:** inventory.damage.\n\n**Feature:** F-06. See [API-218](../../../docs/07_api_documentation.md#api-218) for the complete contract.\n\n\n**Validation:** Require the inventory.damage supervisor grant. Damage transfers unreserved sellable units to the lot’s damaged balance without posting a loss. Disposal removes damaged units and posts the original receipt unit cost times quantity as one stock loss. Loss is returned as a decimal string if it exceeds the JSON safe integer range.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -32473,6 +35383,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "inventory.damage"
@@ -32704,6 +35619,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "cart.recovery.read"
@@ -32726,6 +35646,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -32809,6 +35749,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "cart.recovery.send"
@@ -32824,6 +35769,28 @@
         ],
         "summary": "Restore a recoverable cart",
         "description": "**Authentication:** Session or guest proof; **required role:** Shopper.\n\n**Feature:** F-07. See [API-221](../../../docs/07_api_documentation.md#api-221) for the complete contract.\n\n\n**Validation:** Require customer-origin CSRF proof and the owner's authenticated account or valid guest cookie. Consume an unexpired token once to resume the same open, unchanged cart. Reprice from current catalog and stock data, retain unavailable lines with `available: false`, and use `price: null` when the item is no longer purchasable. The subtotal includes lines that still have a price. No stock is reserved. Exact retries return the saved snapshot; subsequent cart reads use current data.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -32927,6 +35894,14 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          },
+          {
+            "guestCartProof": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session or guest proof",
           "role": "Shopper"
@@ -33142,6 +36117,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "fraud-prevention.rules.read"
@@ -33155,6 +36135,28 @@
         ],
         "summary": "Create a rule version",
         "description": "**Authentication:** Staff session; **required role:** fraud-prevention.rules.update.\n\n**Feature:** F-09. See [API-223](../../../docs/07_api_documentation.md#api-223) for the complete contract.\n\n\n**Validation:** Require the configured staff origin, CSRF, `Idempotency-Key` and `fraud-prevention.rules.update`. Create the next immutable version for the trimmed, case-sensitive name; default `active` is false. Activating a version retires the previously active version of that name atomically. Threshold fields combine as OR: `maxFailedDeliveries` (1–100) is reached at that many distinct prior COD orders with a persisted final `rto` event in the inclusive window, `windowDays` (1–365, default 90); `maxTotalPaisa` is exceeded above a positive paisa amount; `maxUnits` (1–1000) is exceeded above that unit count. Optional `paymentMethod` limits the whole rule to `cod`, `bkash` or `sslcommerz`. At least one threshold is required. No protected traits or arbitrary expressions are accepted. COD history uses only the current verified customer account, never phone-number matching. Guests requiring repeat-history evidence remain pending manual review. Payment failures, expiry and transient delivery retries do not count as final COD returns.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -33249,6 +36251,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "fraud-prevention.rules.update"
@@ -33271,6 +36278,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -33358,6 +36385,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "fraud-prevention.rules.update"
@@ -33659,6 +36691,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "fraud-prevention.review"
@@ -33888,6 +36925,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "fraud-prevention.review"
@@ -33910,6 +36952,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -34005,6 +37067,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "fraud-prevention.decide"
@@ -34236,6 +37303,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.reconcile"
@@ -34249,6 +37321,17 @@
         ],
         "summary": "Record courier statement",
         "description": "**Authentication:** Staff session; **required role:** payments.reconcile.\n\n**Feature:** F-10. See [API-230](../../../docs/07_api_documentation.md#api-230) for the complete contract.\n\n\n**Validation:** Require `payments.reconcile`, the staff origin, CSRF proof and an `Idempotency-Key`. Supported carriers are Manual, Pathao, Steadfast and REDX. Supply a calendar date and one to 500 lines. Header and line amounts are nonnegative integer paisa, each gross equals fee plus net, and each header amount equals the sum of its lines. Large amounts use decimal strings. A carrier/reference pair is unique across statements and tracking is unique within each batch. Saving records the header, unmatched lines, staff audit and retry result atomically. Payment collection and financial posting are unchanged during statement intake.\n\n\n**Idempotency:** Yes. Same-actor, same-key retries return the original result for 24 hours, including reordered lines. A changed body or an existing carrier/reference with another key returns 409.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -34372,6 +37455,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.reconcile"
@@ -34557,6 +37645,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.reconcile"
@@ -34577,6 +37670,15 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -34686,6 +37788,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "payments.reconcile"
@@ -34853,6 +37960,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -34866,6 +37978,28 @@
         ],
         "summary": "Open support ticket",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-12. See [API-233](../../../docs/07_api_documentation.md#api-233) for the complete contract.\n\n\n**Validation:** Require a customer account and CSRF proof. Subject and body are trimmed and limited to 160 and 4,000 characters respectively. An optional order must belong to the caller. The ticket and its opening message are saved together. The retry key is scoped to the customer.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -34948,6 +38082,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -35109,6 +38248,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -35131,6 +38275,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -35214,6 +38378,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -35405,6 +38574,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "support.read"
@@ -35566,6 +38740,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "support.read"
@@ -35586,6 +38765,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -35677,6 +38876,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "support.assign"
@@ -35699,6 +38903,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -35782,6 +39006,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "support.reply"
@@ -35899,6 +39128,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -35919,6 +39153,15 @@
             "name": "purpose",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
             "schema": {
               "type": "string"
             }
@@ -36012,6 +39255,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -36179,6 +39427,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -36192,6 +39445,28 @@
         ],
         "summary": "Request data access or deletion",
         "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-02. See [API-243](../../../docs/07_api_documentation.md#api-243) for the complete contract.\n\n\n**Validation:** Require verified email and a password-authenticated customer session started within the previous 10 minutes. Refreshing a session does not restart this window. POST requires customer origin and CSRF proof. One pending or processing request per customer and kind. Deletion requests use the same intake and staff review flow.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -36266,6 +39541,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -36369,6 +39649,11 @@
             }
           }
         },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Session",
           "role": "Customer"
@@ -36576,6 +39861,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "privacy.read"
@@ -36775,6 +40065,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "privacy.review"
@@ -36894,6 +40189,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "privacy.review"
@@ -36916,6 +40216,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -37007,6 +40327,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "privacy.resolve"
@@ -37216,6 +40541,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "backup.read"
@@ -37357,6 +40687,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "finance.read"
@@ -37508,6 +40843,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "finance.read"
@@ -37687,6 +41027,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "finance.read"
@@ -37828,6 +41173,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "finance.read"
@@ -37898,6 +41248,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "finance.read"
@@ -38105,6 +41460,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "finance.read"
@@ -38280,6 +41640,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.read"
@@ -38293,6 +41658,28 @@
         ],
         "summary": "Create expense category",
         "description": "**Authentication:** Staff session; **required role:** expenses.category.\n\n**Feature:** F-20. See [API-256](../../../docs/07_api_documentation.md#api-256) for the complete contract.\n\n\n**Validation:** Category names are unique after Unicode normalization, whitespace normalization and lowercase conversion. New categories are active.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -38363,6 +41750,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.category"
@@ -38385,6 +41777,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -38472,6 +41884,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.category"
@@ -38679,6 +42096,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.read"
@@ -38692,6 +42114,28 @@
         ],
         "summary": "Record draft expense",
         "description": "**Authentication:** Staff session; **required role:** expenses.create.\n\n**Feature:** F-20. See [API-260](../../../docs/07_api_documentation.md#api-260) for the complete contract.\n\n\n**Validation:** Require a positive amount in paisa and an active category. Use this endpoint for operating costs. Inventory purchases, supplier settlements and carrier fees have their own records. Optional `reversesId` must identify a reversed expense and creates a unique `correctedFromId` link. Draft creation writes audit and retry evidence without posting a ledger event.\n\n\n**Idempotency:** Yes, supply Idempotency-Key.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -38782,6 +42226,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.create"
@@ -38925,6 +42374,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.read"
@@ -38945,6 +42399,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -39036,6 +42510,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.update"
@@ -39058,6 +42537,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -39149,6 +42648,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "expenses.post"
@@ -39171,6 +42675,26 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "description": "Browser CSRF proof from GET /auth/csrf or the current session response.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key for safe retries of this write operation.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           }
         ],
@@ -39258,6 +42782,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "quality-control.inspect"
@@ -39401,6 +42930,11 @@
             }
           }
         },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
         "x-authentication": {
           "auth": "Staff session",
           "role": "finance.read"
@@ -39439,6 +42973,50 @@
             }
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "customerSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shaaj_customer_access",
+        "description": "HttpOnly customer access cookie issued by customer login."
+      },
+      "staffSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shaaj_staff_access",
+        "description": "HttpOnly staff access cookie issued by staff login."
+      },
+      "customerRefresh": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shaaj_customer_refresh",
+        "description": "HttpOnly customer refresh cookie."
+      },
+      "staffRefresh": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shaaj_staff_refresh",
+        "description": "HttpOnly staff refresh cookie."
+      },
+      "guestCartProof": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shaaj_guest_cart",
+        "description": "HttpOnly proof cookie for a guest cart."
+      },
+      "guestOrderReceipt": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shaaj_guest_receipt",
+        "description": "HttpOnly proof cookie scoped to a guest order receipt."
+      },
+      "readinessBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "Service identity token configured for dependency readiness checks."
       }
     }
   }

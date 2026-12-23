@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/infrastructure/mail/templates', 'dist/infrastructure/mail/templates', { recursive: true })\"",
+    "build": "tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs');fs.cpSync('src/infrastructure/mail/templates','dist/infrastructure/mail/templates',{recursive:true});fs.mkdirSync('dist/docs/openapi',{recursive:true});fs.copyFileSync('docs/openapi/openapi.json','dist/docs/openapi/openapi.json')\"",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "start:worker": "node --env-file-if-exists=.env dist/bootstrap/worker.setup.js",
     "typecheck": "tsc --noEmit",
@@ -13,6 +13,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "docs:generate": "node scripts/docs/generate-api-docs.mjs",
     "docs:validate": "node scripts/docs/validate-openapi.mjs",
+    "docs:export:openapi": "node scripts/docs/export-openapi.mjs",
+    "docs:generate:postman": "node scripts/docs/generate-postman.mjs",
     "generate": "prisma generate",
     "bootstrap:staff": "node --env-file-if-exists=.env prisma/seeds/admin.seed.ts",
     "seed:fulfillment": "node --env-file-if-exists=.env prisma/seeds/fulfillment.seed.ts",
@@ -58,9 +60,11 @@
     "ioredis": "^6.2.0",
     "jose": "^6.3.1",
     "nodemailer": "^10.6.7",
+    "openapi-to-postmanv2": "^6.4.6",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "sharp": "^0.35.6",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -68,6 +72,7 @@
     "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/swagger-ui-express": "^4.1.8",
     "mailparser": "^3.15.5",
     "oxlint": "^1.0.0",
     "prisma": "7.10.1",

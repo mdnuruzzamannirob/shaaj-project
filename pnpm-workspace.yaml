@@ -2,5 +2,5 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
-  '@prisma/engines@7.10.1': true
+  "@prisma/engines@7.10.1": true
   prisma@7.10.1: false

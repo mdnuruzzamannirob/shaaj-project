@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openApiSchemas } from "../../src/docs/openapi.schemas.ts";
+import { openApiSecuritySchemes } from "../../src/docs/openapi.security.ts";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../../../..");
@@ -23,11 +25,15 @@ if (operations.length === 0) {
 
 const openApi = createOpenApi(operations);
 const collection = createPostmanCollection(operations);
+const outputMode = process.argv[2] ?? "all";
 
-await writeJson(openApiPath, openApi);
-await writeJson(collectionPath, collection);
+if (!["all", "openapi", "postman"].includes(outputMode)) {
+  throw new Error("Output mode must be all, openapi, or postman.");
+}
+if (outputMode !== "postman") await writeJson(openApiPath, openApi);
+if (outputMode !== "openapi") await writeJson(collectionPath, collection);
 console.log(
-  `Generated ${operations.length} operations in OpenAPI and Postman artifacts.`,
+  `Generated ${operations.length} operations in ${outputMode === "all" ? "OpenAPI and Postman artifacts" : `${outputMode} artifact`}.`,
 );
 
 function parseContract(markdown) {
@@ -134,6 +140,11 @@ function createOpenApi(operations) {
 
   for (const operation of operations) {
     const detail = parseDetail(operation.detail);
+    const parameters = [
+      ...detail.parameters,
+      ...pathParameters(operation.path),
+      ...mutationHeaders(operation, detail),
+    ];
     tags.set(operation.module, { name: operation.module });
     paths[operation.path] ??= {};
     paths[operation.path][operation.method] = {
@@ -148,14 +159,7 @@ function createOpenApi(operations) {
       ]
         .filter(Boolean)
         .join("\n\n"),
-      ...([...detail.parameters, ...pathParameters(operation.path)].length > 0
-        ? {
-            parameters: [
-              ...detail.parameters,
-              ...pathParameters(operation.path),
-            ],
-          }
-        : {}),
+      ...(parameters.length > 0 ? { parameters } : {}),
       ...(detail.requestExample !== undefined
         ? {
             requestBody: {
@@ -170,6 +174,7 @@ function createOpenApi(operations) {
           }
         : {}),
       responses: createResponses(detail),
+      ...(securityFor(operation) ? { security: securityFor(operation) } : {}),
       "x-authentication": { auth: operation.auth, role: operation.role },
       "x-feature-id": operation.featureId,
     };
@@ -181,7 +186,7 @@ function createOpenApi(operations) {
       title: "SHAAJ Extended API",
       version: "1.0.0",
       description:
-        "Generated from the endpoint contract in docs/07_api_documentation.md. Monetary examples use integer paisa unless the contract states otherwise.",
+        "Generated from docs/07_api_documentation.md. Browser mutations require X-CSRF-Token. Monetary examples use integer paisa unless the contract states otherwise.",
     },
     servers: [
       { url: "http://localhost:4000/api/v1", description: "Local development" },
@@ -191,25 +196,59 @@ function createOpenApi(operations) {
     ),
     paths,
     components: {
-      schemas: {
-        ErrorEnvelope: {
-          type: "object",
-          required: ["error"],
-          properties: {
-            error: {
-              type: "object",
-              required: ["code", "message"],
-              properties: {
-                code: { type: "string" },
-                message: { type: "string" },
-                details: { type: "array", items: { type: "object" } },
-              },
-            },
-          },
-        },
-      },
+      schemas: openApiSchemas,
+      securitySchemes: openApiSecuritySchemes,
     },
   };
+}
+
+function securityFor(operation) {
+  if (operation.auth === "Staff session") return [{ staffSession: [] }];
+  if (operation.auth === "Refresh cookie") {
+    return [{ customerRefresh: [] }, { staffRefresh: [] }];
+  }
+  if (operation.auth === "Service identity") return [{ readinessBearer: [] }];
+  if (operation.auth === "Session") {
+    return operation.role === "Customer"
+      ? [{ customerSession: [] }]
+      : [{ customerSession: [] }, { staffSession: [] }];
+  }
+  if (operation.auth === "Session or guest proof") {
+    const guestScheme =
+      operation.path.startsWith("/cart") ||
+      operation.path.startsWith("/checkout") ||
+      operation.path === "/orders" ||
+      operation.path === "/payments/init"
+        ? "guestCartProof"
+        : "guestOrderReceipt";
+    return [{ customerSession: [] }, { [guestScheme]: [] }];
+  }
+  return undefined;
+}
+
+function mutationHeaders(operation, detail) {
+  if (["get", "head", "options"].includes(operation.method)) return [];
+  const headers = [];
+  if (operation.auth !== "No" && operation.auth !== "Verified provider") {
+    headers.push({
+      name: "X-CSRF-Token",
+      in: "header",
+      required: true,
+      description:
+        "Browser CSRF proof from GET /auth/csrf or the current session response.",
+      schema: { type: "string" },
+    });
+  }
+  if (detail.idempotency?.includes("Idempotency-Key")) {
+    headers.push({
+      name: "Idempotency-Key",
+      in: "header",
+      required: true,
+      description: "Stable key for safe retries of this write operation.",
+      schema: { type: "string", minLength: 1, maxLength: 100 },
+    });
+  }
+  return headers;
 }
 
 function parseDetail(section) {
