@@ -11,6 +11,8 @@
     "lint": "oxlint src test",
     "test": "node --test test/*.test.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "docs:generate": "node scripts/docs/generate-api-docs.mjs",
+    "docs:validate": "node scripts/docs/validate-openapi.mjs",
     "generate": "prisma generate",
     "bootstrap:staff": "node --env-file-if-exists=.env prisma/seeds/admin.seed.ts",
     "seed:fulfillment": "node --env-file-if-exists=.env prisma/seeds/fulfillment.seed.ts",
