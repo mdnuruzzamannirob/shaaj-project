@@ -1,0 +1,42 @@
+# Local-only dependencies. Data persists in the shaaj-local-postgres volume.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: shaaj_local
+      POSTGRES_PASSWORD: shaaj_local_development
+      POSTGRES_DB: shaaj_local
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - shaaj-local-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shaaj_local -d shaaj_local"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+  object-storage:
+    image: localstack/localstack:4.10
+    environment:
+      SERVICES: s3
+    ports:
+      - "127.0.0.1:59000:4566"
+    volumes:
+      - ./scripts/local/init-storage.sh:/etc/localstack/init/ready.d/init-storage.sh:ro
+
+volumes:
+  shaaj-local-postgres:
