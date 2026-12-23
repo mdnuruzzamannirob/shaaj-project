@@ -113,7 +113,7 @@ function parseContract(markdown) {
     const secondary = detail
       .split("\n")
       .find((line) =>
-        line.includes(`\`${summary.method.toUpperCase()} ${summary.path}\``),
+        line.includes(`${summary.method.toUpperCase()} ${summary.path}`),
       );
     const validationRule = detail.match(
       /^- \*\*Validation rules\*\*\s*(?:\u2014|-)\s*(.+)$/m,
@@ -128,7 +128,8 @@ function parseContract(markdown) {
       );
     }
     const behavior = secondary
-      ? secondary.match(/^- \*\*[^*]+\*\*\s*(?:\u2014|-)\s*(.+)$/)?.[1]
+      ? (secondary.match(/^- \*\*[^*]+\*\*\s*(?:\u2014|-)\s*(.+)$/)?.[1] ??
+        secondary.trim())
       : getBehavior;
     return {
       ...summary,
@@ -464,22 +465,31 @@ async function createPostmanCollection(document) {
       response.body = JSON.stringify(example, null, 2);
       return true;
     });
-    const apiKeyName =
-      request.auth?.type === "apikey"
-        ? request.auth.apikey?.find(({ key }) => key === "key")?.value
-        : undefined;
-    if (cookieNames.has(apiKeyName)) delete request.auth;
-    for (const header of request.header ?? []) {
-      if (header.key.toLowerCase() === "x-csrf-token") {
-        header.value = "{{csrfToken}}";
-      } else if (header.key.toLowerCase() === "idempotency-key") {
-        header.value = "{{$guid}}";
+    normalizePostmanRequest(request, cookieNames);
+    for (const response of item.response ?? []) {
+      if (response.originalRequest) {
+        normalizePostmanRequest(response.originalRequest, cookieNames);
       }
     }
   }
   normalizePostmanIds(collection.item ?? [], "collection");
   collection.info.description = `${collection.info.description ?? ""} Browser session cookies are managed by the Postman cookie jar.`;
   return collection;
+}
+
+function normalizePostmanRequest(request, cookieNames) {
+  const apiKeyName =
+    request.auth?.type === "apikey"
+      ? request.auth.apikey?.find(({ key }) => key === "key")?.value
+      : undefined;
+  if (cookieNames.has(apiKeyName)) delete request.auth;
+  for (const header of request.header ?? []) {
+    if (header.key.toLowerCase() === "x-csrf-token") {
+      header.value = "{{csrfToken}}";
+    } else if (header.key.toLowerCase() === "idempotency-key") {
+      header.value = "{{$guid}}";
+    }
+  }
 }
 
 function flattenCollectionItems(items) {

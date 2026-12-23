@@ -11330,14 +11330,14 @@
         "parameters": []
       }
     },
-    "/admin/reports/{kind}": {
+    "/admin/reports/sales": {
       "get": {
-        "operationId": "api050_get",
+        "operationId": "api270_get",
         "tags": [
           "analytics"
         ],
-        "summary": "Read sales, customer or product results",
-        "description": "**Authentication:** Staff session; **required role:** analytics.read.\n\n**Feature:** F-17. See [API-050](../../../docs/07_api_documentation.md#api-050) for the complete contract.\n\n\n**Idempotency:** Yes, read only.",
+        "summary": "Read sales results",
+        "description": "**Authentication:** Staff session; **required role:** analytics.read.\n\n**Feature:** F-17. See [API-270](../../../docs/07_api_documentation.md#api-270) for the complete contract.\n\n\n**Validation:** Count verified BDT receipts and deduct confirmed provider-backed refunds on completion day. Return daily net receipt totals.\n\n\n**Idempotency:** Yes, read only.",
         "parameters": [
           {
             "name": "from",
@@ -11348,74 +11348,14 @@
             }
           },
           {
-            "name": "to",
+            "name": "to. Both dates are inclusive in Asia/Dhaka.",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "kind",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "orders": {
-                    "type": "integer"
-                  },
-                  "grossReceipts": {
-                    "type": "integer"
-                  },
-                  "refunds": {
-                    "type": "integer"
-                  },
-                  "revenue": {
-                    "type": "integer"
-                  },
-                  "series": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "date": {
-                          "type": "string"
-                        },
-                        "amount": {
-                          "type": "integer"
-                        }
-                      },
-                      "additionalProperties": true
-                    }
-                  }
-                },
-                "additionalProperties": true
-              },
-              "example": {
-                "orders": 1,
-                "grossReceipts": 90000,
-                "refunds": 10000,
-                "revenue": 80000,
-                "series": [
-                  {
-                    "date": "2027-01-01",
-                    "amount": 80000
-                  }
-                ]
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful response",
@@ -11423,122 +11363,160 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": {
-                    "orders": {
-                      "type": "integer"
-                    },
-                    "grossReceipts": {
-                      "type": "integer"
-                    },
-                    "refunds": {
-                      "type": "integer"
-                    },
-                    "revenue": {
-                      "type": "integer"
-                    },
-                    "series": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "date": {
-                            "type": "string"
-                          },
-                          "amount": {
-                            "type": "integer"
-                          }
-                        },
-                        "additionalProperties": true
-                      }
-                    }
-                  },
                   "additionalProperties": true
-                },
-                "example": {
-                  "orders": 1,
-                  "grossReceipts": 90000,
-                  "refunds": 10000,
-                  "revenue": 80000,
-                  "series": [
-                    {
-                      "date": "2027-01-01",
-                      "amount": 80000
-                    }
-                  ]
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-authentication": {
+          "auth": "Staff session",
+          "role": "analytics.read"
+        },
+        "x-feature-id": "F-17"
+      }
+    },
+    "/admin/reports/conversion": {
+      "get": {
+        "operationId": "api271_get",
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Read visit conversion",
+        "description": "**Authentication:** Staff session; **required role:** analytics.read.\n\n**Feature:** F-17. See [API-271](../../../docs/07_api_documentation.md#api-271) for the complete contract.\n\n\n**Validation:** Count visits and linked successfully placed orders. Return converted visit count, conversion rate and daily series.\n\n\n**Idempotency:** Yes, read only.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           },
-          "400": {
-            "description": "invalid input",
+          {
+            "name": "to. Both dates are inclusive in Asia/Dhaka.",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          },
-                          "maxItems": 2
-                        }
-                      }
-                    }
-                  }
+                  "additionalProperties": true
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-authentication": {
+          "auth": "Staff session",
+          "role": "analytics.read"
+        },
+        "x-feature-id": "F-17"
+      }
+    },
+    "/admin/reports/products": {
+      "get": {
+        "operationId": "api272_get",
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Read top-selling products",
+        "description": "**Authentication:** Staff session; **required role:** analytics.read.\n\n**Feature:** F-17. See [API-272](../../../docs/07_api_documentation.md#api-272) for the complete contract.\n\n\n**Validation:** Rank up to 10 products by ordered units across eligible confirmed, packed, dispatched or delivered orders.\n\n\n**Idempotency:** Yes, read only.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           },
-          "403": {
-            "description": "access denied",
+          {
+            "name": "to. Both dates are inclusive in Asia/Dhaka.",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "error"
-                  ],
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {
-                            "type": "object"
-                          },
-                          "maxItems": 2
-                        }
-                      }
-                    }
-                  }
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-authentication": {
+          "auth": "Staff session",
+          "role": "analytics.read"
+        },
+        "x-feature-id": "F-17"
+      }
+    },
+    "/admin/reports/customers": {
+      "get": {
+        "operationId": "api273_get",
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Read customer activity",
+        "description": "**Authentication:** Staff session; **required role:** analytics.read.\n\n**Feature:** F-17. See [API-273](../../../docs/07_api_documentation.md#api-273) for the complete contract.\n\n\n**Validation:** Return registered-customer distinct buyers, repeat-order counts and daily activity for eligible orders. Guest orders are excluded.\n\n\n**Idempotency:** Yes, read only.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to. Both dates are inclusive in Asia/Dhaka.",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
@@ -39535,7 +39513,7 @@
         "x-feature-id": "F-14"
       }
     },
-    "/lookbooks/{slug}": {
+    "/lookbooks/{reference}": {
       "get": {
         "operationId": "api163_get",
         "tags": [
@@ -39545,7 +39523,7 @@
         "description": "**Authentication:** No; **required role:** Public.\n\n**Feature:** F-14. See [API-163](../../../docs/07_api_documentation.md#api-163) for the complete contract.\n\n\n**Validation:** Return published lookbooks with at least one visible product. Omit links to products that are no longer visible.\n\n\n**Idempotency:** Yes, read only.",
         "parameters": [
           {
-            "name": "slug",
+            "name": "reference",
             "in": "path",
             "required": true,
             "schema": {
@@ -58695,6 +58673,57 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "x-authentication": {
+          "auth": "Session",
+          "role": "Customer"
+        },
+        "x-feature-id": "F-02"
+      }
+    },
+    "/me/privacy/data-requests/{id}/export": {
+      "get": {
+        "operationId": "api274_get",
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Export scoped personal data",
+        "description": "**Authentication:** Session; **required role:** Customer.\n\n**Feature:** F-02. See [API-274](../../../docs/07_api_documentation.md#api-274) for the complete contract.\n\n\n**Validation:** Require the same customer session and a fresh login, plus a proof issued for this request. Return a private JSON attachment as versioned personal data. Invalid, expired or mismatched proofs return 404.\n\n\n**Idempotency:** Yes, read only.",
+        "parameters": [
+          {
+            "name": "proof",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }

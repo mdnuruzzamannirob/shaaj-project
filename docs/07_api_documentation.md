@@ -1,20 +1,20 @@
 # 07. API Documentation
 
-| Field        | Value      |
-| ------------ | ---------- |
-| Document ID  | DOC-07     |
-| Phase        | Design     |
-| Owner        | Nirob      |
-| Status       | Draft      |
-| Version      | 1.0        |
-| Created      | 2026-12-18 |
-| Last updated | 2026-12-23 |
+| Field        | Value       |
+| ------------ | ----------- |
+| Document ID  | DOC-07      |
+| Phase        | Implemented |
+| Owner        | Nirob       |
+| Status       | Implemented |
+| Version      | 1.0         |
+| Created      | 2026-12-18  |
+| Last updated | 2026-12-23  |
 
 ## 1. API Overview
 
 | Item                  | Value                                                           |
 | --------------------- | --------------------------------------------------------------- |
-| Base URL (local)      | http://localhost:4000/api/v1                                    |
+| Base URL (local)      | <http://localhost:4000/api/v1>                                  |
 | Base URL (production) | HTTPS API origin pending, same /api/v1 prefix                   |
 | Versioning            | Major version in path                                           |
 | Format                | JSON, UTF-8. Provider callbacks use verified provider formats   |
@@ -89,7 +89,10 @@ The endpoint summary and details below are the maintained API contract. The Open
 | notifications     | PATCH  | `/me/preferences`                                  | Session                | Customer                          | [Choose channels](#api-047)                              | F-16       |
 | notifications     | PUT    | `/me/notifications/{id}/read`                      | Session                | Signed in                         | [Mark notice read](#api-048)                             | F-16       |
 | analytics         | POST   | `/visits`                                          | No                     | Public                            | [Count a storefront visit](#api-049)                     | F-17       |
-| analytics         | GET    | `/admin/reports/{kind}`                            | Staff session          | analytics.read                    | [Read sales, customer or product results](#api-050)      | F-17       |
+| analytics         | GET    | `/admin/reports/sales`                             | Staff session          | analytics.read                    | [Read sales results](#api-270)                           | F-17       |
+| analytics         | GET    | `/admin/reports/conversion`                        | Staff session          | analytics.read                    | [Read visit conversion](#api-271)                        | F-17       |
+| analytics         | GET    | `/admin/reports/products`                          | Staff session          | analytics.read                    | [Read top-selling products](#api-272)                    | F-17       |
+| analytics         | GET    | `/admin/reports/customers`                         | Staff session          | analytics.read                    | [Read customer activity](#api-273)                       | F-17       |
 | health            | GET    | `/health`                                          | No                     | Public                            | [Check process](#api-051)                                | F-18       |
 | health            | GET    | `/health/ready`                                    | Service identity       | Monitor                           | [Check required dependencies](#api-052)                  | F-18       |
 | users             | GET    | `/admin/users`                                     | Staff session          | users.read                        | [List users](#api-053)                                   | F-01       |
@@ -205,7 +208,7 @@ The endpoint summary and details below are the maintained API contract. The Open
 | banners           | POST   | `/admin/banners`                                   | Staff session          | banners.create                    | [Create banners](#api-160)                               | F-14       |
 | banners           | PATCH  | `/admin/banners/{id}`                              | Staff session          | banners.update                    | [Edit banners](#api-161)                                 | F-14       |
 | lookbooks         | GET    | `/lookbooks`                                       | No                     | Public                            | [Browse lookbooks](#api-162)                             | F-14       |
-| lookbooks         | GET    | `/lookbooks/{slug}`                                | No                     | Public                            | [Open lookbooks](#api-163)                               | F-14       |
+| lookbooks         | GET    | `/lookbooks/{reference}`                           | No                     | Public                            | [Open lookbooks](#api-163)                               | F-14       |
 | lookbooks         | GET    | `/admin/lookbooks`                                 | Staff session          | lookbooks.read                    | [List lookbooks](#api-164)                               | F-14       |
 | lookbooks         | GET    | `/admin/lookbooks/{id}`                            | Staff session          | lookbooks.read                    | [Inspect lookbooks](#api-165)                            | F-14       |
 | lookbooks         | POST   | `/admin/lookbooks`                                 | Staff session          | lookbooks.create                  | [Create lookbooks](#api-166)                             | F-14       |
@@ -287,6 +290,7 @@ The endpoint summary and details below are the maintained API contract. The Open
 | privacy           | GET    | `/me/privacy/data-requests`                        | Session                | Customer                          | [List own personal data requests](#api-242)              | F-02       |
 | privacy           | POST   | `/me/privacy/data-requests`                        | Session                | Customer                          | [Request data access or deletion](#api-243)              | F-02       |
 | privacy           | GET    | `/me/privacy/data-requests/{id}/download`          | Session                | Customer                          | [Download prepared personal data](#api-244)              | F-02       |
+| privacy           | GET    | `/me/privacy/data-requests/{id}/export`            | Session                | Customer                          | [Export scoped personal data](#api-274)                  | F-02       |
 | privacy           | GET    | `/admin/consent-records`                           | Staff session          | privacy.read                      | [Review consent records](#api-245)                       | F-02       |
 | privacy           | GET    | `/admin/privacy-requests`                          | Staff session          | privacy.review                    | [List personal data requests](#api-246)                  | F-02       |
 | privacy           | GET    | `/admin/privacy-requests/{id}`                     | Staff session          | privacy.review                    | [Review request details](#api-247)                       | F-02       |
@@ -6593,10 +6597,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 ### API-163
 
-**`GET /lookbooks/{slug}`** — Open lookbooks.
+**`GET /lookbooks/{reference}`** — Open lookbooks.
 
 - **Auth / Role** — No · Public
-- **Path parameters** — slug
+- **Path parameters** — reference
 - **Query parameters** — None
 
 **Request body** — None.
@@ -10715,6 +10719,52 @@ Common errors include 401 for expired credentials, 403 for denied access, 429 fo
 ## 7. Rate Limits & Security Headers
 
 Proposed per-minute limits are 5 sign-in or recovery attempts per account and IP, 20 checkout mutations per shopper and 120 reads per IP. Return Retry-After when limited. Isolate provider traffic. Apply Helmet, strict allowed origins, TLS, no-store on private data and content type protection. Generate artifacts with `pnpm --filter @shaaj/api docs:generate`; check for drift with `pnpm --filter @shaaj/api docs:check`. Swagger UI reads the checked-in OpenAPI export, and openapi-to-postmanv2 generates its Postman collection. See the [API artifact workflow](../apps/api/docs/README.md) and [Express middleware reference](https://expressjs.com/en/guide/using-middleware/).
+
+### API-270
+
+**`GET /admin/reports/sales`** — Read sales results.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Count verified BDT receipts and deduct confirmed provider-backed refunds on completion day. Return daily net receipt totals.
+- **Idempotent?** Yes, read only.
+
+### API-271
+
+**`GET /admin/reports/conversion`** — Read visit conversion.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Count visits and linked successfully placed orders. Return converted visit count, conversion rate and daily series.
+- **Idempotent?** Yes, read only.
+
+### API-272
+
+**`GET /admin/reports/products`** — Read top-selling products.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Rank up to 10 products by ordered units across eligible confirmed, packed, dispatched or delivered orders.
+- **Idempotent?** Yes, read only.
+
+### API-273
+
+**`GET /admin/reports/customers`** — Read customer activity.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Return registered-customer distinct buyers, repeat-order counts and daily activity for eligible orders. Guest orders are excluded.
+- **Idempotent?** Yes, read only.
+
+### API-274
+
+**`GET /me/privacy/data-requests/{id}/export`** — Export scoped personal data.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — proof
+- **Validation rules** — Require the same customer session and a fresh login, plus a proof issued for this request. Return a private JSON attachment as versioned personal data. Invalid, expired or mismatched proofs return 404.
+- **Idempotent?** Yes, read only.
 
 ### API-269
 
