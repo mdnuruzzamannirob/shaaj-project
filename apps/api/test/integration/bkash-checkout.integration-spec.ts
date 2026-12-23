@@ -238,6 +238,16 @@ test("bKash sandbox opens and independently verifies payment against the frozen 
     expect(await prisma.refund.count({ where: { paymentId: opened.id } })).toBe(1);
     await transitionRefund(prisma, actor, randomUUID(), refundId, { action: "approve", reason: "Approved", merchandiseCredit: 2006, shippingCredit: 700, taxCredit: 40 });
     expect(await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })).toMatchObject({ status: "approved", amount: 2746n });
+    await transitionRefund(prisma, actor, randomUUID(), refundId, { action: "process", reason: "Released for processing" });
+    const verifiedRefund = { action: "verify" as const, reason: "Matched external evidence", reference: `refund-${token}`,
+      sourceReference: `trx-${reference}`, merchandiseCredit: 2006, shippingCredit: 700, taxCredit: 40 };
+    await expect(transitionRefund(prisma, actor, randomUUID(), refundId, { ...verifiedRefund, sourceReference: "wrong-capture" }))
+      .rejects.toMatchObject({ status: 409 });
+    const verifyKey = randomUUID();
+    const verified = await transitionRefund(prisma, actor, verifyKey, refundId, verifiedRefund);
+    expect(await transitionRefund(prisma, actor, verifyKey, refundId, verifiedRefund)).toEqual(verified);
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: opened.id } })).toMatchObject({ status: "refunded" });
+    expect(await prisma.refund.findUniqueOrThrow({ where: { id: refundId } })).toMatchObject({ status: "refunded", reference: verifiedRefund.reference });
 
     await prisma.price.update({ where: { variantId }, data: { regular: 2006n } });
     mismatchOnVerify = false;
