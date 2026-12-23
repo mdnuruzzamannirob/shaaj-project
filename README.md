@@ -161,6 +161,15 @@ Checkout integration in T-068 will set `STOCK_HOLD_SECONDS` to the configured po
 
 With a running Docker daemon and Docker Compose, run `corepack pnpm test:integration` from the repository root. The command starts temporary PostgreSQL 18 and Redis 8 containers on random loopback ports, runs the API integration suite, then removes the containers and their data. The suite uses synthetic fixtures and leaves the regular development environment available. Use `DOCKER_CONTEXT=default` for the system Docker daemon if Docker Desktop is selected and stopped.
 
+The full DGHS location import test is optional and is skipped unless `TEST_LOCATION_SNAPSHOT` points to an absolute path containing a verified registry snapshot. To include it, download the pinned release and run:
+
+```sh
+curl -fsSL https://fhir.dghs.gov.bd/core/0.5.1/CodeSystem-bd-geocodes.json -o /tmp/shaaj-dghs-0.5.1.json
+TEST_LOCATION_SNAPSHOT=/tmp/shaaj-dghs-0.5.1.json corepack pnpm test:integration
+```
+
+The seed verifies the snapshot against its pinned checksums before importing. The test checks the complete hierarchy and confirms a second import inserts no new locations. CI does not supply this optional snapshot by default.
+
 ### Environment Variables
 
 The API's complete backend configuration and setup instructions live in [`apps/api/.env.example`](apps/api/.env.example) and the [API environment guide](apps/api/README.md#environment-setup). Frontend-specific environment files belong to their respective apps. Do not put backend secrets in browser builds.

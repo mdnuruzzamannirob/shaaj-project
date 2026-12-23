@@ -47,7 +47,7 @@ Use the tables below as the [internal task board](#3-task-list). Proposed weekly
 | T-017 | Record versioned privacy consent and current preference lookup | M-1 | F-02 | 1–2 days | Pending | Review |
 | T-018 | Create restricted backup run metadata and operational access grant | M-1 | F-18 | 1–2 days | Pending | Review |
 | T-019 | Add profile and staff lookup views | M-2 | F-02 | 1–2 days | Pending | Review (API) |
-| T-020 | Seed delivery hierarchy and validate parents | M-2 | F-02 | 1–2 days | Pending | Review |
+| T-020 | Seed delivery hierarchy and validate parents | M-2 | F-02 | 1–2 days | Pending | Done (isolated PostgreSQL import and repeat import of the checksum-pinned official snapshot verified; see [test instructions](../README.md#testing)) |
 | T-021 | Implement address editor and default switching | M-2 | F-02 | 1–2 days | Pending | Review (API) |
 | T-022 | Create product drafts and category relationships | M-2 | F-03 | 1–2 days | Pending | Review |
 | T-023 | Build size chart editor | M-2 | F-03 | 1–2 days | Pending | Review (API) |
