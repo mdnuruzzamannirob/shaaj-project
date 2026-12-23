@@ -1,33 +1,33 @@
 # 13. Deployment Guide
 
-| Field | Value |
-| --- | --- |
-| Document ID | DOC-13 |
-| Phase | Finish |
-| Owner | Nirob |
-| Status | Draft |
-| Version | 1.0 |
-| Created | 2026-12-18 |
+| Field        | Value      |
+| ------------ | ---------- |
+| Document ID  | DOC-13     |
+| Phase        | Finish     |
+| Owner        | Nirob      |
+| Status       | Draft      |
+| Version      | 1.0        |
+| Created      | 2026-12-18 |
 | Last updated | 2026-12-21 |
 
 ## 1. Environments
 
-| Env | URL | Branch | Auto-deploy? | Gateway mode |
-| --- | --- | --- | --- | --- |
-| Local | localhost ports 3000, 5173 and 4000 | Feature branch | No | Stub or sandbox |
-| Staging | Private origins pending | main proposed | After checks, proposed | Sandbox |
-| Production | Domains pending | Reviewed release tag | Manual approval | Live verified providers |
+| Env        | URL                                 | Branch               | Auto-deploy?           | Gateway mode            |
+| ---------- | ----------------------------------- | -------------------- | ---------------------- | ----------------------- |
+| Local      | localhost ports 3000, 5173 and 4000 | Feature branch       | No                     | Stub or sandbox         |
+| Staging    | Private origins pending             | main proposed        | After checks, proposed | Sandbox                 |
+| Production | Domains pending                     | Reviewed release tag | Manual approval        | Live verified providers |
 
 ## 2. Hosting Map
 
-| Part | Platform | Plan / Region | Notes |
-| --- | --- | --- | --- |
-| Store and API | Docker | Pending | TLS ingress and private service network |
-| Admin | Static assets | Pending | Route fallback to SPA entry |
-| Worker | Node container | Pending | Same release as API |
-| Database | PostgreSQL | Pending | Private endpoint and backups |
-| Redis | Private Redis service | Pending | Separate queue keys from cache |
-| Media | S3 or R2 | Pending | Private writes and public renditions |
+| Part          | Platform              | Plan / Region | Notes                                   |
+| ------------- | --------------------- | ------------- | --------------------------------------- |
+| Store and API | Docker                | Pending       | TLS ingress and private service network |
+| Admin         | Static assets         | Pending       | Route fallback to SPA entry             |
+| Worker        | Node container        | Pending       | Same release as API                     |
+| Database      | PostgreSQL            | Pending       | Private endpoint and backups            |
+| Redis         | Private Redis service | Pending       | Separate queue keys from cache          |
+| Media         | S3 or R2              | Pending       | Private writes and public renditions    |
 
 The worker can optionally detect inactive carts when `CART_INACTIVITY_SECONDS` is set to an integer from 60 to 2,592,000. Missing or blank configuration disables detection; an invalid configured value fails startup. Each poll processes at most 25 new inactivity episodes and 25 expired guest carts. This option does not enable recovery messages. Set an approved production delay separately, and retain the reminder workflow disabled until its consent and frequency policies are implemented.
 
@@ -75,31 +75,9 @@ Run `pnpm --filter @shaaj/api seed:expenses` with `EXPENSE_EDITOR_ROLE` set to t
 
 ## 4. Production Environment Variables
 
-| Variable | Where set | Differs from local? |
-| --- | --- | --- |
-| DATABASE_URL | Server runtime or secret store | Yes |
-| REDIS_URL | Server runtime or secret store | Yes |
-| JWT_ACCESS_SECRET | Server runtime or secret store | Yes |
-| JWT_REFRESH_SECRET | Server runtime or secret store | Yes |
-| WEB_ORIGIN | Server runtime or secret store | Yes |
-| ADMIN_ORIGIN | Server runtime or secret store | Yes |
-| NEXT_PUBLIC_API_URL | Client build | Yes |
-| VITE_API_URL | Client build | Yes |
-| SMTP_URL | Server runtime or secret store | Yes |
-| PAYMENT_MODE | Server runtime or secret store | Yes |
-| BKASH_APP_KEY, BKASH_APP_SECRET, BKASH_USERNAME, BKASH_PASSWORD | Server runtime or secret store | Yes |
-| BKASH_ENABLED, BKASH_CALLBACK_URL, STOCK_HOLD_SECONDS | Server runtime | Sandbox opt-in, HTTPS callback and hold duration |
+Use [`apps/api/.env.example`](../apps/api/.env.example) as the current list of API runtime keys. Set only the values required by deployed features, in the API runtime's secret manager; do not copy local credentials or expose secrets in client builds. Set `NODE_ENV=production`, public `WEB_ORIGIN` and `ADMIN_ORIGIN` values using HTTPS, and distinct production secrets for `JWT_ACCESS_SECRET`, `EMAIL_VERIFICATION_SECRET` and `READINESS_TOKEN` where readiness is enabled. Set `DATABASE_URL` and `REDIS_URL` to the production services.
 
-Point `BKASH_CALLBACK_URL` at the HTTPS public API path `/api/v1/payments/bkash/callback`. Sandbox attempts created before callback proof was recorded must expire before testing with a newly created attempt.
-| SSLCOMMERZ_STORE_ID, SSLCOMMERZ_STORE_PASSWORD | Server runtime or secret store | Yes |
-| SSLCOMMERZ_ENABLED, SSLCOMMERZ_SUCCESS_URL, SSLCOMMERZ_FAIL_URL, SSLCOMMERZ_CANCEL_URL, SSLCOMMERZ_IPN_URL | Server runtime | Sandbox opt-in and HTTPS redirect/IPN URLs |
-
-Set `SSLCOMMERZ_IPN_URL` to the public HTTPS API path `/api/v1/payments/sslcommerz/callback` and enable the IPN listener in the sandbox merchant portal.
-| COURIER_CREDENTIALS | Server runtime or secret store | Yes |
-| S3_ENDPOINT, S3_BUCKET | Server runtime or secret store | Yes |
-| S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY | Server runtime or secret store | Yes |
-| TWILIO_SMS_ENABLED, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM | Worker runtime and secret store for the token | When enabled |
-| SENTRY_DSN | Server runtime or secret store | Yes |
+Payment, courier, SMS, mail and S3 settings are conditional. Keep their enable flags false until production credentials, approved policy values and required public endpoints have been verified. bKash and SSLCommerz callbacks and redirects must use the exact public HTTPS URLs registered with the merchant provider. Do not enable checkout quoting until the approved tax rate, rounding rule and COD maximum are present; do not enable retention apply mode without an approved retention policy. The API environment guide explains how to collect local values; production values must come from the corresponding infrastructure or provider owner.
 
 ## 5. Deploy Steps
 
@@ -122,15 +100,15 @@ Assign separate store, staff and API hosts. Validate certificates and HTTPS redi
 
 ## 8. Monitoring & Logs
 
-| What | Tool | Alert to |
-| --- | --- | --- |
-| Availability and latency | Terminus and ingress logs | Release operator |
-| Browser failures | Sentry | Frontend maintainer |
-| Unsent jobs and callback conflicts | BullMQ status and Pino | API maintainer |
-| Unmatched receipts | COD batch and settlement report | Finance reviewer |
-| Backup failure or stale verification | Backup run metadata and operator alerts | Release operator |
-| Financial posting mismatch | Source-event reconciliation report | Finance reviewer |
-| Retention and recovery job failures | BullMQ and redacted logs | API maintainer |
+| What                                 | Tool                                    | Alert to            |
+| ------------------------------------ | --------------------------------------- | ------------------- |
+| Availability and latency             | Terminus and ingress logs               | Release operator    |
+| Browser failures                     | Sentry                                  | Frontend maintainer |
+| Unsent jobs and callback conflicts   | BullMQ status and Pino                  | API maintainer      |
+| Unmatched receipts                   | COD batch and settlement report         | Finance reviewer    |
+| Backup failure or stale verification | Backup run metadata and operator alerts | Release operator    |
+| Financial posting mismatch           | Source-event reconciliation report      | Finance reviewer    |
+| Retention and recovery job failures  | BullMQ and redacted logs                | API maintainer      |
 
 ## 9. Rollback Plan
 
@@ -148,7 +126,6 @@ Proposed nightly encrypted database backups and pre-migration snapshots. Confirm
 
 Run `pnpm test:integration --restore-rehearsal` to populate a disposable PostgreSQL fixture database, take a custom-format dump and restore it into a fresh database in the same temporary Compose project. The harness compares nonempty source and restore tables by row count and a fingerprint over full rows. The notification processor runs against the restored database with an in-process transport. A pending notice is submitted once under concurrent workers, a stale send is held for review, and a pending outbox record remains available for reconciliation. The harness tears down the temporary project. Hosted artifact storage, host recovery, external provider reconciliation and measured release RPO/RTO require their environment rehearsals.
 
-
 ### Encrypted backup rehearsal
 
 Run `pnpm test:integration --encrypted-restore-rehearsal` on the operator machine with Docker Compose, GnuPG, OpenSSL and GNU coreutils. The command seeds synthetic data, streams the custom PostgreSQL archive directly into GnuPG, and writes an encrypted file and checksum to a private temporary directory. It uses a fresh fixture passphrase, verifies the ciphertext checksum, checks that the wrong passphrase and a truncated archive are rejected, and authenticates the complete artifact before piping it into a separate disposable PostgreSQL instance.
@@ -159,9 +136,8 @@ The 2026-12-22 synthetic rehearsal reconciled 14 nonempty tables and completed t
 
 For a hosted drill, store artifacts in restricted, versioned backup storage. Use the approved operator-managed key or provider encryption and record the checksum through a trusted metadata channel. Authenticate and verify the artifact before restoring it into an isolated target with live transports disabled. Record the source snapshot time and elapsed restore and reconciliation times without copying credentials or raw dumps into application logs.
 
-
 ## 11. Release Log
 
-| Date | Version | Deployed by | Notes |
-| --- | --- | --- | --- |
-| — | Unreleased | — | No deployment recorded |
+| Date | Version    | Deployed by | Notes                  |
+| ---- | ---------- | ----------- | ---------------------- |
+| —    | Unreleased | —           | No deployment recorded |

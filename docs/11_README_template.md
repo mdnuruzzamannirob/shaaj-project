@@ -16,13 +16,13 @@ The repository is at the scaffold stage. This archive contains the complete plan
 
 ## Tech Stack
 
-| Layer | Technology |
-| --- | --- |
+| Layer    | Technology                              |
+| -------- | --------------------------------------- |
 | Frontend | Next.js storefront and React/Vite admin |
-| Backend | Express.js on Node.js and TypeScript |
-| Database | PostgreSQL, Prisma, Redis |
-| Payment | COD, bKash, SSLCommerz |
-| Hosting | Container deployment, host pending |
+| Backend  | Express.js on Node.js and TypeScript    |
+| Database | PostgreSQL, Prisma, Redis               |
+| Payment  | COD, bKash, SSLCommerz                  |
+| Hosting  | Container deployment, host pending      |
 
 ## Architecture
 
@@ -42,7 +42,7 @@ Proposed development commands for the implemented workspace. The scaffold alone 
 git clone "$SHAAJ_REPO_URL" shaaj
 cd shaaj
 pnpm install --frozen-lockfile
-for dir in . apps/api apps/admin; do
+for dir in apps/api apps/admin; do
   test -f "$dir/.env" || cp "$dir/.env.example" "$dir/.env"
 done
 test -f apps/web/.env.local || cp apps/web/.env.example apps/web/.env.local
@@ -59,34 +59,14 @@ pnpm dev
 
 ### Environment Variables
 
-Proposed configuration. Only the two public API base URLs belong in browser builds.
-
-| Variable | Required | Description | Example (fake) |
-| --- | --- | --- | --- |
-| DATABASE_URL | Yes | API PostgreSQL connection | postgresql://localhost/shaaj |
-| REDIS_URL | Yes | Cache and job broker | redis://localhost:6379 |
-| JWT_ACCESS_SECRET | Yes | Access signing material | Locally generated |
-| JWT_REFRESH_SECRET | Yes | Independent refresh proof | Different local secret |
-| WEB_ORIGIN | Yes | Store origin | http://localhost:3000 |
-| ADMIN_ORIGIN | Yes | Staff origin | http://localhost:5173 |
-| NEXT_PUBLIC_API_URL | Yes | Store API base | http://localhost:4000/api/v1 |
-| VITE_API_URL | Yes | Admin API base | http://localhost:4000/api/v1 |
-| SMTP_URL | Email | Mail relay | smtp://localhost:1025 |
-| PAYMENT_MODE | Yes | Provider environment | sandbox |
-| BKASH_APP_KEY, BKASH_APP_SECRET, BKASH_USERNAME, BKASH_PASSWORD | bKash | Merchant authentication | Sandbox secret references |
-| SSLCOMMERZ_STORE_ID, SSLCOMMERZ_STORE_PASSWORD | SSLCommerz | Store validation | Sandbox credentials |
-| COURIER_CREDENTIALS | Courier | Server-only provider configuration | Sandbox secret reference |
-| S3_ENDPOINT, S3_BUCKET | Media | Object store endpoint and bucket | Local test bucket |
-| S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY | Key-based media access | Storage authorization | Local secret references |
-| TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM | SMS | Message transport | Test sender references |
-| SENTRY_DSN | Monitoring | Error destination | Test project reference |
+Backend settings are defined in `apps/api/.env.example` and loaded from `apps/api/.env`. Copy that example once, then fill only values needed for local work. Leave optional integrations disabled until their provider credentials and callback setup are available. See the [API environment guide](../apps/api/README.md#environment-setup) for secret generation, database setup and policy values. Keep browser configuration in the relevant app; never expose API secrets in a client build.
 
 ### Demo Accounts / Test Data
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Customer | `buyer@example.com` | Generate locally |
-| Admin | `operator@example.com` | Use private setup flow |
+| Role     | Email                  | Password               |
+| -------- | ---------------------- | ---------------------- |
+| Customer | `buyer@example.com`    | Generate locally       |
+| Admin    | `operator@example.com` | Use private setup flow |
 
 These are fixture identities. No accounts have been provisioned.
 
@@ -98,14 +78,14 @@ Place a one-unit test order. Complete hosted payment with provider test data. Ve
 
 Planned workspace commands.
 
-| Command | What it does |
-| --- | --- |
-| pnpm dev | Start store, admin and API |
-| pnpm lint | Check source conventions |
-| pnpm typecheck | Validate TypeScript |
-| pnpm test | Run Vitest suites |
-| pnpm test:e2e | Exercise browser journeys |
-| pnpm build | Build all applications |
+| Command        | What it does               |
+| -------------- | -------------------------- |
+| pnpm dev       | Start store, admin and API |
+| pnpm lint      | Check source conventions   |
+| pnpm typecheck | Validate TypeScript        |
+| pnpm test      | Run Vitest suites          |
+| pnpm test:e2e  | Exercise browser journeys  |
+| pnpm build     | Build all applications     |
 
 ## Project Structure
 
