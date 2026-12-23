@@ -2,22 +2,29 @@
 
 [API contract](../../../docs/07_api_documentation.md) · [Technology decisions](../../../docs/04_tech_stack_decisions.md)
 
-The root API contract is the design reference. The generated artifacts below are reserved paths in this scaffold; they contain no exported specification yet.
+The root API contract is the maintained source for endpoint summaries, request and response examples, and behavioral rules. OpenAPI and Postman files are generated from that contract. Edit the source contract, then regenerate the artifacts; do not edit generated files directly.
 
-| File | Purpose |
-| --- | --- |
-| [openapi.json](openapi/openapi.json) | Generated OpenAPI specification and input to Swagger UI |
-| [SHAAJ.postman_collection.json](postman/SHAAJ.postman_collection.json) | Collection generated from the exported specification |
-| [local environment](postman/environments/local.postman_environment.json) | Local base URL and non-secret test values |
-| [staging environment](postman/environments/staging.postman_environment.json) | Staging base URL and non-secret test values |
+| File                                                                         | Purpose                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [openapi.json](openapi/openapi.json)                                         | Generated OpenAPI specification and input to Swagger UI |
+| [SHAAJ.postman_collection.json](postman/SHAAJ.postman_collection.json)       | Collection generated from the API contract              |
+| [local environment](postman/environments/local.postman_environment.json)     | Local base URL and non-secret test values               |
+| [staging environment](postman/environments/staging.postman_environment.json) | Staging base URL and non-secret test values             |
 
-## Generation workflow
+## Generate and validate
 
-1. Implement the registered routes, Zod validation, response schemas, cookie security and API errors under `apps/api/src/`.
-2. Register operations alongside Express routes with the same Zod request/response schemas in src/docs/openapi.document.ts and openapi.schemas.ts. Serve the assembled document in Swagger UI through bootstrap/swagger.setup.ts.
-3. Wire [export-openapi.mjs](../scripts/docs/export-openapi.mjs) to export the document to `openapi/openapi.json`.
-4. Wire [validate-openapi.mjs](../scripts/docs/validate-openapi.mjs) to validate the export and fail on drift.
-5. Wire [generate-postman.mjs](../scripts/docs/generate-postman.mjs) to convert the validated export using openapi-to-postmanv2.
-6. Make [generate-api-docs.mjs](../scripts/docs/generate-api-docs.mjs) orchestrate these steps in CI. Use the [OpenAPI integration test](../test/integration/openapi.integration-spec.ts) to compare the registered API and exported contract.
+From the repository root, run:
 
-Swagger UI consumes the OpenAPI specification. The Postman collection is a generated derivative. The empty artifacts and scripts in this structure are intentionally not represented as executable or import-ready files. Never commit production tokens in Postman environments.
+```bash
+pnpm --filter @shaaj/api docs:generate
+pnpm --filter @shaaj/api docs:validate
+pnpm --filter @shaaj/api docs:check
+```
+
+Generation writes the OpenAPI specification and converts it to a Postman collection with `openapi-to-postmanv2`. Validation checks JSON syntax, documented operation counts, unique operation IDs, required path parameters, security references, request parity, cookie handling, CSRF/idempotency headers, and safe environments. `docs:check` also verifies the checked-in exports exactly match regenerated output; CI runs this check. The generated schemas reflect documented examples; DOC-07 remains authoritative for full validation rules and behavior.
+
+With the API running locally, open `http://localhost:4000/api/v1/docs/` for Swagger UI or `http://localhost:4000/api/v1/openapi.json` for the raw specification. The API server reads the checked-in OpenAPI export, so run generation after changing the contract.
+
+The OpenAPI and Postman artifacts can also be generated separately with `pnpm --filter @shaaj/api docs:export:openapi` and `pnpm --filter @shaaj/api docs:generate:postman`.
+
+The collection's `baseUrl` defaults to `http://localhost:4000/api/v1`. The local environment uses that value. The staging environment leaves `baseUrl` blank until the deployment URL is confirmed. Session cookies are managed by the Postman cookie jar. For browser-style mutations, obtain a CSRF token from `GET /auth/csrf` and set the `csrfToken` collection variable. Never commit production credentials or tokens in Postman environments.

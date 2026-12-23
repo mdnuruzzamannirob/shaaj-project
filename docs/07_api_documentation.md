@@ -1,28 +1,28 @@
 # 07. API Documentation
 
-| Field | Value |
-| --- | --- |
-| Document ID | DOC-07 |
-| Phase | Design |
-| Owner | Nirob |
-| Status | Draft |
-| Version | 1.0 |
-| Created | 2026-12-18 |
-| Last updated | 2026-12-21 |
+| Field        | Value       |
+| ------------ | ----------- |
+| Document ID  | DOC-07      |
+| Phase        | Implemented |
+| Owner        | Nirob       |
+| Status       | Implemented |
+| Version      | 1.0         |
+| Created      | 2026-12-18  |
+| Last updated | 2026-12-23  |
 
 ## 1. API Overview
 
-| Item | Value |
-| --- | --- |
-| Base URL (local) | http://localhost:4000/api/v1 |
-| Base URL (production) | HTTPS API origin pending, same /api/v1 prefix |
-| Versioning | Major version in path |
-| Format | JSON, UTF-8. Provider callbacks use verified provider formats |
-| Auth | HttpOnly cookies and server-side permissions |
-| Pagination | Optional page and limit, default 1 and 20, maximum 100 per page |
-| Date format | ISO 8601 UTC. Date filters use inclusive local calendar dates |
-| OpenAPI file | apps/api/docs/openapi/openapi.json |
-| Postman collection | apps/api/docs/postman/SHAAJ.postman_collection.json |
+| Item                  | Value                                                           |
+| --------------------- | --------------------------------------------------------------- |
+| Base URL (local)      | <http://localhost:4000/api/v1>                                  |
+| Base URL (production) | HTTPS API origin pending, same /api/v1 prefix                   |
+| Versioning            | Major version in path                                           |
+| Format                | JSON, UTF-8. Provider callbacks use verified provider formats   |
+| Auth                  | HttpOnly cookies and server-side permissions                    |
+| Pagination            | Optional page and limit, default 1 and 20, maximum 100 per page |
+| Date format           | ISO 8601 UTC. Date filters use inclusive local calendar dates   |
+| OpenAPI file          | apps/api/docs/openapi/openapi.json                              |
+| Postman collection    | apps/api/docs/postman/SHAAJ.postman_collection.json             |
 
 ## 2. Authentication
 
@@ -32,283 +32,287 @@ Customer and staff logins issue separate access and refresh cookies. Proposed li
 
 Guest cart writes issue an opaque cookie. Recovery links require one-time ownership proof and must not grant order or account access. Order creation issues a separate order-scoped cookie. Registered customers use account ownership. Post-purchase self-service requires an account. Staff handle verified guest requests. Monitor access is internal only.
 
-The contract below is shared across all four HTTP frameworks. The generated files under apps/api/docs remain empty scaffold targets until their actual implementation and export are complete. See the [API artifact workflow](../apps/api/docs/README.md).
+The endpoint summary and details below are the maintained API contract. The OpenAPI specification and Postman collection are generated from this document and checked in CI. The Express API serves Swagger UI at `/api/v1/docs/` and the raw specification at `/api/v1/openapi.json`. Generated schemas describe the documented examples; this document remains authoritative for full validation rules and behavior. See the [API artifact workflow](../apps/api/docs/README.md).
 
 ## 3. Endpoint Summary
 
-| Module | Method | Path | Auth | Role | Purpose | Feature ID |
-| --- | --- | --- | --- | --- | --- | --- |
-| auth | POST | `/auth/register` | No | Public | [Register a customer](#api-001) | F-01 |
-| auth | POST | `/auth/verify` | No | Public | [Verify email](#api-002) | F-01 |
-| auth | POST | `/auth/login` | No | Public | [Start customer session](#api-003) | F-01 |
-| auth | POST | `/auth/staff/login` | No | Public | [Start staff session](#api-004) | F-01 |
-| auth | POST | `/auth/refresh` | Refresh cookie | Refresh | [Rotate session proof](#api-005) | F-01 |
-| auth | POST | `/auth/logout` | Session | Signed in | [Revoke current session](#api-006) | F-01 |
-| auth | POST | `/auth/forgot-password` | No | Public | [Request password recovery](#api-007) | F-01 |
-| auth | POST | `/auth/reset-password` | No | Public | [Replace forgotten password](#api-008) | F-01 |
-| auth | POST | `/auth/password` | Session | Signed in | [Change password](#api-009) | F-01 |
-| auth | GET | `/auth/sessions` | Session | Signed in | [List personal sessions](#api-010) | F-01 |
-| auth | DELETE | `/auth/sessions/{id}` | Session | Signed in | [Revoke selected session](#api-011) | F-01 |
-| customers | GET | `/me` | Session | Customer | [Read own profile](#api-012) | F-02 |
-| customers | PATCH | `/me` | Session | Customer | [Update profile](#api-013) | F-02 |
-| addresses | GET | `/me/addresses` | Session | Customer | [List saved addresses](#api-014) | F-02 |
-| addresses | POST | `/me/addresses` | Session | Customer | [Save an address](#api-015) | F-02 |
-| addresses | PATCH | `/me/addresses/{id}` | Session | Customer | [Change saved destination](#api-016) | F-02 |
-| addresses | DELETE | `/me/addresses/{id}` | Session | Customer | [Remove saved address](#api-017) | F-02 |
-| products | GET | `/products/{slug}` | No | Public | [Show garment details](#api-018) | F-03 |
-| search | GET | `/search` | No | Public | [Find visible garments](#api-019) | F-04 |
-| search | GET | `/search/suggestions` | No | Public | [Suggest matching names](#api-020) | F-04 |
-| inventory | POST | `/admin/inventory/adjustments` | Staff session | inventory.adjust | [Record stock correction](#api-021) | F-06 |
-| inventory | POST | `/admin/inventory/transfers` | Staff session | inventory.transfer | [Move stock between sites](#api-022) | F-06 |
-| purchases | POST | `/admin/purchases/{id}/receipts` | Staff session | purchases.receive | [Receive outstanding goods](#api-023) | F-05 |
-| cart | GET | `/cart` | Session or guest proof | Shopper | [Read current basket](#api-024) | F-07 |
-| cart | PUT | `/cart/items/{id}` | Session or guest proof | Shopper | [Set variant quantity](#api-025) | F-07 |
-| cart | DELETE | `/cart/items/{id}` | Session or guest proof | Shopper | [Remove a variant](#api-026) | F-07 |
-| cart | POST | `/cart/merge` | Session | Customer | [Merge guest basket](#api-027) | F-07 |
-| wishlist | GET | `/me/wishlist` | Session | Customer | [Read saved garments](#api-028) | F-07 |
-| wishlist | PUT | `/me/wishlist/{id}` | Session | Customer | [Save a garment](#api-029) | F-07 |
-| wishlist | DELETE | `/me/wishlist/{id}` | Session | Customer | [Remove favorite](#api-030) | F-07 |
-| checkout | POST | `/checkout/quotes` | Session or guest proof | Shopper | [Price current basket](#api-031) | F-08 |
-| orders | POST | `/orders` | Session or guest proof | Shopper | [Place order and hold units](#api-032) | F-09 |
-| orders | GET | `/me/orders` | Session | Customer | [List order history](#api-033) | F-09 |
-| orders | GET | `/orders/{id}` | Session or guest proof | Shopper | [Read receipt and timeline](#api-034) | F-09 |
-| orders | POST | `/orders/{id}/cancel` | Session or guest proof | Shopper | [Cancel before dispatch](#api-035) | F-09 |
-| orders | GET | `/orders/{id}/invoice` | Session or guest proof | Shopper | [Read invoice](#api-036) | F-09 |
-| payments | POST | `/payments/init` | Session or guest proof | Shopper | [Create gateway session](#api-037) | F-10 |
-| payments | GET | `/payments/{id}` | Session or guest proof | Shopper | [Read verified payment status](#api-038) | F-10 |
-| payments | POST | `/payments/{provider}/callback` | Verified provider | Provider | [Verify incoming payment](#api-039) | F-10 |
-| payments | POST | `/admin/payments/{id}/settlements` | Staff session | payments.reconcile | [Match COD or gateway funds](#api-040) | F-10 |
-| shipping | POST | `/shipping/{carrier}/callback` | Verified provider | Provider | [Record tracking update](#api-041) | F-11 |
-| returns | POST | `/returns` | Session | Customer | [Request return](#api-042) | F-12 |
-| returns | GET | `/returns/eligibility/{lineId}` | Session | Customer | [Read claimable return units](#api-042) | F-12 |
-| exchanges | POST | `/exchanges` | Session | Customer | [Request replacement](#api-043) | F-12 |
-| refunds | POST | `/refunds` | Session | Customer | [Request repayment](#api-044) | F-12 |
-| reviews | POST | `/reviews` | Session | Customer | [Submit buyer rating](#api-045) | F-15 |
-| reviews | PATCH | `/reviews/{id}` | Session | Customer | [Revise rating](#api-046) | F-15 |
-| notifications | GET | `/me/preferences` | Session | Customer | [Read channel preferences](#api-047) | F-16 |
-| notifications | PATCH | `/me/preferences` | Session | Customer | [Choose channels](#api-047) | F-16 |
-| notifications | PUT | `/me/notifications/{id}/read` | Session | Signed in | [Mark notice read](#api-048) | F-16 |
-| analytics | POST | `/visits` | No | Public | [Count a storefront visit](#api-049) | F-17 |
-| analytics | GET | `/admin/reports/{kind}` | Staff session | analytics.read | [Read sales, customer or product results](#api-050) | F-17 |
-| health | GET | `/health` | No | Public | [Check process](#api-051) | F-18 |
-| health | GET | `/health/ready` | Service identity | Monitor | [Check required dependencies](#api-052) | F-18 |
-| users | GET | `/admin/users` | Staff session | users.read | [List users](#api-053) | F-01 |
-| users | GET | `/admin/users/{id}` | Staff session | users.read | [Inspect users](#api-054) | F-01 |
-| users | POST | `/admin/users` | Staff session | users.create | [Create users](#api-055) | F-01 |
-| users | PATCH | `/admin/users/{id}` | Staff session | users.update | [Edit users](#api-056) | F-01 |
-| roles | GET | `/admin/roles` | Staff session | roles.read | [List roles](#api-057) | F-01 |
-| roles | GET | `/admin/roles/{id}` | Staff session | roles.read | [Inspect roles](#api-058) | F-01 |
-| roles | POST | `/admin/roles` | Staff session | roles.create | [Create roles](#api-059) | F-01 |
-| roles | PATCH | `/admin/roles/{id}` | Staff session | roles.update | [Edit roles](#api-060) | F-01 |
-| permissions | GET | `/admin/permissions` | Staff session | permissions.read | [List permissions](#api-061) | F-01 |
-| permissions | GET | `/admin/permissions/{id}` | Staff session | permissions.read | [Inspect permissions](#api-062) | F-01 |
-| permissions | PATCH | `/admin/permissions/{id}` | Staff session | permissions.update | [Edit permissions](#api-063) | F-01 |
-| customers | GET | `/admin/customers` | Staff session | customers.read | [List customers](#api-064) | F-02 |
-| customers | GET | `/admin/customers/{id}` | Staff session | customers.read | [Inspect customers](#api-065) | F-02 |
-| customers | PATCH | `/admin/customers/{id}` | Staff session | customers.update | [Edit customers](#api-066) | F-02 |
-| locations | GET | `/locations` | No | Public | [Browse locations](#api-067) | F-02 |
-| locations | GET | `/admin/locations` | Staff session | locations.read | [List locations](#api-068) | F-02 |
-| locations | GET | `/admin/locations/{id}` | Staff session | locations.read | [Inspect locations](#api-069) | F-02 |
-| locations | POST | `/admin/locations` | Staff session | locations.create | [Create locations](#api-070) | F-02 |
-| locations | PATCH | `/admin/locations/{id}` | Staff session | locations.update | [Edit locations](#api-071) | F-02 |
-| products | GET | `/products` | No | Public | [Browse products](#api-072) | F-03 |
-| products | GET | `/admin/products` | Staff session | products.read | [List products](#api-073) | F-03 |
-| products | GET | `/admin/products/{id}` | Staff session | products.read | [Inspect products](#api-074) | F-03 |
-| products | POST | `/admin/products` | Staff session | products.create | [Create products](#api-075) | F-03 |
-| products | PATCH | `/admin/products/{id}` | Staff session | products.update | [Edit products](#api-076) | F-03 |
-| variants | GET | `/admin/variants` | Staff session | variants.read | [List variants](#api-077) | F-03 |
-| variants | GET | `/admin/variants/{id}` | Staff session | variants.read | [Inspect variants](#api-078) | F-03 |
-| variants | POST | `/admin/variants` | Staff session | variants.create | [Create variants](#api-079) | F-03 |
-| variants | PATCH | `/admin/variants/{id}` | Staff session | variants.update | [Edit variants](#api-080) | F-03 |
-| categories | GET | `/categories` | No | Public | [Browse categories](#api-081) | F-03 |
-| categories | GET | `/categories/{slug}` | No | Public | [Open categories](#api-082) | F-03 |
-| categories | GET | `/admin/categories` | Staff session | categories.read | [List categories](#api-083) | F-03 |
-| categories | GET | `/admin/categories/{id}` | Staff session | categories.read | [Inspect categories](#api-084) | F-03 |
-| categories | POST | `/admin/categories` | Staff session | categories.create | [Create categories](#api-085) | F-03 |
-| categories | PATCH | `/admin/categories/{id}` | Staff session | categories.update | [Edit categories](#api-086) | F-03 |
-| attributes | GET | `/admin/attributes` | Staff session | attributes.read | [List attributes](#api-087) | F-03 |
-| attributes | GET | `/admin/attributes/{id}` | Staff session | attributes.read | [Inspect attributes](#api-088) | F-03 |
-| attributes | POST | `/admin/attributes` | Staff session | attributes.create | [Create attributes](#api-089) | F-03 |
-| attributes | PATCH | `/admin/attributes/{id}` | Staff session | attributes.update | [Edit attributes](#api-090) | F-03 |
-| collections | GET | `/collections` | No | Public | [Browse collections](#api-091) | F-03 |
-| collections | GET | `/collections/{slug}` | No | Public | [Open collections](#api-092) | F-03 |
-| collections | GET | `/admin/collections` | Staff session | collections.read | [List collections](#api-093) | F-03 |
-| collections | GET | `/admin/collections/{id}` | Staff session | collections.read | [Inspect collections](#api-094) | F-03 |
-| collections | POST | `/admin/collections` | Staff session | collections.create | [Create collections](#api-095) | F-03 |
-| collections | PATCH | `/admin/collections/{id}` | Staff session | collections.update | [Edit collections](#api-096) | F-03 |
-| size-guides | GET | `/size-guides` | No | Public | [Browse size-guides](#api-097) | F-03 |
-| size-guides | GET | `/admin/size-guides` | Staff session | size-guides.read | [List size-guides](#api-098) | F-03 |
-| size-guides | GET | `/admin/size-guides/{id}` | Staff session | size-guides.read | [Inspect size-guides](#api-099) | F-03 |
-| size-guides | POST | `/admin/size-guides` | Staff session | size-guides.create | [Create size-guides](#api-100) | F-03 |
-| size-guides | PATCH | `/admin/size-guides/{id}` | Staff session | size-guides.update | [Edit size-guides](#api-101) | F-03 |
-| suppliers | GET | `/admin/suppliers` | Staff session | suppliers.read | [List suppliers](#api-102) | F-05 |
-| suppliers | GET | `/admin/suppliers/{id}` | Staff session | suppliers.read | [Inspect suppliers](#api-103) | F-05 |
-| suppliers | POST | `/admin/suppliers` | Staff session | suppliers.create | [Create suppliers](#api-104) | F-05 |
-| suppliers | PATCH | `/admin/suppliers/{id}` | Staff session | suppliers.update | [Edit suppliers](#api-105) | F-05 |
-| suppliers | GET | `/admin/suppliers/{id}/purchases` | Staff session | suppliers.read and purchases.read | [List supplier purchase history](#api-266) | F-05 |
-| purchases | GET | `/admin/purchases` | Staff session | purchases.read | [List purchases](#api-106) | F-05 |
-| purchases | GET | `/admin/purchases/{id}` | Staff session | purchases.read | [Inspect purchases](#api-107) | F-05 |
-| purchases | POST | `/admin/purchases` | Staff session | purchases.create | [Create purchases](#api-108) | F-05 |
-| purchases | PATCH | `/admin/purchases/{id}` | Staff session | purchases.update | [Edit purchases](#api-109) | F-05 |
-| purchases | POST | `/admin/purchases/{id}/confirm` | Staff session | purchases.confirm | [Confirm a purchase draft](#api-267) | F-05 |
-| inventory | GET | `/admin/inventory` | Staff session | inventory.read | [List inventory](#api-110) | F-06 |
-| inventory | GET | `/admin/inventory/alerts` | Staff session | inventory.read | [List threshold alerts](#api-268) | F-06 |
-| inventory | GET | `/admin/inventory/{id}` | Staff session | inventory.read | [Inspect inventory](#api-111) | F-06 |
-| inventory | PATCH | `/admin/inventory/{id}` | Staff session | inventory.update | [Edit inventory](#api-112) | F-06 |
-| warehouses | GET | `/admin/warehouses` | Staff session | warehouses.read | [List warehouses](#api-113) | F-06 |
-| warehouses | GET | `/admin/warehouses/{id}` | Staff session | warehouses.read | [Inspect warehouses](#api-114) | F-06 |
-| warehouses | POST | `/admin/warehouses` | Staff session | warehouses.create | [Create warehouses](#api-115) | F-06 |
-| warehouses | PATCH | `/admin/warehouses/{id}` | Staff session | warehouses.update | [Edit warehouses](#api-116) | F-06 |
-| movements | GET | `/admin/movements` | Staff session | movements.read | [List movements](#api-117) | F-06 |
-| movements | GET | `/admin/movements/{id}` | Staff session | movements.read | [Inspect movements](#api-118) | F-06 |
-| orders | GET | `/admin/orders` | Staff session | orders.read | [List orders](#api-119) | F-09 |
-| orders | GET | `/admin/orders/{id}` | Staff session | orders.read | [Inspect orders](#api-120) | F-09 |
-| payments | GET | `/admin/payments` | Staff session | payments.read | [List payments](#api-121) | F-10 |
-| payments | GET | `/admin/payments/{id}` | Staff session | payments.read | [Inspect payments](#api-122) | F-10 |
-| shipping-methods | GET | `/shipping-methods` | No | Public | [Browse shipping-methods](#api-123) | F-11 |
-| shipping-methods | GET | `/admin/shipping-methods` | Staff session | shipping-methods.read | [List shipping-methods](#api-124) | F-11 |
-| shipping-methods | GET | `/admin/shipping-methods/{id}` | Staff session | shipping-methods.read | [Inspect shipping-methods](#api-125) | F-11 |
-| shipping-methods | POST | `/admin/shipping-methods` | Staff session | shipping-methods.create | [Create shipping-methods](#api-126) | F-11 |
-| shipping-methods | PATCH | `/admin/shipping-methods/{id}` | Staff session | shipping-methods.update | [Edit shipping-methods](#api-127) | F-11 |
-| zones | GET | `/admin/zones` | Staff session | zones.read | [List zones](#api-128) | F-11 |
-| zones | GET | `/admin/zones/{id}` | Staff session | zones.read | [Inspect zones](#api-129) | F-11 |
-| zones | POST | `/admin/zones` | Staff session | zones.create | [Create zones](#api-130) | F-11 |
-| zones | PATCH | `/admin/zones/{id}` | Staff session | zones.update | [Edit zones](#api-131) | F-11 |
-| shipments | GET | `/admin/shipments` | Staff session | shipments.read | [List shipments](#api-132) | F-11 |
-| shipments | GET | `/admin/shipments/{id}` | Staff session | shipments.read | [Inspect shipments](#api-133) | F-11 |
-| shipments | POST | `/admin/shipments` | Staff session | shipments.create | [Create shipments](#api-134) | F-11 |
-| returns | GET | `/admin/returns` | Staff session | returns.read | [List returns](#api-135) | F-12 |
-| returns | GET | `/admin/returns/{id}` | Staff session | returns.read | [Inspect returns](#api-136) | F-12 |
-| exchanges | GET | `/admin/exchanges` | Staff session | exchanges.read | [List exchanges](#api-137) | F-12 |
-| exchanges | GET | `/admin/exchanges/{id}` | Staff session | exchanges.read | [Inspect exchanges](#api-138) | F-12 |
-| refunds | GET | `/admin/refunds` | Staff session | refunds.read | [List refunds](#api-139) | F-12 |
-| refunds | GET | `/admin/refunds/{id}` | Staff session | refunds.read | [Inspect refunds](#api-140) | F-12 |
-| pricing | GET | `/admin/pricing` | Staff session | pricing.read | [List pricing](#api-141) | F-13 |
-| pricing | GET | `/admin/pricing/{id}` | Staff session | pricing.read | [Inspect pricing](#api-142) | F-13 |
-| pricing | POST | `/admin/pricing` | Staff session | pricing.create | [Create pricing](#api-143) | F-13 |
-| pricing | PATCH | `/admin/pricing/{id}` | Staff session | pricing.update | [Edit pricing](#api-144) | F-13 |
-| coupons | GET | `/admin/coupons` | Staff session | coupons.read | [List coupons](#api-145) | F-13 |
-| coupons | GET | `/admin/coupons/{id}` | Staff session | coupons.read | [Inspect coupons](#api-146) | F-13 |
-| coupons | POST | `/admin/coupons` | Staff session | coupons.create | [Create coupons](#api-147) | F-13 |
-| coupons | PATCH | `/admin/coupons/{id}` | Staff session | coupons.update | [Edit coupons](#api-148) | F-13 |
-| promotions | GET | `/admin/promotions` | Staff session | promotions.read | [List promotions](#api-149) | F-13 |
-| promotions | GET | `/admin/promotions/{id}` | Staff session | promotions.read | [Inspect promotions](#api-150) | F-13 |
-| promotions | POST | `/admin/promotions` | Staff session | promotions.create | [Create promotions](#api-151) | F-13 |
-| promotions | PATCH | `/admin/promotions/{id}` | Staff session | promotions.update | [Edit promotions](#api-152) | F-13 |
-| taxes | GET | `/admin/taxes` | Staff session | taxes.read | [List taxes](#api-153) | F-13 |
-| taxes | GET | `/admin/taxes/{id}` | Staff session | taxes.read | [Inspect taxes](#api-154) | F-13 |
-| taxes | POST | `/admin/taxes` | Staff session | taxes.create | [Create taxes](#api-155) | F-13 |
-| taxes | PATCH | `/admin/taxes/{id}` | Staff session | taxes.update | [Edit taxes](#api-156) | F-13 |
-| banners | GET | `/banners` | No | Public | [Browse banners](#api-157) | F-14 |
-| banners | GET | `/admin/banners` | Staff session | banners.read | [List banners](#api-158) | F-14 |
-| banners | GET | `/admin/banners/{id}` | Staff session | banners.read | [Inspect banners](#api-159) | F-14 |
-| banners | POST | `/admin/banners` | Staff session | banners.create | [Create banners](#api-160) | F-14 |
-| banners | PATCH | `/admin/banners/{id}` | Staff session | banners.update | [Edit banners](#api-161) | F-14 |
-| lookbooks | GET | `/lookbooks` | No | Public | [Browse lookbooks](#api-162) | F-14 |
-| lookbooks | GET | `/lookbooks/{slug}` | No | Public | [Open lookbooks](#api-163) | F-14 |
-| lookbooks | GET | `/admin/lookbooks` | Staff session | lookbooks.read | [List lookbooks](#api-164) | F-14 |
-| lookbooks | GET | `/admin/lookbooks/{id}` | Staff session | lookbooks.read | [Inspect lookbooks](#api-165) | F-14 |
-| lookbooks | POST | `/admin/lookbooks` | Staff session | lookbooks.create | [Create lookbooks](#api-166) | F-14 |
-| lookbooks | PATCH | `/admin/lookbooks/{id}` | Staff session | lookbooks.update | [Edit lookbooks](#api-167) | F-14 |
-| media | GET | `/admin/media` | Staff session | media.read | [List media](#api-168) | F-14 |
-| media | GET | `/admin/media/{id}` | Staff session | media.read | [Inspect media](#api-169) | F-14 |
-| media | POST | `/admin/media` | Staff session | media.create | [Create media](#api-170) | F-14 |
-| reviews | GET | `/reviews` | No | Public | [Browse reviews](#api-171) | F-15 |
-| reviews | GET | `/admin/reviews` | Staff session | reviews.read | [List reviews](#api-172) | F-15 |
-| reviews | GET | `/admin/reviews/{id}` | Staff session | reviews.read | [Inspect reviews](#api-173) | F-15 |
-| audit | GET | `/admin/audit` | Staff session | audit.read | [List audit](#api-174) | F-18 |
-| audit | GET | `/admin/audit/{id}` | Staff session | audit.read | [Inspect audit](#api-175) | F-18 |
-| settings | GET | `/settings` | No | Public | [Browse settings](#api-176) | F-18 |
-| settings | GET | `/admin/settings` | Staff session | settings.read | [List settings](#api-177) | F-18 |
-| settings | GET | `/admin/settings/{id}` | Staff session | settings.read | [Inspect settings](#api-178) | F-18 |
-| settings | POST | `/admin/settings` | Staff session | settings.create | [Create settings](#api-179) | F-18 |
-| settings | PATCH | `/admin/settings/{id}` | Staff session | settings.update | [Edit settings](#api-180) | F-18 |
-| orders | POST | `/admin/orders/{id}/actions` | Staff session | orders.transition | [Advance orders](#api-181) | F-09 |
-| payments | POST | `/admin/payments/{id}/actions` | Staff session | payments.transition | [Advance payments](#api-182) | F-10 |
-| shipments | POST | `/admin/shipments/{id}/actions` | Staff session | shipments.transition | [Advance shipments](#api-183) | F-11 |
-| returns | POST | `/admin/returns/{id}/actions` | Staff session | returns.transition | [Advance returns](#api-184) | F-12 |
-| exchanges | POST | `/admin/exchanges/{id}/actions` | Staff session | exchanges.transition | [Advance exchanges](#api-185) | F-12 |
-| refunds | POST | `/admin/refunds/{id}/actions` | Staff session | refunds.transition | [Advance refunds](#api-186) | F-12 |
-| reviews | POST | `/admin/reviews/{id}/actions` | Staff session | reviews.transition | [Advance reviews](#api-187) | F-15 |
-| returns | GET | `/me/returns` | Session | Customer | [Read own returns](#api-188) | F-12 |
-| exchanges | GET | `/me/exchanges` | Session | Customer | [Read own exchanges](#api-189) | F-12 |
-| refunds | GET | `/me/refunds` | Session | Customer | [Read own refunds](#api-190) | F-12 |
-| reviews | GET | `/me/reviews` | Session | Customer | [Read own reviews](#api-191) | F-15 |
-| notifications | GET | `/me/notifications` | Session | Signed in | [Read own notifications](#api-192) | F-16 |
-| products | PATCH | `/admin/products/batch` | Staff session | products.update | [Bulk edit products](#api-193) | F-03 |
-| pricing | PATCH | `/admin/pricing/batch` | Staff session | pricing.update | [Bulk edit pricing](#api-194) | F-13 |
-| orders | GET | `/admin/orders/{id}/invoice` | Staff session | orders.read | [Print invoice](#api-195) | F-09 |
-| auth | POST | `/auth/resend` | No | Public | [Send a replacement link](#api-196) | F-01 |
-| shipping | POST | `/admin/shipments/{id}/sync` | Staff session | shipping.sync | [Refresh tracking](#api-197) | F-11 |
-| notifications | GET | `/admin/notifications` | Staff session | notifications.read | [List staff alerts](#api-198) | F-16 |
-| payments | GET | `/admin/settlements` | Staff session | payments.reconcile | [List collections](#api-199) | F-10 |
-| Web | GET | `/sitemap` | No | Public | [List localized public URLs](#api-200) | F-19 |
-| refunds | POST | `/admin/refunds` | Staff session | refunds.create | [Start paid cancellation refund](#api-201) | F-12 |
-| returns | POST | `/admin/returns` | Staff session | returns.create | [Record an assisted guest return](#api-202) | F-12 |
-| auth | GET | `/auth/csrf` | No | Public | [Issue initial browser proof](#api-203) | F-01 |
-| Admin | GET | `/auth/me` | Session | Signed in | [Resolve current account and effective grants](#api-204) | F-19 |
-| supplier-payables | GET | `/admin/supplier-payables` | Staff session | supplier-payables.read | [List supplier balances](#api-205) | F-05 |
-| supplier-payables | GET | `/admin/supplier-payables/entries` | Staff session | supplier-payables.read | [List payable and payment history](#api-206) | F-05 |
-| supplier-payables | POST | `/admin/supplier-payables/invoices` | Staff session | supplier-payables.invoice | [Record supplier invoice](#api-207) | F-05 |
-| supplier-payables | POST | `/admin/supplier-payables/payments` | Staff session | supplier-payables.pay | [Record verified supplier payment](#api-208) | F-05 |
-| purchase-returns | GET | `/admin/purchase-returns` | Staff session | purchase-returns.read | [Find supplier returns](#api-209) | F-05 |
-| purchase-returns | GET | `/admin/purchase-returns/{id}` | Staff session | purchase-returns.read | [Inspect supplier return](#api-210) | F-05 |
-| purchase-returns | POST | `/admin/purchase-returns` | Staff session | purchase-returns.create | [Request supplier return](#api-211) | F-05 |
-| purchase-returns | POST | `/admin/purchase-returns/{id}/actions` | Staff session | purchase-returns.transition | [Review or complete supplier return](#api-212) | F-05 |
-| quality-control | GET | `/admin/quality-control/inspections` | Staff session | quality-control.read | [List receipt inspections](#api-213) | F-06 |
-| quality-control | GET | `/admin/quality-control/inspections/{id}` | Staff session | quality-control.read | [Read inspection details](#api-214) | F-06 |
-| quality-control | POST | `/admin/quality-control/inspections` | Staff session | quality-control.inspect | [Start inspection](#api-215) | F-06 |
-| quality-control | POST | `/admin/quality-control/inspections/{id}/complete` | Staff session | quality-control.complete | [Record inspection result](#api-216) | F-06 |
-| inventory | GET | `/admin/inventory/damaged-stock` | Staff session | inventory.read | [List damaged stock](#api-217) | F-06 |
-| inventory | POST | `/admin/inventory/damaged-stock/actions` | Staff session | inventory.damage | [Record damaged stock or disposal](#api-218) | F-06 |
-| cart | GET | `/admin/abandoned-carts` | Staff session | cart.recovery.read | [List inactive baskets](#api-219) | F-07 |
-| cart | POST | `/admin/abandoned-carts/{id}/remind` | Staff session | cart.recovery.send | [Queue a recovery reminder](#api-220) | F-07 |
-| cart | POST | `/cart/recover` | Session or guest proof | Shopper | [Restore a recoverable cart](#api-221) | F-07 |
-| fraud-prevention | GET | `/admin/risk-rules` | Staff session | fraud-prevention.rules.read | [List risk rule versions](#api-222) | F-09 |
-| fraud-prevention | POST | `/admin/risk-rules` | Staff session | fraud-prevention.rules.update | [Create a rule version](#api-223) | F-09 |
-| fraud-prevention | PATCH | `/admin/risk-rules/{id}` | Staff session | fraud-prevention.rules.update | [Activate or retire a rule](#api-224) | F-09 |
-| fraud-prevention | GET | `/admin/risk-reviews` | Staff session | fraud-prevention.review | [List orders awaiting risk review](#api-225) | F-09 |
-| fraud-prevention | GET | `/admin/risk-reviews/{id}` | Staff session | fraud-prevention.review | [Read a risk assessment](#api-226) | F-09 |
-| fraud-prevention | POST | `/admin/risk-reviews/{id}/actions` | Staff session | fraud-prevention.decide | [Approve or reject a flagged order](#api-227) | F-09 |
-| payments | GET | `/admin/cod-settlements` | Staff session | payments.reconcile | [List courier settlement statements](#api-228) | F-10 |
-| payments | GET | `/admin/cod-settlements/{id}` | Staff session | payments.reconcile | [Inspect courier statement matching](#api-229) | F-10 |
-| payments | POST | `/admin/cod-settlements` | Staff session | payments.reconcile | [Record courier statement](#api-230) | F-10 |
-| payments | POST | `/admin/cod-settlements/{id}/reconcile` | Staff session | payments.reconcile | [Match courier statement](#api-231) | F-10 |
-| support | GET | `/me/support/tickets` | Session | Customer | [List own support tickets](#api-232) | F-12 |
-| support | POST | `/me/support/tickets` | Session | Customer | [Open support ticket](#api-233) | F-12 |
-| support | GET | `/me/support/tickets/{id}` | Session | Customer | [Read ticket conversation](#api-234) | F-12 |
-| support | POST | `/me/support/tickets/{id}/messages` | Session | Customer | [Reply to own ticket](#api-235) | F-12 |
-| support | GET | `/admin/support/tickets` | Staff session | support.read | [List staff ticket queue](#api-236) | F-12 |
-| support | GET | `/admin/support/tickets/{id}` | Staff session | support.read | [Read authorized conversation](#api-237) | F-12 |
-| support | POST | `/admin/support/tickets/{id}/messages` | Staff session | support.reply | [Reply as staff](#api-238) | F-12 |
-| support | PATCH | `/admin/support/tickets/{id}` | Staff session | support.assign | [Assign or change ticket state](#api-239) | F-12 |
-| privacy | GET | `/me/privacy` | Session | Customer | [Read current privacy preferences](#api-240) | F-02 |
-| privacy | PUT | `/me/privacy/consents/{purpose}` | Session | Customer | [Record consent preference](#api-241) | F-02 |
-| privacy | GET | `/me/privacy/data-requests` | Session | Customer | [List own personal data requests](#api-242) | F-02 |
-| privacy | POST | `/me/privacy/data-requests` | Session | Customer | [Request data access or deletion](#api-243) | F-02 |
-| privacy | GET | `/me/privacy/data-requests/{id}/download` | Session | Customer | [Download prepared personal data](#api-244) | F-02 |
-| privacy | GET | `/admin/consent-records` | Staff session | privacy.read | [Review consent records](#api-245) | F-02 |
-| privacy | GET | `/admin/privacy-requests` | Staff session | privacy.review | [List personal data requests](#api-246) | F-02 |
-| privacy | GET | `/admin/privacy-requests/{id}` | Staff session | privacy.review | [Review request details](#api-247) | F-02 |
-| privacy | POST | `/admin/privacy-requests/{id}/actions` | Staff session | privacy.resolve | [Resolve a verified request](#api-248) | F-02 |
-| health | GET | `/admin/backup-runs` | Staff session | backup.read | [List backup and restore verification results](#api-249) | F-18 |
-| finance | GET | `/admin/finance/overview` | Staff session | finance.read | [Review operational finance totals](#api-250) | F-20 |
-| finance | GET | `/admin/finance/cogs` | Staff session | finance.read | [Read cost of goods sold](#api-251) | F-20 |
-| finance | GET | `/admin/finance/inventory-valuation` | Staff session | finance.read | [Read inventory cost by condition](#api-252) | F-20 |
-| finance | GET | `/admin/finance/profit-loss` | Staff session | finance.read | [Read operating profit and loss](#api-253) | F-20 |
-| finance | GET | `/admin/finance/postings` | Staff session | finance.read | [List financial posting sources](#api-269) | F-20 |
-| finance | GET | `/admin/finance/events` | Staff session | finance.read | [Trace posted financial events](#api-254) | F-20 |
-| expenses | GET | `/admin/expense-categories` | Staff session | expenses.read | [List expense classifications](#api-255) | F-20 |
-| expenses | POST | `/admin/expense-categories` | Staff session | expenses.category | [Create expense category](#api-256) | F-20 |
-| expenses | PATCH | `/admin/expense-categories/{id}` | Staff session | expenses.category | [Edit expense classification](#api-257) | F-20 |
-| expenses | GET | `/admin/expenses` | Staff session | expenses.read | [List expense records](#api-258) | F-20 |
-| expenses | GET | `/admin/expenses/{id}` | Staff session | expenses.read | [Read expense detail](#api-259) | F-20 |
-| expenses | POST | `/admin/expenses` | Staff session | expenses.create | [Record draft expense](#api-260) | F-20 |
-| expenses | PATCH | `/admin/expenses/{id}` | Staff session | expenses.update | [Edit draft expense](#api-261) | F-20 |
-| expenses | POST | `/admin/expenses/{id}/actions` | Staff session | expenses.post | [Post or correct expense](#api-262) | F-20 |
-| quality-control | POST | `/admin/quality-control/inspections/{id}/cancel` | Staff session | quality-control.inspect | [Cancel incomplete inspection](#api-263) | F-06 |
-| supplier-payables | GET | `/admin/supplier-payables/invoices` | Staff session | supplier-payables.read | [List matched supplier invoices](#api-264) | F-05 |
-| finance | GET | `/admin/finance/expense-report` | Staff session | finance.read | [Summarize costs by expense category](#api-265) | F-20 |
+| Module            | Method | Path                                               | Auth                   | Role                              | Purpose                                                  | Feature ID |
+| ----------------- | ------ | -------------------------------------------------- | ---------------------- | --------------------------------- | -------------------------------------------------------- | ---------- |
+| auth              | POST   | `/auth/register`                                   | No                     | Public                            | [Register a customer](#api-001)                          | F-01       |
+| auth              | POST   | `/auth/verify`                                     | No                     | Public                            | [Verify email](#api-002)                                 | F-01       |
+| auth              | POST   | `/auth/login`                                      | No                     | Public                            | [Start customer session](#api-003)                       | F-01       |
+| auth              | POST   | `/auth/staff/login`                                | No                     | Public                            | [Start staff session](#api-004)                          | F-01       |
+| auth              | POST   | `/auth/refresh`                                    | Refresh cookie         | Refresh                           | [Rotate session proof](#api-005)                         | F-01       |
+| auth              | POST   | `/auth/logout`                                     | Session                | Signed in                         | [Revoke current session](#api-006)                       | F-01       |
+| auth              | POST   | `/auth/forgot-password`                            | No                     | Public                            | [Request password recovery](#api-007)                    | F-01       |
+| auth              | POST   | `/auth/reset-password`                             | No                     | Public                            | [Replace forgotten password](#api-008)                   | F-01       |
+| auth              | POST   | `/auth/password`                                   | Session                | Signed in                         | [Change password](#api-009)                              | F-01       |
+| auth              | GET    | `/auth/sessions`                                   | Session                | Signed in                         | [List personal sessions](#api-010)                       | F-01       |
+| auth              | DELETE | `/auth/sessions/{id}`                              | Session                | Signed in                         | [Revoke selected session](#api-011)                      | F-01       |
+| customers         | GET    | `/me`                                              | Session                | Customer                          | [Read own profile](#api-012)                             | F-02       |
+| customers         | PATCH  | `/me`                                              | Session                | Customer                          | [Update profile](#api-013)                               | F-02       |
+| addresses         | GET    | `/me/addresses`                                    | Session                | Customer                          | [List saved addresses](#api-014)                         | F-02       |
+| addresses         | POST   | `/me/addresses`                                    | Session                | Customer                          | [Save an address](#api-015)                              | F-02       |
+| addresses         | PATCH  | `/me/addresses/{id}`                               | Session                | Customer                          | [Change saved destination](#api-016)                     | F-02       |
+| addresses         | DELETE | `/me/addresses/{id}`                               | Session                | Customer                          | [Remove saved address](#api-017)                         | F-02       |
+| products          | GET    | `/products/{slug}`                                 | No                     | Public                            | [Show garment details](#api-018)                         | F-03       |
+| search            | GET    | `/search`                                          | No                     | Public                            | [Find visible garments](#api-019)                        | F-04       |
+| search            | GET    | `/search/suggestions`                              | No                     | Public                            | [Suggest matching names](#api-020)                       | F-04       |
+| inventory         | POST   | `/admin/inventory/adjustments`                     | Staff session          | inventory.adjust                  | [Record stock correction](#api-021)                      | F-06       |
+| inventory         | POST   | `/admin/inventory/transfers`                       | Staff session          | inventory.transfer                | [Move stock between sites](#api-022)                     | F-06       |
+| purchases         | POST   | `/admin/purchases/{id}/receipts`                   | Staff session          | purchases.receive                 | [Receive outstanding goods](#api-023)                    | F-05       |
+| cart              | GET    | `/cart`                                            | Session or guest proof | Shopper                           | [Read current basket](#api-024)                          | F-07       |
+| cart              | PUT    | `/cart/items/{id}`                                 | Session or guest proof | Shopper                           | [Set variant quantity](#api-025)                         | F-07       |
+| cart              | DELETE | `/cart/items/{id}`                                 | Session or guest proof | Shopper                           | [Remove a variant](#api-026)                             | F-07       |
+| cart              | POST   | `/cart/merge`                                      | Session                | Customer                          | [Merge guest basket](#api-027)                           | F-07       |
+| wishlist          | GET    | `/me/wishlist`                                     | Session                | Customer                          | [Read saved garments](#api-028)                          | F-07       |
+| wishlist          | PUT    | `/me/wishlist/{id}`                                | Session                | Customer                          | [Save a garment](#api-029)                               | F-07       |
+| wishlist          | DELETE | `/me/wishlist/{id}`                                | Session                | Customer                          | [Remove favorite](#api-030)                              | F-07       |
+| checkout          | POST   | `/checkout/quotes`                                 | Session or guest proof | Shopper                           | [Price current basket](#api-031)                         | F-08       |
+| orders            | POST   | `/orders`                                          | Session or guest proof | Shopper                           | [Place order and hold units](#api-032)                   | F-09       |
+| orders            | GET    | `/me/orders`                                       | Session                | Customer                          | [List order history](#api-033)                           | F-09       |
+| orders            | GET    | `/orders/{id}`                                     | Session or guest proof | Shopper                           | [Read receipt and timeline](#api-034)                    | F-09       |
+| orders            | POST   | `/orders/{id}/cancel`                              | Session or guest proof | Shopper                           | [Cancel before dispatch](#api-035)                       | F-09       |
+| orders            | GET    | `/orders/{id}/invoice`                             | Session or guest proof | Shopper                           | [Read invoice](#api-036)                                 | F-09       |
+| payments          | POST   | `/payments/init`                                   | Session or guest proof | Shopper                           | [Create gateway session](#api-037)                       | F-10       |
+| payments          | GET    | `/payments/{id}`                                   | Session or guest proof | Shopper                           | [Read verified payment status](#api-038)                 | F-10       |
+| payments          | POST   | `/payments/{provider}/callback`                    | Verified provider      | Provider                          | [Verify incoming payment](#api-039)                      | F-10       |
+| payments          | POST   | `/admin/payments/{id}/settlements`                 | Staff session          | payments.reconcile                | [Match COD or gateway funds](#api-040)                   | F-10       |
+| shipping          | POST   | `/shipping/{carrier}/callback`                     | Verified provider      | Provider                          | [Record tracking update](#api-041)                       | F-11       |
+| returns           | POST   | `/returns`                                         | Session                | Customer                          | [Request return](#api-042)                               | F-12       |
+| returns           | GET    | `/returns/eligibility/{lineId}`                    | Session                | Customer                          | [Read claimable return units](#api-042)                  | F-12       |
+| exchanges         | POST   | `/exchanges`                                       | Session                | Customer                          | [Request replacement](#api-043)                          | F-12       |
+| refunds           | POST   | `/refunds`                                         | Session                | Customer                          | [Request repayment](#api-044)                            | F-12       |
+| reviews           | POST   | `/reviews`                                         | Session                | Customer                          | [Submit buyer rating](#api-045)                          | F-15       |
+| reviews           | PATCH  | `/reviews/{id}`                                    | Session                | Customer                          | [Revise rating](#api-046)                                | F-15       |
+| notifications     | GET    | `/me/preferences`                                  | Session                | Customer                          | [Read channel preferences](#api-047)                     | F-16       |
+| notifications     | PATCH  | `/me/preferences`                                  | Session                | Customer                          | [Choose channels](#api-047)                              | F-16       |
+| notifications     | PUT    | `/me/notifications/{id}/read`                      | Session                | Signed in                         | [Mark notice read](#api-048)                             | F-16       |
+| analytics         | POST   | `/visits`                                          | No                     | Public                            | [Count a storefront visit](#api-049)                     | F-17       |
+| analytics         | GET    | `/admin/reports/sales`                             | Staff session          | analytics.read                    | [Read sales results](#api-270)                           | F-17       |
+| analytics         | GET    | `/admin/reports/conversion`                        | Staff session          | analytics.read                    | [Read visit conversion](#api-271)                        | F-17       |
+| analytics         | GET    | `/admin/reports/products`                          | Staff session          | analytics.read                    | [Read top-selling products](#api-272)                    | F-17       |
+| analytics         | GET    | `/admin/reports/customers`                         | Staff session          | analytics.read                    | [Read customer activity](#api-273)                       | F-17       |
+| health            | GET    | `/health`                                          | No                     | Public                            | [Check process](#api-051)                                | F-18       |
+| health            | GET    | `/health/ready`                                    | Service identity       | Monitor                           | [Check required dependencies](#api-052)                  | F-18       |
+| users             | GET    | `/admin/users`                                     | Staff session          | users.read                        | [List users](#api-053)                                   | F-01       |
+| users             | GET    | `/admin/users/{id}`                                | Staff session          | users.read                        | [Inspect users](#api-054)                                | F-01       |
+| users             | POST   | `/admin/users`                                     | Staff session          | users.create                      | [Create users](#api-055)                                 | F-01       |
+| users             | PATCH  | `/admin/users/{id}`                                | Staff session          | users.update                      | [Edit users](#api-056)                                   | F-01       |
+| roles             | GET    | `/admin/roles`                                     | Staff session          | roles.read                        | [List roles](#api-057)                                   | F-01       |
+| roles             | GET    | `/admin/roles/{id}`                                | Staff session          | roles.read                        | [Inspect roles](#api-058)                                | F-01       |
+| roles             | POST   | `/admin/roles`                                     | Staff session          | roles.create                      | [Create roles](#api-059)                                 | F-01       |
+| roles             | PATCH  | `/admin/roles/{id}`                                | Staff session          | roles.update                      | [Edit roles](#api-060)                                   | F-01       |
+| permissions       | GET    | `/admin/permissions`                               | Staff session          | permissions.read                  | [List permissions](#api-061)                             | F-01       |
+| permissions       | GET    | `/admin/permissions/{id}`                          | Staff session          | permissions.read                  | [Inspect permissions](#api-062)                          | F-01       |
+| permissions       | PATCH  | `/admin/permissions/{id}`                          | Staff session          | permissions.update                | [Edit permissions](#api-063)                             | F-01       |
+| customers         | GET    | `/admin/customers`                                 | Staff session          | customers.read                    | [List customers](#api-064)                               | F-02       |
+| customers         | GET    | `/admin/customers/{id}`                            | Staff session          | customers.read                    | [Inspect customers](#api-065)                            | F-02       |
+| customers         | PATCH  | `/admin/customers/{id}`                            | Staff session          | customers.update                  | [Edit customers](#api-066)                               | F-02       |
+| locations         | GET    | `/locations`                                       | No                     | Public                            | [Browse locations](#api-067)                             | F-02       |
+| locations         | GET    | `/admin/locations`                                 | Staff session          | locations.read                    | [List locations](#api-068)                               | F-02       |
+| locations         | GET    | `/admin/locations/{id}`                            | Staff session          | locations.read                    | [Inspect locations](#api-069)                            | F-02       |
+| locations         | POST   | `/admin/locations`                                 | Staff session          | locations.create                  | [Create locations](#api-070)                             | F-02       |
+| locations         | PATCH  | `/admin/locations/{id}`                            | Staff session          | locations.update                  | [Edit locations](#api-071)                               | F-02       |
+| products          | GET    | `/products`                                        | No                     | Public                            | [Browse products](#api-072)                              | F-03       |
+| products          | GET    | `/admin/products`                                  | Staff session          | products.read                     | [List products](#api-073)                                | F-03       |
+| products          | GET    | `/admin/products/{id}`                             | Staff session          | products.read                     | [Inspect products](#api-074)                             | F-03       |
+| products          | POST   | `/admin/products`                                  | Staff session          | products.create                   | [Create products](#api-075)                              | F-03       |
+| products          | PATCH  | `/admin/products/{id}`                             | Staff session          | products.update                   | [Edit products](#api-076)                                | F-03       |
+| variants          | GET    | `/admin/variants`                                  | Staff session          | variants.read                     | [List variants](#api-077)                                | F-03       |
+| variants          | GET    | `/admin/variants/{id}`                             | Staff session          | variants.read                     | [Inspect variants](#api-078)                             | F-03       |
+| variants          | POST   | `/admin/variants`                                  | Staff session          | variants.create                   | [Create variants](#api-079)                              | F-03       |
+| variants          | PATCH  | `/admin/variants/{id}`                             | Staff session          | variants.update                   | [Edit variants](#api-080)                                | F-03       |
+| categories        | GET    | `/categories`                                      | No                     | Public                            | [Browse categories](#api-081)                            | F-03       |
+| categories        | GET    | `/categories/{slug}`                               | No                     | Public                            | [Open categories](#api-082)                              | F-03       |
+| categories        | GET    | `/admin/categories`                                | Staff session          | categories.read                   | [List categories](#api-083)                              | F-03       |
+| categories        | GET    | `/admin/categories/{id}`                           | Staff session          | categories.read                   | [Inspect categories](#api-084)                           | F-03       |
+| categories        | POST   | `/admin/categories`                                | Staff session          | categories.create                 | [Create categories](#api-085)                            | F-03       |
+| categories        | PATCH  | `/admin/categories/{id}`                           | Staff session          | categories.update                 | [Edit categories](#api-086)                              | F-03       |
+| attributes        | GET    | `/admin/attributes`                                | Staff session          | attributes.read                   | [List attributes](#api-087)                              | F-03       |
+| attributes        | GET    | `/admin/attributes/{id}`                           | Staff session          | attributes.read                   | [Inspect attributes](#api-088)                           | F-03       |
+| attributes        | POST   | `/admin/attributes`                                | Staff session          | attributes.create                 | [Create attributes](#api-089)                            | F-03       |
+| attributes        | PATCH  | `/admin/attributes/{id}`                           | Staff session          | attributes.update                 | [Edit attributes](#api-090)                              | F-03       |
+| collections       | GET    | `/collections`                                     | No                     | Public                            | [Browse collections](#api-091)                           | F-03       |
+| collections       | GET    | `/collections/{slug}`                              | No                     | Public                            | [Open collections](#api-092)                             | F-03       |
+| collections       | GET    | `/admin/collections`                               | Staff session          | collections.read                  | [List collections](#api-093)                             | F-03       |
+| collections       | GET    | `/admin/collections/{id}`                          | Staff session          | collections.read                  | [Inspect collections](#api-094)                          | F-03       |
+| collections       | POST   | `/admin/collections`                               | Staff session          | collections.create                | [Create collections](#api-095)                           | F-03       |
+| collections       | PATCH  | `/admin/collections/{id}`                          | Staff session          | collections.update                | [Edit collections](#api-096)                             | F-03       |
+| size-guides       | GET    | `/size-guides`                                     | No                     | Public                            | [Browse size-guides](#api-097)                           | F-03       |
+| size-guides       | GET    | `/admin/size-guides`                               | Staff session          | size-guides.read                  | [List size-guides](#api-098)                             | F-03       |
+| size-guides       | GET    | `/admin/size-guides/{id}`                          | Staff session          | size-guides.read                  | [Inspect size-guides](#api-099)                          | F-03       |
+| size-guides       | POST   | `/admin/size-guides`                               | Staff session          | size-guides.create                | [Create size-guides](#api-100)                           | F-03       |
+| size-guides       | PATCH  | `/admin/size-guides/{id}`                          | Staff session          | size-guides.update                | [Edit size-guides](#api-101)                             | F-03       |
+| suppliers         | GET    | `/admin/suppliers`                                 | Staff session          | suppliers.read                    | [List suppliers](#api-102)                               | F-05       |
+| suppliers         | GET    | `/admin/suppliers/{id}`                            | Staff session          | suppliers.read                    | [Inspect suppliers](#api-103)                            | F-05       |
+| suppliers         | POST   | `/admin/suppliers`                                 | Staff session          | suppliers.create                  | [Create suppliers](#api-104)                             | F-05       |
+| suppliers         | PATCH  | `/admin/suppliers/{id}`                            | Staff session          | suppliers.update                  | [Edit suppliers](#api-105)                               | F-05       |
+| suppliers         | GET    | `/admin/suppliers/{id}/purchases`                  | Staff session          | suppliers.read and purchases.read | [List supplier purchase history](#api-266)               | F-05       |
+| purchases         | GET    | `/admin/purchases`                                 | Staff session          | purchases.read                    | [List purchases](#api-106)                               | F-05       |
+| purchases         | GET    | `/admin/purchases/{id}`                            | Staff session          | purchases.read                    | [Inspect purchases](#api-107)                            | F-05       |
+| purchases         | POST   | `/admin/purchases`                                 | Staff session          | purchases.create                  | [Create purchases](#api-108)                             | F-05       |
+| purchases         | PATCH  | `/admin/purchases/{id}`                            | Staff session          | purchases.update                  | [Edit purchases](#api-109)                               | F-05       |
+| purchases         | POST   | `/admin/purchases/{id}/confirm`                    | Staff session          | purchases.confirm                 | [Confirm a purchase draft](#api-267)                     | F-05       |
+| inventory         | GET    | `/admin/inventory`                                 | Staff session          | inventory.read                    | [List inventory](#api-110)                               | F-06       |
+| inventory         | GET    | `/admin/inventory/alerts`                          | Staff session          | inventory.read                    | [List threshold alerts](#api-268)                        | F-06       |
+| inventory         | GET    | `/admin/inventory/{id}`                            | Staff session          | inventory.read                    | [Inspect inventory](#api-111)                            | F-06       |
+| inventory         | PATCH  | `/admin/inventory/{id}`                            | Staff session          | inventory.update                  | [Edit inventory](#api-112)                               | F-06       |
+| warehouses        | GET    | `/admin/warehouses`                                | Staff session          | warehouses.read                   | [List warehouses](#api-113)                              | F-06       |
+| warehouses        | GET    | `/admin/warehouses/{id}`                           | Staff session          | warehouses.read                   | [Inspect warehouses](#api-114)                           | F-06       |
+| warehouses        | POST   | `/admin/warehouses`                                | Staff session          | warehouses.create                 | [Create warehouses](#api-115)                            | F-06       |
+| warehouses        | PATCH  | `/admin/warehouses/{id}`                           | Staff session          | warehouses.update                 | [Edit warehouses](#api-116)                              | F-06       |
+| movements         | GET    | `/admin/movements`                                 | Staff session          | movements.read                    | [List movements](#api-117)                               | F-06       |
+| movements         | GET    | `/admin/movements/{id}`                            | Staff session          | movements.read                    | [Inspect movements](#api-118)                            | F-06       |
+| orders            | GET    | `/admin/orders`                                    | Staff session          | orders.read                       | [List orders](#api-119)                                  | F-09       |
+| orders            | GET    | `/admin/orders/{id}`                               | Staff session          | orders.read                       | [Inspect orders](#api-120)                               | F-09       |
+| payments          | GET    | `/admin/payments`                                  | Staff session          | payments.read                     | [List payments](#api-121)                                | F-10       |
+| payments          | GET    | `/admin/payments/{id}`                             | Staff session          | payments.read                     | [Inspect payments](#api-122)                             | F-10       |
+| shipping-methods  | GET    | `/shipping-methods`                                | No                     | Public                            | [Browse shipping-methods](#api-123)                      | F-11       |
+| shipping-methods  | GET    | `/admin/shipping-methods`                          | Staff session          | shipping-methods.read             | [List shipping-methods](#api-124)                        | F-11       |
+| shipping-methods  | GET    | `/admin/shipping-methods/{id}`                     | Staff session          | shipping-methods.read             | [Inspect shipping-methods](#api-125)                     | F-11       |
+| shipping-methods  | POST   | `/admin/shipping-methods`                          | Staff session          | shipping-methods.create           | [Create shipping-methods](#api-126)                      | F-11       |
+| shipping-methods  | PATCH  | `/admin/shipping-methods/{id}`                     | Staff session          | shipping-methods.update           | [Edit shipping-methods](#api-127)                        | F-11       |
+| zones             | GET    | `/admin/zones`                                     | Staff session          | zones.read                        | [List zones](#api-128)                                   | F-11       |
+| zones             | GET    | `/admin/zones/{id}`                                | Staff session          | zones.read                        | [Inspect zones](#api-129)                                | F-11       |
+| zones             | POST   | `/admin/zones`                                     | Staff session          | zones.create                      | [Create zones](#api-130)                                 | F-11       |
+| zones             | PATCH  | `/admin/zones/{id}`                                | Staff session          | zones.update                      | [Edit zones](#api-131)                                   | F-11       |
+| shipments         | GET    | `/admin/shipments`                                 | Staff session          | shipments.read                    | [List shipments](#api-132)                               | F-11       |
+| shipments         | GET    | `/admin/shipments/{id}`                            | Staff session          | shipments.read                    | [Inspect shipments](#api-133)                            | F-11       |
+| shipments         | POST   | `/admin/shipments`                                 | Staff session          | shipments.create                  | [Create shipments](#api-134)                             | F-11       |
+| returns           | GET    | `/admin/returns`                                   | Staff session          | returns.read                      | [List returns](#api-135)                                 | F-12       |
+| returns           | GET    | `/admin/returns/{id}`                              | Staff session          | returns.read                      | [Inspect returns](#api-136)                              | F-12       |
+| exchanges         | GET    | `/admin/exchanges`                                 | Staff session          | exchanges.read                    | [List exchanges](#api-137)                               | F-12       |
+| exchanges         | GET    | `/admin/exchanges/{id}`                            | Staff session          | exchanges.read                    | [Inspect exchanges](#api-138)                            | F-12       |
+| refunds           | GET    | `/admin/refunds`                                   | Staff session          | refunds.read                      | [List refunds](#api-139)                                 | F-12       |
+| refunds           | GET    | `/admin/refunds/{id}`                              | Staff session          | refunds.read                      | [Inspect refunds](#api-140)                              | F-12       |
+| pricing           | GET    | `/admin/pricing`                                   | Staff session          | pricing.read                      | [List pricing](#api-141)                                 | F-13       |
+| pricing           | GET    | `/admin/pricing/{id}`                              | Staff session          | pricing.read                      | [Inspect pricing](#api-142)                              | F-13       |
+| pricing           | POST   | `/admin/pricing`                                   | Staff session          | pricing.create                    | [Create pricing](#api-143)                               | F-13       |
+| pricing           | PATCH  | `/admin/pricing/{id}`                              | Staff session          | pricing.update                    | [Edit pricing](#api-144)                                 | F-13       |
+| coupons           | GET    | `/admin/coupons`                                   | Staff session          | coupons.read                      | [List coupons](#api-145)                                 | F-13       |
+| coupons           | GET    | `/admin/coupons/{id}`                              | Staff session          | coupons.read                      | [Inspect coupons](#api-146)                              | F-13       |
+| coupons           | POST   | `/admin/coupons`                                   | Staff session          | coupons.create                    | [Create coupons](#api-147)                               | F-13       |
+| coupons           | PATCH  | `/admin/coupons/{id}`                              | Staff session          | coupons.update                    | [Edit coupons](#api-148)                                 | F-13       |
+| promotions        | GET    | `/admin/promotions`                                | Staff session          | promotions.read                   | [List promotions](#api-149)                              | F-13       |
+| promotions        | GET    | `/admin/promotions/{id}`                           | Staff session          | promotions.read                   | [Inspect promotions](#api-150)                           | F-13       |
+| promotions        | POST   | `/admin/promotions`                                | Staff session          | promotions.create                 | [Create promotions](#api-151)                            | F-13       |
+| promotions        | PATCH  | `/admin/promotions/{id}`                           | Staff session          | promotions.update                 | [Edit promotions](#api-152)                              | F-13       |
+| taxes             | GET    | `/admin/taxes`                                     | Staff session          | taxes.read                        | [List taxes](#api-153)                                   | F-13       |
+| taxes             | GET    | `/admin/taxes/{id}`                                | Staff session          | taxes.read                        | [Inspect taxes](#api-154)                                | F-13       |
+| taxes             | POST   | `/admin/taxes`                                     | Staff session          | taxes.create                      | [Create taxes](#api-155)                                 | F-13       |
+| taxes             | PATCH  | `/admin/taxes/{id}`                                | Staff session          | taxes.update                      | [Edit taxes](#api-156)                                   | F-13       |
+| banners           | GET    | `/banners`                                         | No                     | Public                            | [Browse banners](#api-157)                               | F-14       |
+| banners           | GET    | `/admin/banners`                                   | Staff session          | banners.read                      | [List banners](#api-158)                                 | F-14       |
+| banners           | GET    | `/admin/banners/{id}`                              | Staff session          | banners.read                      | [Inspect banners](#api-159)                              | F-14       |
+| banners           | POST   | `/admin/banners`                                   | Staff session          | banners.create                    | [Create banners](#api-160)                               | F-14       |
+| banners           | PATCH  | `/admin/banners/{id}`                              | Staff session          | banners.update                    | [Edit banners](#api-161)                                 | F-14       |
+| lookbooks         | GET    | `/lookbooks`                                       | No                     | Public                            | [Browse lookbooks](#api-162)                             | F-14       |
+| lookbooks         | GET    | `/lookbooks/{reference}`                           | No                     | Public                            | [Open lookbooks](#api-163)                               | F-14       |
+| lookbooks         | GET    | `/admin/lookbooks`                                 | Staff session          | lookbooks.read                    | [List lookbooks](#api-164)                               | F-14       |
+| lookbooks         | GET    | `/admin/lookbooks/{id}`                            | Staff session          | lookbooks.read                    | [Inspect lookbooks](#api-165)                            | F-14       |
+| lookbooks         | POST   | `/admin/lookbooks`                                 | Staff session          | lookbooks.create                  | [Create lookbooks](#api-166)                             | F-14       |
+| lookbooks         | PATCH  | `/admin/lookbooks/{id}`                            | Staff session          | lookbooks.update                  | [Edit lookbooks](#api-167)                               | F-14       |
+| media             | GET    | `/admin/media`                                     | Staff session          | media.read                        | [List media](#api-168)                                   | F-14       |
+| media             | GET    | `/admin/media/{id}`                                | Staff session          | media.read                        | [Inspect media](#api-169)                                | F-14       |
+| media             | POST   | `/admin/media`                                     | Staff session          | media.create                      | [Create media](#api-170)                                 | F-14       |
+| reviews           | GET    | `/reviews`                                         | No                     | Public                            | [Browse reviews](#api-171)                               | F-15       |
+| reviews           | GET    | `/admin/reviews`                                   | Staff session          | reviews.read                      | [List reviews](#api-172)                                 | F-15       |
+| reviews           | GET    | `/admin/reviews/{id}`                              | Staff session          | reviews.read                      | [Inspect reviews](#api-173)                              | F-15       |
+| audit             | GET    | `/admin/audit`                                     | Staff session          | audit.read                        | [List audit](#api-174)                                   | F-18       |
+| audit             | GET    | `/admin/audit/{id}`                                | Staff session          | audit.read                        | [Inspect audit](#api-175)                                | F-18       |
+| settings          | GET    | `/settings`                                        | No                     | Public                            | [Browse settings](#api-176)                              | F-18       |
+| settings          | GET    | `/admin/settings`                                  | Staff session          | settings.read                     | [List settings](#api-177)                                | F-18       |
+| settings          | GET    | `/admin/settings/{id}`                             | Staff session          | settings.read                     | [Inspect settings](#api-178)                             | F-18       |
+| settings          | POST   | `/admin/settings`                                  | Staff session          | settings.create                   | [Create settings](#api-179)                              | F-18       |
+| settings          | PATCH  | `/admin/settings/{id}`                             | Staff session          | settings.update                   | [Edit settings](#api-180)                                | F-18       |
+| orders            | POST   | `/admin/orders/{id}/actions`                       | Staff session          | orders.transition                 | [Advance orders](#api-181)                               | F-09       |
+| payments          | POST   | `/admin/payments/{id}/actions`                     | Staff session          | payments.transition               | [Advance payments](#api-182)                             | F-10       |
+| shipments         | POST   | `/admin/shipments/{id}/actions`                    | Staff session          | shipments.transition              | [Advance shipments](#api-183)                            | F-11       |
+| returns           | POST   | `/admin/returns/{id}/actions`                      | Staff session          | returns.transition                | [Advance returns](#api-184)                              | F-12       |
+| exchanges         | POST   | `/admin/exchanges/{id}/actions`                    | Staff session          | exchanges.transition              | [Advance exchanges](#api-185)                            | F-12       |
+| refunds           | POST   | `/admin/refunds/{id}/actions`                      | Staff session          | refunds.transition                | [Advance refunds](#api-186)                              | F-12       |
+| reviews           | POST   | `/admin/reviews/{id}/actions`                      | Staff session          | reviews.transition                | [Advance reviews](#api-187)                              | F-15       |
+| returns           | GET    | `/me/returns`                                      | Session                | Customer                          | [Read own returns](#api-188)                             | F-12       |
+| exchanges         | GET    | `/me/exchanges`                                    | Session                | Customer                          | [Read own exchanges](#api-189)                           | F-12       |
+| refunds           | GET    | `/me/refunds`                                      | Session                | Customer                          | [Read own refunds](#api-190)                             | F-12       |
+| reviews           | GET    | `/me/reviews`                                      | Session                | Customer                          | [Read own reviews](#api-191)                             | F-15       |
+| notifications     | GET    | `/me/notifications`                                | Session                | Signed in                         | [Read own notifications](#api-192)                       | F-16       |
+| products          | PATCH  | `/admin/products/batch`                            | Staff session          | products.update                   | [Bulk edit products](#api-193)                           | F-03       |
+| pricing           | PATCH  | `/admin/pricing/batch`                             | Staff session          | pricing.update                    | [Bulk edit pricing](#api-194)                            | F-13       |
+| orders            | GET    | `/admin/orders/{id}/invoice`                       | Staff session          | orders.read                       | [Print invoice](#api-195)                                | F-09       |
+| auth              | POST   | `/auth/resend`                                     | No                     | Public                            | [Send a replacement link](#api-196)                      | F-01       |
+| shipping          | POST   | `/admin/shipments/{id}/sync`                       | Staff session          | shipping.sync                     | [Refresh tracking](#api-197)                             | F-11       |
+| notifications     | GET    | `/admin/notifications`                             | Staff session          | notifications.read                | [List staff alerts](#api-198)                            | F-16       |
+| payments          | GET    | `/admin/settlements`                               | Staff session          | payments.reconcile                | [List collections](#api-199)                             | F-10       |
+| Web               | GET    | `/sitemap`                                         | No                     | Public                            | [List localized public URLs](#api-200)                   | F-19       |
+| refunds           | POST   | `/admin/refunds`                                   | Staff session          | refunds.create                    | [Start paid cancellation refund](#api-201)               | F-12       |
+| returns           | POST   | `/admin/returns`                                   | Staff session          | returns.create                    | [Record an assisted guest return](#api-202)              | F-12       |
+| auth              | GET    | `/auth/csrf`                                       | No                     | Public                            | [Issue initial browser proof](#api-203)                  | F-01       |
+| Admin             | GET    | `/auth/me`                                         | Session                | Signed in                         | [Resolve current account and effective grants](#api-204) | F-19       |
+| supplier-payables | GET    | `/admin/supplier-payables`                         | Staff session          | supplier-payables.read            | [List supplier balances](#api-205)                       | F-05       |
+| supplier-payables | GET    | `/admin/supplier-payables/entries`                 | Staff session          | supplier-payables.read            | [List payable and payment history](#api-206)             | F-05       |
+| supplier-payables | POST   | `/admin/supplier-payables/invoices`                | Staff session          | supplier-payables.invoice         | [Record supplier invoice](#api-207)                      | F-05       |
+| supplier-payables | POST   | `/admin/supplier-payables/payments`                | Staff session          | supplier-payables.pay             | [Record verified supplier payment](#api-208)             | F-05       |
+| purchase-returns  | GET    | `/admin/purchase-returns`                          | Staff session          | purchase-returns.read             | [Find supplier returns](#api-209)                        | F-05       |
+| purchase-returns  | GET    | `/admin/purchase-returns/{id}`                     | Staff session          | purchase-returns.read             | [Inspect supplier return](#api-210)                      | F-05       |
+| purchase-returns  | POST   | `/admin/purchase-returns`                          | Staff session          | purchase-returns.create           | [Request supplier return](#api-211)                      | F-05       |
+| purchase-returns  | POST   | `/admin/purchase-returns/{id}/actions`             | Staff session          | purchase-returns.transition       | [Review or complete supplier return](#api-212)           | F-05       |
+| quality-control   | GET    | `/admin/quality-control/inspections`               | Staff session          | quality-control.read              | [List receipt inspections](#api-213)                     | F-06       |
+| quality-control   | GET    | `/admin/quality-control/inspections/{id}`          | Staff session          | quality-control.read              | [Read inspection details](#api-214)                      | F-06       |
+| quality-control   | POST   | `/admin/quality-control/inspections`               | Staff session          | quality-control.inspect           | [Start inspection](#api-215)                             | F-06       |
+| quality-control   | POST   | `/admin/quality-control/inspections/{id}/complete` | Staff session          | quality-control.complete          | [Record inspection result](#api-216)                     | F-06       |
+| inventory         | GET    | `/admin/inventory/damaged-stock`                   | Staff session          | inventory.read                    | [List damaged stock](#api-217)                           | F-06       |
+| inventory         | POST   | `/admin/inventory/damaged-stock/actions`           | Staff session          | inventory.damage                  | [Record damaged stock or disposal](#api-218)             | F-06       |
+| cart              | GET    | `/admin/abandoned-carts`                           | Staff session          | cart.recovery.read                | [List inactive baskets](#api-219)                        | F-07       |
+| cart              | POST   | `/admin/abandoned-carts/{id}/remind`               | Staff session          | cart.recovery.send                | [Queue a recovery reminder](#api-220)                    | F-07       |
+| cart              | POST   | `/cart/recover`                                    | Session or guest proof | Shopper                           | [Restore a recoverable cart](#api-221)                   | F-07       |
+| fraud-prevention  | GET    | `/admin/risk-rules`                                | Staff session          | fraud-prevention.rules.read       | [List risk rule versions](#api-222)                      | F-09       |
+| fraud-prevention  | POST   | `/admin/risk-rules`                                | Staff session          | fraud-prevention.rules.update     | [Create a rule version](#api-223)                        | F-09       |
+| fraud-prevention  | PATCH  | `/admin/risk-rules/{id}`                           | Staff session          | fraud-prevention.rules.update     | [Activate or retire a rule](#api-224)                    | F-09       |
+| fraud-prevention  | GET    | `/admin/risk-reviews`                              | Staff session          | fraud-prevention.review           | [List orders awaiting risk review](#api-225)             | F-09       |
+| fraud-prevention  | GET    | `/admin/risk-reviews/{id}`                         | Staff session          | fraud-prevention.review           | [Read a risk assessment](#api-226)                       | F-09       |
+| fraud-prevention  | POST   | `/admin/risk-reviews/{id}/actions`                 | Staff session          | fraud-prevention.decide           | [Approve or reject a flagged order](#api-227)            | F-09       |
+| payments          | GET    | `/admin/cod-settlements`                           | Staff session          | payments.reconcile                | [List courier settlement statements](#api-228)           | F-10       |
+| payments          | GET    | `/admin/cod-settlements/{id}`                      | Staff session          | payments.reconcile                | [Inspect courier statement matching](#api-229)           | F-10       |
+| payments          | POST   | `/admin/cod-settlements`                           | Staff session          | payments.reconcile                | [Record courier statement](#api-230)                     | F-10       |
+| payments          | POST   | `/admin/cod-settlements/{id}/reconcile`            | Staff session          | payments.reconcile                | [Match courier statement](#api-231)                      | F-10       |
+| support           | GET    | `/me/support/tickets`                              | Session                | Customer                          | [List own support tickets](#api-232)                     | F-12       |
+| support           | POST   | `/me/support/tickets`                              | Session                | Customer                          | [Open support ticket](#api-233)                          | F-12       |
+| support           | GET    | `/me/support/tickets/{id}`                         | Session                | Customer                          | [Read ticket conversation](#api-234)                     | F-12       |
+| support           | POST   | `/me/support/tickets/{id}/messages`                | Session                | Customer                          | [Reply to own ticket](#api-235)                          | F-12       |
+| support           | GET    | `/admin/support/tickets`                           | Staff session          | support.read                      | [List staff ticket queue](#api-236)                      | F-12       |
+| support           | GET    | `/admin/support/tickets/{id}`                      | Staff session          | support.read                      | [Read authorized conversation](#api-237)                 | F-12       |
+| support           | POST   | `/admin/support/tickets/{id}/messages`             | Staff session          | support.reply                     | [Reply as staff](#api-238)                               | F-12       |
+| support           | PATCH  | `/admin/support/tickets/{id}`                      | Staff session          | support.assign                    | [Assign or change ticket state](#api-239)                | F-12       |
+| privacy           | GET    | `/me/privacy`                                      | Session                | Customer                          | [Read current privacy preferences](#api-240)             | F-02       |
+| privacy           | PUT    | `/me/privacy/consents/{purpose}`                   | Session                | Customer                          | [Record consent preference](#api-241)                    | F-02       |
+| privacy           | GET    | `/me/privacy/data-requests`                        | Session                | Customer                          | [List own personal data requests](#api-242)              | F-02       |
+| privacy           | POST   | `/me/privacy/data-requests`                        | Session                | Customer                          | [Request data access or deletion](#api-243)              | F-02       |
+| privacy           | GET    | `/me/privacy/data-requests/{id}/download`          | Session                | Customer                          | [Download prepared personal data](#api-244)              | F-02       |
+| privacy           | GET    | `/me/privacy/data-requests/{id}/export`            | Session                | Customer                          | [Export scoped personal data](#api-274)                  | F-02       |
+| privacy           | GET    | `/admin/consent-records`                           | Staff session          | privacy.read                      | [Review consent records](#api-245)                       | F-02       |
+| privacy           | GET    | `/admin/privacy-requests`                          | Staff session          | privacy.review                    | [List personal data requests](#api-246)                  | F-02       |
+| privacy           | GET    | `/admin/privacy-requests/{id}`                     | Staff session          | privacy.review                    | [Review request details](#api-247)                       | F-02       |
+| privacy           | POST   | `/admin/privacy-requests/{id}/actions`             | Staff session          | privacy.resolve                   | [Resolve a verified request](#api-248)                   | F-02       |
+| health            | GET    | `/admin/backup-runs`                               | Staff session          | backup.read                       | [List backup and restore verification results](#api-249) | F-18       |
+| finance           | GET    | `/admin/finance/overview`                          | Staff session          | finance.read                      | [Review operational finance totals](#api-250)            | F-20       |
+| finance           | GET    | `/admin/finance/cogs`                              | Staff session          | finance.read                      | [Read cost of goods sold](#api-251)                      | F-20       |
+| finance           | GET    | `/admin/finance/inventory-valuation`               | Staff session          | finance.read                      | [Read inventory cost by condition](#api-252)             | F-20       |
+| finance           | GET    | `/admin/finance/profit-loss`                       | Staff session          | finance.read                      | [Read operating profit and loss](#api-253)               | F-20       |
+| finance           | GET    | `/admin/finance/postings`                          | Staff session          | finance.read                      | [List financial posting sources](#api-269)               | F-20       |
+| finance           | GET    | `/admin/finance/events`                            | Staff session          | finance.read                      | [Trace posted financial events](#api-254)                | F-20       |
+| expenses          | GET    | `/admin/expense-categories`                        | Staff session          | expenses.read                     | [List expense classifications](#api-255)                 | F-20       |
+| expenses          | POST   | `/admin/expense-categories`                        | Staff session          | expenses.category                 | [Create expense category](#api-256)                      | F-20       |
+| expenses          | PATCH  | `/admin/expense-categories/{id}`                   | Staff session          | expenses.category                 | [Edit expense classification](#api-257)                  | F-20       |
+| expenses          | GET    | `/admin/expenses`                                  | Staff session          | expenses.read                     | [List expense records](#api-258)                         | F-20       |
+| expenses          | GET    | `/admin/expenses/{id}`                             | Staff session          | expenses.read                     | [Read expense detail](#api-259)                          | F-20       |
+| expenses          | POST   | `/admin/expenses`                                  | Staff session          | expenses.create                   | [Record draft expense](#api-260)                         | F-20       |
+| expenses          | PATCH  | `/admin/expenses/{id}`                             | Staff session          | expenses.update                   | [Edit draft expense](#api-261)                           | F-20       |
+| expenses          | POST   | `/admin/expenses/{id}/actions`                     | Staff session          | expenses.post                     | [Post or correct expense](#api-262)                      | F-20       |
+| quality-control   | POST   | `/admin/quality-control/inspections/{id}/cancel`   | Staff session          | quality-control.inspect           | [Cancel incomplete inspection](#api-263)                 | F-06       |
+| supplier-payables | GET    | `/admin/supplier-payables/invoices`                | Staff session          | supplier-payables.read            | [List matched supplier invoices](#api-264)               | F-05       |
+| finance           | GET    | `/admin/finance/expense-report`                    | Staff session          | finance.read                      | [Summarize costs by expense category](#api-265)          | F-20       |
 
 ## 4. Endpoint Detail
 
@@ -323,6 +327,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "email": "buyer@example.com",
@@ -333,6 +338,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -345,12 +351,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Origin is not the configured customer origin |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
-| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
+| Status | Code                | Message                        | When                                          |
+| ------ | ------------------- | ------------------------------ | --------------------------------------------- |
+| 400    | INVALID_INPUT       | Check request fields           | Malformed parameter or payload                |
+| 403    | ACCESS_DENIED       | Access denied                  | Origin is not the configured customer origin  |
+| 429    | RATE_LIMITED        | Retry later                    | Attempt budget exhausted                      |
+| 503    | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
 
 ### API-002
 
@@ -361,6 +367,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "token": "synthetic-proof"
@@ -368,6 +375,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -380,12 +388,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Origin is not the configured customer origin |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
-| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
+| Status | Code                | Message                        | When                                          |
+| ------ | ------------------- | ------------------------------ | --------------------------------------------- |
+| 400    | INVALID_INPUT       | Check request fields           | Malformed parameter or payload                |
+| 403    | ACCESS_DENIED       | Access denied                  | Origin is not the configured customer origin  |
+| 429    | RATE_LIMITED        | Retry later                    | Attempt budget exhausted                      |
+| 503    | SERVICE_UNAVAILABLE | Account service is unavailable | The API has no database connection configured |
 
 ### API-003
 
@@ -396,6 +404,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "email": "buyer@example.com",
@@ -404,6 +413,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -416,12 +426,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
-| 403 | ACCESS_DENIED | Access denied | Untrusted origin or missing browser proof |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code            | Message              | When                                      |
+| ------ | --------------- | -------------------- | ----------------------------------------- |
+| 400    | INVALID_INPUT   | Check request fields | Malformed parameter or payload            |
+| 401    | UNAUTHENTICATED | Sign in again        | Credentials rejected or expired           |
+| 403    | ACCESS_DENIED   | Access denied        | Untrusted origin or missing browser proof |
+| 429    | RATE_LIMITED    | Retry later          | Attempt budget exhausted                  |
 
 ### API-004
 
@@ -432,6 +442,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "email": "buyer@example.com",
@@ -440,6 +451,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -452,12 +464,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
-| 403 | ACCESS_DENIED | Access denied | Untrusted origin or missing browser proof |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code            | Message              | When                                      |
+| ------ | --------------- | -------------------- | ----------------------------------------- |
+| 400    | INVALID_INPUT   | Check request fields | Malformed parameter or payload            |
+| 401    | UNAUTHENTICATED | Sign in again        | Credentials rejected or expired           |
+| 403    | ACCESS_DENIED   | Access denied        | Untrusted origin or missing browser proof |
+| 429    | RATE_LIMITED    | Retry later          | Attempt budget exhausted                  |
 
 ### API-005
 
@@ -470,6 +482,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "expiresAt": "2027-01-01T00:15:00Z"
@@ -481,12 +494,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 401 | UNAUTHENTICATED | Sign in again | Credentials rejected or expired |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code            | Message              | When                                  |
+| ------ | --------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT   | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED   | Access denied        | Insufficient grant or ownership proof |
+| 401    | UNAUTHENTICATED | Sign in again        | Credentials rejected or expired       |
+| 429    | RATE_LIMITED    | Retry later          | Attempt budget exhausted              |
 
 ### API-006
 
@@ -499,6 +512,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -510,11 +524,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 429    | RATE_LIMITED  | Retry later          | Attempt budget exhausted              |
 
 ### API-007
 
@@ -525,6 +539,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "email": "buyer@example.com"
@@ -532,6 +547,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -543,10 +559,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 429    | RATE_LIMITED  | Retry later          | Attempt budget exhausted       |
 
 ### API-008
 
@@ -557,6 +573,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "token": "synthetic-proof",
@@ -565,6 +582,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -576,10 +594,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 429    | RATE_LIMITED  | Retry later          | Attempt budget exhausted       |
 
 ### API-009
 
@@ -590,6 +608,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "currentPassword": "synthetic-old-only",
@@ -598,6 +617,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -609,11 +629,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 429    | RATE_LIMITED  | Retry later          | Attempt budget exhausted              |
 
 ### API-010
 
@@ -626,6 +646,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -645,11 +666,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 429    | RATE_LIMITED  | Retry later          | Attempt budget exhausted              |
 
 ### API-011
 
@@ -662,6 +683,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -673,12 +695,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
+| 429    | RATE_LIMITED  | Retry later          | Attempt budget exhausted              |
 
 ### API-012
 
@@ -691,6 +713,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -705,9 +728,9 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message       | When                                  |
+| ------ | ------------- | ------------- | ------------------------------------- |
+| 403    | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 
 ### API-013
 
@@ -718,6 +741,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -727,6 +751,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -741,11 +766,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-014
 
@@ -758,6 +783,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -782,10 +808,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-015
 
@@ -796,6 +822,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -808,6 +835,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -819,11 +847,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-016
 
@@ -834,6 +862,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "locationId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -846,6 +875,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -857,12 +887,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-017
 
@@ -875,6 +905,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -886,11 +917,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-018
 
@@ -903,6 +934,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -925,9 +957,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
       "available": null
     }
   ],
-  "images": [
-    "https://example.com/shirt.webp"
-  ],
+  "images": ["https://example.com/shirt.webp"],
   "guide": {
     "unit": "cm",
     "rows": [{ "size": "M", "chest": 96 }]
@@ -943,10 +973,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record |
 
 ### API-019
 
@@ -959,6 +989,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -981,9 +1012,9 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-020
 
@@ -996,6 +1027,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -1015,9 +1047,9 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-021
 
@@ -1028,6 +1060,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "stockId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1039,6 +1072,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1051,11 +1085,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 409    | CONFLICT      | Refresh before retrying | Insufficient free stock               |
 
 ### API-022
 
@@ -1066,6 +1100,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "stockId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1076,6 +1111,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1087,11 +1123,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 409    | CONFLICT      | Refresh before retrying | Insufficient free stock               |
 
 ### API-023
 
@@ -1102,6 +1138,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1112,6 +1149,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1126,12 +1164,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Receipt exceeds remaining units |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record        |
+| 409    | CONFLICT      | Refresh before retrying | Receipt exceeds remaining units       |
 
 ### API-024
 
@@ -1144,6 +1182,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1163,9 +1202,9 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message       | When                                  |
+| ------ | ------------- | ------------- | ------------------------------------- |
+| 403    | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 
 ### API-025
 
@@ -1176,6 +1215,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "quantity": 1
@@ -1183,6 +1223,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "lines": [
@@ -1201,12 +1242,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-026
 
@@ -1219,6 +1260,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -1230,11 +1272,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-027
 
@@ -1247,6 +1289,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "lines": [
@@ -1265,11 +1308,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-028
 
@@ -1282,6 +1325,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -1302,10 +1346,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-029
 
@@ -1318,6 +1362,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "productId": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1329,11 +1374,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-030
 
@@ -1346,6 +1391,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -1357,10 +1403,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-031
 
@@ -1371,6 +1417,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "address": {
@@ -1385,6 +1432,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1395,9 +1443,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
   "total": 105000,
   "coupon": { "code": "WELCOME", "applied": false },
   "expiresAt": "2027-01-01T00:15:00Z",
-  "methods": [
-    "cod"
-  ]
+  "methods": ["cod"]
 }
 ```
 
@@ -1406,12 +1452,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Basket empty, insufficient stock, ineligible delivery or payment, or changed retry body |
-| 503 | UNAVAILABLE | Checkout quotes are unavailable | Checkout policy is unconfigured or invalid |
+| Status | Code          | Message                         | When                                                                                    |
+| ------ | ------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields            | Malformed parameter or payload                                                          |
+| 403    | ACCESS_DENIED | Access denied                   | Insufficient grant or ownership proof                                                   |
+| 409    | CONFLICT      | Refresh before retrying         | Basket empty, insufficient stock, ineligible delivery or payment, or changed retry body |
+| 503    | UNAVAILABLE   | Checkout quotes are unavailable | Checkout policy is unconfigured or invalid                                              |
 
 ### API-032
 
@@ -1422,6 +1468,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "quoteId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1431,6 +1478,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1447,12 +1495,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Quote expired, prices or stock changed, order state advanced, or provider unavailable |
-| 503 | UNAVAILABLE | Order placement is unavailable | Checkout policy is unconfigured or invalid |
+| Status | Code          | Message                        | When                                                                                  |
+| ------ | ------------- | ------------------------------ | ------------------------------------------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields           | Malformed parameter or payload                                                        |
+| 403    | ACCESS_DENIED | Access denied                  | Insufficient grant or ownership proof                                                 |
+| 409    | CONFLICT      | Refresh before retrying        | Quote expired, prices or stock changed, order state advanced, or provider unavailable |
+| 503    | UNAVAILABLE   | Order placement is unavailable | Checkout policy is unconfigured or invalid                                            |
 
 ### API-033
 
@@ -1465,6 +1513,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -1486,10 +1535,10 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-034
 
@@ -1502,6 +1551,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1548,11 +1598,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-035
 
@@ -1563,6 +1613,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "reason": "Wrong size"
@@ -1570,6 +1621,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -1581,12 +1633,12 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Quote expired, stock changed or order state advanced |
+| Status | Code          | Message                 | When                                                 |
+| ------ | ------------- | ----------------------- | ---------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                       |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof                |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                       |
+| 409    | CONFLICT      | Refresh before retrying | Quote expired, stock changed or order state advanced |
 
 ### API-036
 
@@ -1599,6 +1651,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "orderNumber": "SH-104",
@@ -1631,11 +1684,11 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-037
 
@@ -1646,6 +1699,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1656,6 +1710,7 @@ Examples use synthetic data. All successful operations below return 200. IDs are
 For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `address`, `city`, a four-digit `postcode`, and a Bangladeshi mobile `phone`. The API sends billing data to the provider and retains a digest for retry comparison.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1669,12 +1724,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | No eligible owned hold, initiation in progress or existing attempt with a different key |
-| 503 | UNAVAILABLE | Sandbox payment is unavailable | Provider unavailable, disabled, or response could not be validated |
+| Status | Code          | Message                        | When                                                                                    |
+| ------ | ------------- | ------------------------------ | --------------------------------------------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields           | Malformed parameter or payload                                                          |
+| 403    | ACCESS_DENIED | Access denied                  | Insufficient grant or ownership proof                                                   |
+| 409    | CONFLICT      | Refresh before retrying        | No eligible owned hold, initiation in progress or existing attempt with a different key |
+| 503    | UNAVAILABLE   | Sandbox payment is unavailable | Provider unavailable, disabled, or response could not be validated                      |
 
 ### API-038
 
@@ -1687,6 +1742,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1701,11 +1757,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-039
 
@@ -1720,6 +1776,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "reference": "PO-101",
@@ -1729,6 +1786,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -1740,11 +1798,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Invalid provider proof |
-| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+| Status | Code          | Message                 | When                           |
+| ------ | ------------- | ----------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload |
+| 403    | ACCESS_DENIED | Access denied           | Invalid provider proof         |
+| 409    | CONFLICT      | Refresh before retrying | Amount or reference mismatch   |
 
 ### API-040
 
@@ -1755,6 +1813,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "reference": "PO-101",
@@ -1766,6 +1825,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1777,12 +1837,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record        |
+| 409    | CONFLICT      | Refresh before retrying | Amount or reference mismatch          |
 
 ### API-041
 
@@ -1793,6 +1853,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "tracking": "TEST-104",
@@ -1802,6 +1863,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -1813,11 +1875,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Invalid provider proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Invalid provider proof                             |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-042
 
@@ -1828,6 +1890,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1837,6 +1900,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1849,11 +1913,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-043
 
@@ -1864,6 +1928,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1874,6 +1939,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1885,11 +1951,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-044
 
@@ -1900,6 +1966,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "returnId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1908,6 +1975,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1919,11 +1987,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-045
 
@@ -1934,6 +2002,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -1943,6 +2012,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1954,11 +2024,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-046
 
@@ -1969,6 +2039,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "stars": 5,
@@ -1977,6 +2048,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -1988,12 +2060,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-047
 
@@ -2004,6 +2076,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "emailEnabled": true,
@@ -2013,6 +2086,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -2024,11 +2098,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-048
 
@@ -2041,6 +2115,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -2052,12 +2127,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-049
 
@@ -2068,6 +2143,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "visitKey": "65486633-2b46-4ff6-8bf4-cdbf394ea90d"
@@ -2075,6 +2151,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -2086,11 +2163,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Browser origin is outside the storefront allowlist |
-| 429 | RATE_LIMITED | Too many requests | Visit endpoint rate limit reached |
+| Status | Code          | Message              | When                                               |
+| ------ | ------------- | -------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied        | Browser origin is outside the storefront allowlist |
+| 429    | RATE_LIMITED  | Too many requests    | Visit endpoint rate limit reached                  |
 
 ### API-050
 
@@ -2103,6 +2180,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "orders": 1,
@@ -2121,10 +2199,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-051
 
@@ -2137,6 +2215,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "ok": true
@@ -2148,9 +2227,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 503 | UNAVAILABLE | Service unavailable | Probe failed |
+| Status | Code        | Message             | When         |
+| ------ | ----------- | ------------------- | ------------ |
+| 503    | UNAVAILABLE | Service unavailable | Probe failed |
 
 ### API-052
 
@@ -2163,6 +2242,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "ok": true
@@ -2174,10 +2254,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 503 | UNAVAILABLE | Service unavailable | Probe failed |
+| Status | Code          | Message             | When                                  |
+| ------ | ------------- | ------------------- | ------------------------------------- |
+| 403    | ACCESS_DENIED | Access denied       | Insufficient grant or ownership proof |
+| 503    | UNAVAILABLE   | Service unavailable | Probe failed                          |
 
 ### API-053
 
@@ -2190,6 +2270,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -2197,9 +2278,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "name": "Navy shirt",
       "email": "buyer@example.com",
-      "roleIds": [
-        "11db933b-f87d-4a12-b0b6-16febb171810"
-      ],
+      "roleIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
       "active": true
     }
   ],
@@ -2214,10 +2293,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-054
 
@@ -2230,14 +2309,13 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "name": "Navy shirt",
   "email": "buyer@example.com",
-  "roleIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "roleIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "active": true
 }
 ```
@@ -2247,11 +2325,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-055
 
@@ -2262,18 +2340,18 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
   "email": "buyer@example.com",
-  "roleIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "roleIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "active": true
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2285,11 +2363,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-056
 
@@ -2300,18 +2378,18 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
   "email": "buyer@example.com",
-  "roleIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "roleIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "active": true
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2323,12 +2401,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-057
 
@@ -2341,15 +2419,14 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "name": "Navy shirt",
-      "permissions": [
-        "products.read"
-      ]
+      "permissions": ["products.read"]
     }
   ],
   "page": 1,
@@ -2363,10 +2440,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-058
 
@@ -2379,13 +2456,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "name": "Navy shirt",
-  "permissions": [
-    "products.read"
-  ]
+  "permissions": ["products.read"]
 }
 ```
 
@@ -2394,11 +2470,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-059
 
@@ -2409,16 +2485,16 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
-  "permissions": [
-    "products.read"
-  ]
+  "permissions": ["products.read"]
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2430,11 +2506,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-060
 
@@ -2445,16 +2521,16 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
-  "permissions": [
-    "products.read"
-  ]
+  "permissions": ["products.read"]
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2466,12 +2542,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-061
 
@@ -2484,6 +2560,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -2504,10 +2581,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-062
 
@@ -2520,6 +2597,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -2533,11 +2611,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-063
 
@@ -2548,6 +2626,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "description": "Read staff catalog"
@@ -2555,6 +2634,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2566,12 +2646,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-064
 
@@ -2584,6 +2664,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -2605,10 +2686,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-065
 
@@ -2621,6 +2702,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -2641,11 +2723,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-066
 
@@ -2656,6 +2738,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -2665,6 +2748,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2676,12 +2760,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-067
 
@@ -2694,6 +2778,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -2719,9 +2804,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-068
 
@@ -2734,6 +2819,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -2757,10 +2843,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-069
 
@@ -2773,6 +2859,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -2789,11 +2876,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-070
 
@@ -2804,6 +2891,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -2815,6 +2903,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2826,11 +2915,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-071
 
@@ -2841,6 +2930,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -2852,6 +2942,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -2863,12 +2954,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-072
 
@@ -2881,6 +2972,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -2908,9 +3000,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-073
 
@@ -2923,6 +3015,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -2948,10 +3041,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-074
 
@@ -2964,6 +3057,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -2975,12 +3069,8 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
   "details": {
     "fit": "Regular"
   },
-  "categoryIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
-  "mediaIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "categoryIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
+  "mediaIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "sizeGuideId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "featured": true,
   "status": "published"
@@ -2992,11 +3082,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-075
 
@@ -3007,6 +3097,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -3017,9 +3108,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
   "details": {
     "fit": "Regular"
   },
-  "categoryIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "categoryIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "mediaIds": [],
   "sizeGuideId": null,
   "featured": true,
@@ -3028,6 +3117,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3039,11 +3129,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-076
 
@@ -3054,6 +3144,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -3064,9 +3155,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
   "details": {
     "fit": "Regular"
   },
-  "categoryIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "categoryIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "mediaIds": [],
   "sizeGuideId": null,
   "featured": true,
@@ -3075,6 +3164,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3086,12 +3176,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-077
 
@@ -3104,6 +3194,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -3129,10 +3220,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-078
 
@@ -3145,6 +3236,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -3163,11 +3255,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-079
 
@@ -3178,6 +3270,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -3191,6 +3284,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3202,11 +3296,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-080
 
@@ -3217,6 +3311,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "productId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -3230,6 +3325,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3241,12 +3337,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-081
 
@@ -3259,6 +3355,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -3284,9 +3381,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-082
 
@@ -3299,6 +3396,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -3317,10 +3415,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record |
 
 ### API-083
 
@@ -3333,6 +3431,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -3358,10 +3457,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-084
 
@@ -3374,6 +3473,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -3392,11 +3492,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-085
 
@@ -3407,6 +3507,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -3420,6 +3521,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3431,11 +3533,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-086
 
@@ -3446,6 +3548,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -3459,6 +3562,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3470,12 +3574,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-087
 
@@ -3488,16 +3592,14 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "name": "Navy shirt",
-      "choices": [
-        "M",
-        "L"
-      ]
+      "choices": ["M", "L"]
     }
   ],
   "page": 1,
@@ -3511,10 +3613,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-088
 
@@ -3527,14 +3629,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "name": "Navy shirt",
-  "choices": [
-    "M",
-    "L"
-  ]
+  "choices": ["M", "L"]
 }
 ```
 
@@ -3543,11 +3643,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-089
 
@@ -3558,17 +3658,16 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "size",
-  "choices": [
-    "M",
-    "L"
-  ]
+  "choices": ["M", "L"]
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3580,11 +3679,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-090
 
@@ -3595,17 +3694,16 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "size",
-  "choices": [
-    "M",
-    "L"
-  ]
+  "choices": ["M", "L"]
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3617,12 +3715,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-091
 
@@ -3635,6 +3733,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -3667,9 +3766,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-092
 
@@ -3682,6 +3781,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -3707,10 +3807,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record |
 
 ### API-093
 
@@ -3723,6 +3823,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -3755,10 +3856,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-094
 
@@ -3771,6 +3872,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -3796,11 +3898,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-095
 
@@ -3811,6 +3913,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -3831,6 +3934,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3842,11 +3946,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-096
 
@@ -3857,6 +3961,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -3877,6 +3982,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -3888,12 +3994,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-097
 
@@ -3906,6 +4012,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -3932,9 +4039,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-098
 
@@ -3947,6 +4054,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -3973,10 +4081,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-099
 
@@ -3989,6 +4097,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4008,11 +4117,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-100
 
@@ -4023,6 +4132,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -4037,6 +4147,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4048,11 +4159,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-101
 
@@ -4063,6 +4174,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -4077,6 +4189,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4088,12 +4201,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-102
 
@@ -4106,6 +4219,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4128,10 +4242,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-103
 
@@ -4144,6 +4258,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4159,11 +4274,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-104
 
@@ -4174,6 +4289,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Blue Loom",
@@ -4184,6 +4300,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4195,11 +4312,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-105
 
@@ -4210,6 +4327,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Blue Loom",
@@ -4220,6 +4338,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4231,12 +4350,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-106
 
@@ -4249,6 +4368,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4278,10 +4398,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-107
 
@@ -4294,6 +4414,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4316,11 +4437,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-108
 
@@ -4331,6 +4452,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4347,6 +4469,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4358,11 +4481,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate reference or changed retry body |
+| Status | Code          | Message                 | When                                      |
+| ------ | ------------- | ----------------------- | ----------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload            |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate reference or changed retry body |
 
 ### API-109
 
@@ -4373,6 +4496,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4389,6 +4513,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4400,12 +4525,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Non-draft purchase, duplicate reference or changed retry body |
+| Status | Code          | Message                 | When                                                          |
+| ------ | ------------- | ----------------------- | ------------------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                                |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof                         |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                                |
+| 409    | CONFLICT      | Refresh before retrying | Non-draft purchase, duplicate reference or changed retry body |
 
 ### API-110
 
@@ -4418,6 +4543,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4447,10 +4573,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-111
 
@@ -4463,6 +4589,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4482,11 +4609,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-112
 
@@ -4497,6 +4624,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "threshold": 2
@@ -4504,6 +4632,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4515,12 +4644,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Changed retry body |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record        |
+| 409    | CONFLICT      | Refresh before retrying | Changed retry body                    |
 
 ### API-113
 
@@ -4533,6 +4662,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4554,10 +4684,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-114
 
@@ -4570,6 +4700,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4584,11 +4715,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-115
 
@@ -4599,6 +4730,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Dhaka Stock",
@@ -4608,6 +4740,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4619,11 +4752,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-116
 
@@ -4634,6 +4767,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Dhaka Stock",
@@ -4643,6 +4777,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -4654,12 +4789,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-117
 
@@ -4672,6 +4807,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4693,10 +4829,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-118
 
@@ -4709,6 +4845,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4723,11 +4860,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-119
 
@@ -4740,6 +4877,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4761,10 +4899,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-120
 
@@ -4777,6 +4915,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4820,11 +4959,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-121
 
@@ -4839,6 +4978,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4862,10 +5002,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-122
 
@@ -4880,6 +5020,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -4896,11 +5037,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-123
 
@@ -4913,6 +5054,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4936,9 +5078,9 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-124
 
@@ -4951,6 +5093,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -4974,10 +5117,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-125
 
@@ -4990,6 +5133,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5006,11 +5150,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-126
 
@@ -5021,6 +5165,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "zoneId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5032,6 +5177,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5043,11 +5189,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-127
 
@@ -5058,6 +5204,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "zoneId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5069,6 +5216,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5080,12 +5228,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-128
 
@@ -5098,15 +5246,14 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
     {
       "id": "11db933b-f87d-4a12-b0b6-16febb171810",
       "name": "Navy shirt",
-      "locationIds": [
-        "11db933b-f87d-4a12-b0b6-16febb171810"
-      ],
+      "locationIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
       "active": true
     }
   ],
@@ -5121,10 +5268,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-129
 
@@ -5137,13 +5284,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "name": "Navy shirt",
-  "locationIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "locationIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "active": true
 }
 ```
@@ -5153,11 +5299,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-130
 
@@ -5168,17 +5314,17 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
-  "locationIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "locationIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "active": true
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5190,11 +5336,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-131
 
@@ -5205,17 +5351,17 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
-  "locationIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "locationIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "active": true
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5227,12 +5373,12 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-132
 
@@ -5245,6 +5391,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -5275,10 +5422,10 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-133
 
@@ -5291,6 +5438,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5314,11 +5462,11 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-134
 
@@ -5329,17 +5477,21 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "orderId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "carrier": "Manual",
   "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "tracking": "MANUAL-104",
-  "lines": [{ "orderLineId": "11db933b-f87d-4a12-b0b6-16febb171810", "quantity": 1 }]
+  "lines": [
+    { "orderLineId": "11db933b-f87d-4a12-b0b6-16febb171810", "quantity": 1 }
+  ]
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5347,7 +5499,7 @@ For `provider: "sslcommerz"`, also supply `billing` with `name`, `email`, `addre
 ```
 
 - **Validation rules** — Implemented for a staff-verified `Manual` reference; Pathao sandbox booking is also implemented as described below; Steadfast booking is also implemented as described below. Require staff origin, CSRF, `shipments.create`, Idempotency-Key, a packed order, cleared/approved risk and eligible frozen BDT payment. Specify an active warehouse, a nonempty tracking reference and unique owned order-line IDs with positive quantities. Quantities cannot exceed remaining permanent holds at that warehouse after subtracting other prepared parcel plans. Serialize with all order fulfillment changes; one line may be split across warehouses/parcels without double allocation. Planning changes no stock or cost. Legacy active shipments without warehouse/line evidence block further planning until reconciled; the API never guesses their allocation. Record an audit and stable retry result in the same transaction. A provider or reference uniqueness conflict returns 409.
-**Pathao sandbox booking** — Use `carrier: "Pathao"`, `recipientCityId`, `recipientZoneId`, optional `recipientAreaId`, and optional `itemWeight` (0.5–10 kg, default 0.5), plus the same order/warehouse/lines plan. Omit `tracking`; the provider supplies it. The server maps the warehouse to an authorized Pathao store and uses the frozen recipient name, phone and street (at least 10 characters). Staff must verify the courier location IDs and weight. Client-supplied amount, recipient overrides and store IDs are rejected. Credentials and warehouse/store mappings are explicit server configuration; only the sandbox host is supported.
+  **Pathao sandbox booking** — Use `carrier: "Pathao"`, `recipientCityId`, `recipientZoneId`, optional `recipientAreaId`, and optional `itemWeight` (0.5–10 kg, default 0.5), plus the same order/warehouse/lines plan. Omit `tracking`; the provider supplies it. The server maps the warehouse to an authorized Pathao store and uses the frozen recipient name, phone and street (at least 10 characters). Staff must verify the courier location IDs and weight. Client-supplied amount, recipient overrides and store IDs are rejected. Credentials and warehouse/store mappings are explicit server configuration; only the sandbox host is supported.
 
 **Steadfast booking** — Use `carrier: "Steadfast"` with the order, warehouse and lines plan. The server uses the configured merchant pickup warehouse and the frozen recipient, with a maximum 250-character street address. COD requires the exact frozen whole-taka total in one complete parcel. Prepaid parcels request zero collection. The shipment UUID becomes the Steadfast merchant invoice and the API returns it in `tracking`. Booking responses must contain matching invoice and consignment evidence. An uncertain response holds the parcel plan for review. See the [Steadfast merchant API integration](https://wordpress.org/plugins/steadfast-api/).
 
@@ -5363,13 +5515,13 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
-| 404 | NOT_FOUND | Record unavailable | Unknown order |
-| 503 | UNAVAILABLE | Shipping provider unavailable | Gateway disabled, rejected or unconfirmed booking |
+| Status | Code          | Message                       | When                                               |
+| ------ | ------------- | ----------------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields          | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied                 | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying       | Duplicate value, stale state or changed retry body |
+| 404    | NOT_FOUND     | Record unavailable            | Unknown order                                      |
+| 503    | UNAVAILABLE   | Shipping provider unavailable | Gateway disabled, rejected or unconfirmed booking  |
 
 ### API-135
 
@@ -5382,6 +5534,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -5404,10 +5557,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-136
 
@@ -5420,6 +5573,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5435,11 +5589,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-137
 
@@ -5452,6 +5606,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -5473,10 +5628,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-138
 
@@ -5489,6 +5644,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5503,11 +5659,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-139
 
@@ -5520,6 +5676,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -5543,10 +5700,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-140
 
@@ -5559,6 +5716,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5574,11 +5732,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-141
 
@@ -5591,6 +5749,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -5615,10 +5774,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-142
 
@@ -5631,6 +5790,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5648,11 +5808,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-143
 
@@ -5663,6 +5823,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5674,6 +5835,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5685,11 +5847,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-144
 
@@ -5700,6 +5862,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "variantId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5711,6 +5874,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5722,12 +5886,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-145
 
@@ -5740,6 +5904,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -5765,10 +5930,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-146
 
@@ -5781,6 +5946,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5799,11 +5965,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-147
 
@@ -5814,6 +5980,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "code": "DHA",
@@ -5827,6 +5994,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5838,11 +6006,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-148
 
@@ -5853,6 +6021,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "code": "DHA",
@@ -5866,6 +6035,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5877,12 +6047,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-149
 
@@ -5895,6 +6065,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -5919,10 +6090,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-150
 
@@ -5935,6 +6106,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -5952,11 +6124,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-151
 
@@ -5967,6 +6139,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -5979,6 +6152,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -5990,11 +6164,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-152
 
@@ -6005,6 +6179,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -6017,6 +6192,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6028,12 +6204,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-153
 
@@ -6046,6 +6222,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6067,10 +6244,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-154
 
@@ -6083,6 +6260,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6097,11 +6275,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-155
 
@@ -6112,6 +6290,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -6121,6 +6300,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6132,11 +6312,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-156
 
@@ -6147,6 +6327,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Navy shirt",
@@ -6156,6 +6337,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6167,12 +6349,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-157
 
@@ -6185,6 +6367,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6208,9 +6391,9 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-158
 
@@ -6223,6 +6406,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6246,10 +6430,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-159
 
@@ -6262,6 +6446,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6278,11 +6463,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-160
 
@@ -6293,6 +6478,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6304,6 +6490,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6315,11 +6502,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-161
 
@@ -6330,6 +6517,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "mediaId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6341,6 +6529,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6352,12 +6541,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-162
 
@@ -6370,6 +6559,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6401,21 +6591,22 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-163
 
-**`GET /lookbooks/{slug}`** — Open lookbooks.
+**`GET /lookbooks/{reference}`** — Open lookbooks.
 
 - **Auth / Role** — No · Public
-- **Path parameters** — slug
+- **Path parameters** — reference
 - **Query parameters** — None
 
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6440,10 +6631,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record |
 
 ### API-164
 
@@ -6456,6 +6647,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6488,10 +6680,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-165
 
@@ -6504,6 +6696,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6528,11 +6721,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-166
 
@@ -6543,6 +6736,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -6562,6 +6756,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6573,11 +6768,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-167
 
@@ -6588,6 +6783,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "slug": "navy-shirt",
@@ -6607,6 +6803,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6618,12 +6815,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-168
 
@@ -6636,6 +6833,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6656,10 +6854,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-169
 
@@ -6672,6 +6870,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6685,11 +6884,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-170
 
@@ -6700,6 +6899,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "source": "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA",
@@ -6708,6 +6908,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -6719,11 +6920,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-171
 
@@ -6736,6 +6937,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6756,9 +6958,9 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-172
 
@@ -6771,6 +6973,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6792,10 +6995,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-173
 
@@ -6808,6 +7011,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6823,11 +7027,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-174
 
@@ -6840,6 +7044,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6864,10 +7069,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-175
 
@@ -6880,6 +7085,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -6897,11 +7103,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-176
 
@@ -6914,6 +7120,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6939,9 +7146,9 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-177
 
@@ -6954,6 +7161,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -6978,10 +7186,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-178
 
@@ -6994,6 +7202,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7011,11 +7220,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-179
 
@@ -7026,6 +7235,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "key": "shipping-policy",
@@ -7038,6 +7248,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -7049,11 +7260,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-180
 
@@ -7064,6 +7275,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "key": "shipping-policy",
@@ -7076,6 +7288,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -7087,12 +7300,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-181
 
@@ -7103,6 +7316,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "cancel",
@@ -7111,6 +7325,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7123,12 +7338,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Quote expired, stock changed or order state advanced |
+| Status | Code          | Message                 | When                                                 |
+| ------ | ------------- | ----------------------- | ---------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                       |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof                |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                       |
+| 409    | CONFLICT      | Refresh before retrying | Quote expired, stock changed or order state advanced |
 
 ### API-182
 
@@ -7139,6 +7354,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "verify",
@@ -7147,6 +7363,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7159,12 +7376,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record        |
+| 409    | CONFLICT      | Refresh before retrying | Amount or reference mismatch          |
 
 ### API-183
 
@@ -7175,6 +7392,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "dispatch",
@@ -7184,6 +7402,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7192,7 +7411,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 - **Validation rules** — Implemented actions are `dispatch`, `cancel`, `reconcile-booking`, `start-rto`, `inspect-rto` and `deliver`. Dispatch supports prepared Manual parcels and independently booked Pathao, Steadfast or REDX parcels; cancel remains Manual-only because a local state change cannot void an external booking. Require staff origin, CSRF, `shipments.transition`, Idempotency-Key and a nonempty reason; dispatch additionally requires a staff-verified `evidenceReference`. Lock order before shipment, recheck session/grant, risk, frozen payment, permanent holds and active warehouse, and use the saved parcel plan. Dispatch calls the existing FIFO cost service with the same transaction client, consuming only that parcel’s held quantities and storing original receipt-lot costs, stock movements, handover reference/time, audit and retry result atomically. Each parcel becomes dispatched; the order stays packed during partial handover and becomes dispatched once all ordered sale units are issued. No earned revenue or COGS is posted before delivery. Cancel is allowed only before handover/cost issues; it releases the parcel plan while preserving the order stock hold. Same-key replay is stable, changed input returns 409, and a fresh attempt to re-dispatch or cancel an issued parcel returns 409. Legacy parcels lacking warehouse/line evidence cannot dispatch. Pathao tracking evidence is available in API-197. Provider void and loss remain separate tasks.
-**Uncertain Pathao booking recovery** — Submit `{ "action": "reconcile-booking", "reason": "Merchant dashboard checked", "tracking": "provider consignment" }` with `shipments.transition`. It applies to a review attempt, or an initialization older than 60 seconds. The server independently queries Pathao and requires that both consignment and merchant reference match this shipment UUID before attaching the booking. Current session/grant, row locks and replay checks apply. A wrong reference or unavailable verification changes no record. The operation never sends another create-order request. A successful response includes id, packed status and tracking. Known external evidence is preserved even if the original interrupted request later resumes.
+  **Uncertain Pathao booking recovery** — Submit `{ "action": "reconcile-booking", "reason": "Merchant dashboard checked", "tracking": "provider consignment" }` with `shipments.transition`. It applies to a review attempt, or an initialization older than 60 seconds. The server independently queries Pathao and requires that both consignment and merchant reference match this shipment UUID before attaching the booking. Current session/grant, row locks and replay checks apply. A wrong reference or unavailable verification changes no record. The operation never sends another create-order request. A successful response includes id, packed status and tracking. Known external evidence is preserved even if the original interrupted request later resumes.
 
 **Steadfast recovery** — Use the shipment UUID as `tracking` with the same reconciliation action. The server queries delivery status by merchant invoice and confirms a recognized status before attaching the booking. Recovery never submits another booking.
 
@@ -7206,13 +7425,13 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
-| 503 | UNAVAILABLE | Shipping provider unavailable | Reconciliation requires available independent provider verification |
+| Status | Code          | Message                       | When                                                                |
+| ------ | ------------- | ----------------------------- | ------------------------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields          | Malformed parameter or payload                                      |
+| 403    | ACCESS_DENIED | Access denied                 | Insufficient grant or ownership proof                               |
+| 404    | NOT_FOUND     | Record unavailable            | Missing or inaccessible record                                      |
+| 409    | CONFLICT      | Refresh before retrying       | Duplicate value, stale state or changed retry body                  |
+| 503    | UNAVAILABLE   | Shipping provider unavailable | Reconciliation requires available independent provider verification |
 
 ### API-184
 
@@ -7223,6 +7442,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "inspect",
@@ -7234,6 +7454,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7248,12 +7469,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-185
 
@@ -7264,6 +7485,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "reserve",
@@ -7273,6 +7495,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7285,12 +7508,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-186
 
@@ -7301,6 +7524,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "verify",
@@ -7314,6 +7538,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7328,12 +7553,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-187
 
@@ -7344,6 +7569,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "approve",
@@ -7353,6 +7579,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7365,12 +7592,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-188
 
@@ -7383,6 +7610,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7402,10 +7630,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-189
 
@@ -7418,6 +7646,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7438,10 +7667,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-190
 
@@ -7454,6 +7683,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7473,10 +7703,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-191
 
@@ -7489,6 +7719,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7510,10 +7741,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-192
 
@@ -7526,6 +7757,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7546,10 +7778,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-193
 
@@ -7560,16 +7792,16 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
-  "ids": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "ids": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "featured": true
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "changed": 1
@@ -7581,11 +7813,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-194
 
@@ -7596,16 +7828,16 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
-  "ids": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "ids": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "regular": 100000
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "changed": 1
@@ -7617,11 +7849,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-195
 
@@ -7634,6 +7866,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "orderNumber": "SH-104",
@@ -7666,11 +7899,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-196
 
@@ -7681,6 +7914,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "email": "buyer@example.com"
@@ -7688,6 +7922,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "message": "Request accepted"
@@ -7700,12 +7935,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Origin is not the configured customer origin |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
-| 503 | SERVICE_UNAVAILABLE | Account service is unavailable | The API needs a database and verification key |
+| Status | Code                | Message                        | When                                          |
+| ------ | ------------------- | ------------------------------ | --------------------------------------------- |
+| 400    | INVALID_INPUT       | Check request fields           | Malformed parameter or payload                |
+| 403    | ACCESS_DENIED       | Access denied                  | Origin is not the configured customer origin  |
+| 429    | RATE_LIMITED        | Retry later                    | Attempt budget exhausted                      |
+| 503    | SERVICE_UNAVAILABLE | Account service is unavailable | The API needs a database and verification key |
 
 ### API-197
 
@@ -7718,6 +7953,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "tracking": "TEST-104",
@@ -7731,13 +7967,13 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
-| 503 | UNAVAILABLE | Shipping provider unavailable | Gateway disabled or tracking could not be verified |
+| Status | Code          | Message                       | When                                               |
+| ------ | ------------- | ----------------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields          | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied                 | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable            | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying       | Duplicate value, stale state or changed retry body |
+| 503    | UNAVAILABLE   | Shipping provider unavailable | Gateway disabled or tracking could not be verified |
 
 ### API-198
 
@@ -7750,6 +7986,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7771,10 +8008,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-199
 
@@ -7789,6 +8026,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7811,10 +8049,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-200
 
@@ -7827,6 +8065,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -7845,9 +8084,9 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
+| Status | Code          | Message              | When                           |
+| ------ | ------------- | -------------------- | ------------------------------ |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload |
 
 ### API-201
 
@@ -7858,6 +8097,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "paymentId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7866,6 +8106,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -7877,11 +8118,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-202
 
@@ -7892,6 +8133,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "lineId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -7902,6 +8144,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -7913,11 +8156,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-203
 
@@ -7930,6 +8173,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "csrfToken": "synthetic-token"
@@ -7941,10 +8185,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 403 | ACCESS_DENIED | Access denied | Untrusted origin or missing browser proof |
-| 429 | RATE_LIMITED | Retry later | Attempt budget exhausted |
+| Status | Code          | Message       | When                                      |
+| ------ | ------------- | ------------- | ----------------------------------------- |
+| 403    | ACCESS_DENIED | Access denied | Untrusted origin or missing browser proof |
+| 429    | RATE_LIMITED  | Retry later   | Attempt budget exhausted                  |
 
 ### API-204
 
@@ -7957,13 +8201,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
   "name": "Navy shirt",
-  "permissions": [
-    "products.read"
-  ]
+  "permissions": ["products.read"]
 }
 ```
 
@@ -7972,9 +8215,9 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message       | When                                  |
+| ------ | ------------- | ------------- | ------------------------------------- |
+| 403    | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 
 ### API-205
 
@@ -7987,6 +8230,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8009,10 +8253,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-206
 
@@ -8025,6 +8269,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8048,10 +8293,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-207
 
@@ -8062,19 +8307,19 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
   "reference": "INV-104",
-  "receiptIds": [
-    "11db933b-f87d-4a12-b0b6-16febb171810"
-  ],
+  "receiptIds": ["11db933b-f87d-4a12-b0b6-16febb171810"],
   "total": 100000,
   "invoicedAt": "2027-01-02"
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8087,11 +8332,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-208
 
@@ -8102,6 +8347,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8119,6 +8365,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8131,11 +8378,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-209
 
@@ -8148,6 +8395,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8170,10 +8418,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-210
 
@@ -8186,6 +8434,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8208,11 +8457,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-211
 
@@ -8223,6 +8472,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "supplierId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8238,6 +8488,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8250,11 +8501,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-212
 
@@ -8265,6 +8516,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "approve",
@@ -8273,6 +8525,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8285,12 +8538,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-213
 
@@ -8303,6 +8556,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8326,10 +8580,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-214
 
@@ -8342,6 +8596,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8359,11 +8614,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-215
 
@@ -8374,6 +8629,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8382,6 +8638,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8394,11 +8651,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-216
 
@@ -8409,6 +8666,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "accepted": 8,
@@ -8418,6 +8676,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8432,12 +8691,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-217
 
@@ -8450,6 +8709,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8474,10 +8734,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-218
 
@@ -8488,6 +8748,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "lotId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8498,6 +8759,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8511,11 +8773,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Insufficient free stock |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 409    | CONFLICT      | Refresh before retrying | Insufficient free stock               |
 
 ### API-219
 
@@ -8528,6 +8790,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8554,10 +8817,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-220
 
@@ -8570,6 +8833,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "message": "Reminder queued"
@@ -8581,12 +8845,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-221
 
@@ -8597,6 +8861,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "token": "example-single-use-proof"
@@ -8604,6 +8869,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8624,11 +8890,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-222
 
@@ -8641,6 +8907,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8666,10 +8933,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-223
 
@@ -8680,18 +8947,20 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Repeated COD returns",
   "conditions": {
     "maxFailedDeliveries": 2,
-        "windowDays": 90
+    "windowDays": 90
   },
   "active": false
 }
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8705,11 +8974,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-224
 
@@ -8720,6 +8989,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "active": true
@@ -8727,6 +8997,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8739,12 +9010,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-225
 
@@ -8757,6 +9028,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8772,9 +9044,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
           {
             "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
             "version": 1,
-            "hits": [
-              "repeated_cod_return"
-            ]
+            "hits": ["repeated_cod_return"]
           }
         ]
       },
@@ -8793,10 +9063,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-226
 
@@ -8809,6 +9079,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8822,9 +9093,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
       {
         "ruleId": "11db933b-f87d-4a12-b0b6-16febb171810",
         "version": 1,
-        "hits": [
-          "repeated_cod_return"
-        ]
+        "hits": ["repeated_cod_return"]
       }
     ]
   },
@@ -8838,11 +9107,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-227
 
@@ -8853,6 +9122,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "approve",
@@ -8861,6 +9131,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8874,12 +9145,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-228
 
@@ -8892,6 +9163,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -8917,10 +9189,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-229
 
@@ -8933,6 +9205,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -8956,11 +9229,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-230
 
@@ -8971,6 +9244,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "carrier": "Pathao",
@@ -8991,6 +9265,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9003,11 +9278,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Amount or reference mismatch |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 409    | CONFLICT      | Refresh before retrying | Amount or reference mismatch          |
 
 ### API-231
 
@@ -9020,6 +9295,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9034,12 +9310,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | The statement date is in the future |
+| Status | Code          | Message                 | When                                  |
+| ------ | ------------- | ----------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record        |
+| 409    | CONFLICT      | Refresh before retrying | The statement date is in the future   |
 
 ### API-232
 
@@ -9052,6 +9328,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9072,10 +9349,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-233
 
@@ -9086,6 +9363,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "subject": "Exchange delivery",
@@ -9095,6 +9373,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9107,11 +9386,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-234
 
@@ -9124,6 +9403,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9144,11 +9424,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-235
 
@@ -9159,6 +9439,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "body": "Thank you"
@@ -9166,6 +9447,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -9177,12 +9459,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-236
 
@@ -9195,6 +9477,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9216,10 +9499,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-237
 
@@ -9232,6 +9515,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9252,11 +9536,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-238
 
@@ -9267,6 +9551,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "body": "We are checking your shipment."
@@ -9274,6 +9559,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -9285,12 +9571,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-239
 
@@ -9301,6 +9587,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "assigneeId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9309,6 +9596,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9321,12 +9609,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-240
 
@@ -9339,6 +9627,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "policyVersion": "2027-01",
@@ -9356,10 +9645,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 503 | UNAVAILABLE | Privacy preferences are unavailable | No versioned policy is published |
+| Status | Code          | Message                             | When                                  |
+| ------ | ------------- | ----------------------------------- | ------------------------------------- |
+| 403    | ACCESS_DENIED | Access denied                       | Insufficient grant or ownership proof |
+| 503    | UNAVAILABLE   | Privacy preferences are unavailable | No versioned policy is published      |
 
 ### API-241
 
@@ -9370,6 +9659,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "granted": true,
@@ -9378,6 +9668,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "purpose": "cart_recovery",
@@ -9390,12 +9681,12 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 503 | UNAVAILABLE | Privacy preferences are unavailable | No versioned policy is published |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                             | When                                               |
+| ------ | ------------- | ----------------------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields                | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied                       | Insufficient grant or ownership proof              |
+| 503    | UNAVAILABLE   | Privacy preferences are unavailable | No versioned policy is published                   |
+| 409    | CONFLICT      | Refresh before retrying             | Duplicate value, stale state or changed retry body |
 
 ### API-242
 
@@ -9408,6 +9699,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9428,10 +9720,10 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-243
 
@@ -9442,6 +9734,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "kind": "access"
@@ -9449,6 +9742,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9461,11 +9755,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-244
 
@@ -9478,6 +9772,7 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "url": "/api/v1/me/privacy/data-requests/11db933b-f87d-4a12-b0b6-16febb171810/export?proof=SIGNED_PROOF",
@@ -9490,11 +9785,11 @@ A booking is not physical handover or delivery. See [API-183](#api-183) for inde
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 #### Scoped JSON attachment
 
@@ -9513,6 +9808,7 @@ The version 1 projection includes profile and account metadata, address-book loc
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9535,10 +9831,10 @@ The version 1 projection includes profile and account metadata, address-book loc
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-246
 
@@ -9551,6 +9847,7 @@ The version 1 projection includes profile and account metadata, address-book loc
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9572,10 +9869,10 @@ The version 1 projection includes profile and account metadata, address-book loc
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-247
 
@@ -9588,6 +9885,7 @@ The version 1 projection includes profile and account metadata, address-book loc
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9602,11 +9900,11 @@ The version 1 projection includes profile and account metadata, address-book loc
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-248
 
@@ -9617,6 +9915,7 @@ The version 1 projection includes profile and account metadata, address-book loc
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "approve",
@@ -9625,6 +9924,7 @@ The version 1 projection includes profile and account metadata, address-book loc
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -9635,16 +9935,17 @@ The version 1 projection includes profile and account metadata, address-book loc
 - **Validation rules** — Resolve a pending access request after verifying identity. Require a staff origin, CSRF proof and a reason. Approval permits on-demand generation of the scoped export and returns `completed`. Rejection returns `rejected`.
 
 For deletion approval, the reviewer must set `retentionReviewed: true` after checking disputes, investigations and preservation holds. A missing attestation or an open fulfillment, return, refund, support or outbound-send obligation returns 409 and leaves the request pending. Approval atomically disables sign-in, revokes active sessions and proofs, redacts eligible account contacts and closed support text, expires unused quote addresses and clears recovery links. Order and issued quote snapshots, payment, settlement, tax, inventory, ledger, and consent evidence are preserved under the retention policy. Deletion approval returns `completed`.
+
 - **Idempotent?** Yes, supply Idempotency-Key.
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-249
 
@@ -9657,6 +9958,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9678,11 +9980,11 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 503 | UNAVAILABLE | Service unavailable | Probe failed |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 503    | UNAVAILABLE   | Service unavailable  | Probe failed                          |
 
 ### API-250
 
@@ -9695,6 +9997,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "netRevenue": 100000,
@@ -9712,10 +10015,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-251
 
@@ -9728,6 +10031,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "cogs": 60000,
@@ -9747,10 +10051,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-252
 
@@ -9763,6 +10067,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "sellable": 60000,
@@ -9771,7 +10076,16 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
   "inTransit": 30000,
   "total": 130000,
   "asOf": "2027-01-02T12:00:00Z",
-  "warehouses": [{ "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810", "sellable": 60000, "quarantine": 30000, "damaged": 10000, "inTransit": 30000, "total": 130000 }]
+  "warehouses": [
+    {
+      "warehouseId": "11db933b-f87d-4a12-b0b6-16febb171810",
+      "sellable": 60000,
+      "quarantine": 30000,
+      "damaged": 10000,
+      "inTransit": 30000,
+      "total": 130000
+    }
+  ]
 }
 ```
 
@@ -9780,9 +10094,9 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message       | When                                  |
+| ------ | ------------- | ------------- | ------------------------------------- |
+| 403    | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
 
 ### API-253
 
@@ -9795,6 +10109,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "netRevenue": 100000,
@@ -9812,10 +10127,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-254
 
@@ -9828,6 +10143,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9851,10 +10167,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-255
 
@@ -9867,6 +10183,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9887,10 +10204,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-256
 
@@ -9901,6 +10218,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Packaging"
@@ -9908,6 +10226,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -9919,11 +10238,11 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-257
 
@@ -9934,6 +10253,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "name": "Packaging",
@@ -9942,6 +10262,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810"
@@ -9953,12 +10274,12 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-258
 
@@ -9971,6 +10292,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -9993,10 +10315,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-259
 
@@ -10009,6 +10331,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -10026,11 +10349,11 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
+| 404    | NOT_FOUND     | Record unavailable   | Missing or inaccessible record        |
 
 ### API-260
 
@@ -10041,6 +10364,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "categoryId": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -10052,6 +10376,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -10064,11 +10389,11 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-261
 
@@ -10079,6 +10404,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "amount": 21000,
@@ -10087,6 +10413,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -10099,12 +10426,12 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-262
 
@@ -10115,6 +10442,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "action": "post",
@@ -10123,6 +10451,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -10135,12 +10464,12 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-263
 
@@ -10151,6 +10480,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 - **Query parameters** — None
 
 **Request body**
+
 ```json
 {
   "reason": "Count must be repeated"
@@ -10158,6 +10488,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 ```
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -10170,12 +10501,12 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
-| 404 | NOT_FOUND | Record unavailable | Missing or inaccessible record |
-| 409 | CONFLICT | Refresh before retrying | Duplicate value, stale state or changed retry body |
+| Status | Code          | Message                 | When                                               |
+| ------ | ------------- | ----------------------- | -------------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed parameter or payload                     |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or ownership proof              |
+| 404    | NOT_FOUND     | Record unavailable      | Missing or inaccessible record                     |
+| 409    | CONFLICT      | Refresh before retrying | Duplicate value, stale state or changed retry body |
 
 ### API-264
 
@@ -10188,6 +10519,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -10210,10 +10542,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-265
 
@@ -10226,6 +10558,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "total": 20000,
@@ -10244,10 +10577,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter or payload |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or ownership proof |
+| Status | Code          | Message              | When                                  |
+| ------ | ------------- | -------------------- | ------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter or payload        |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant or ownership proof |
 
 ### API-266
 
@@ -10260,6 +10593,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -10281,11 +10615,11 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed parameter |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant |
-| 404 | NOT_FOUND | Record unavailable | Supplier does not exist |
+| Status | Code          | Message              | When                    |
+| ------ | ------------- | -------------------- | ----------------------- |
+| 400    | INVALID_INPUT | Check request fields | Malformed parameter     |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant      |
+| 404    | NOT_FOUND     | Record unavailable   | Supplier does not exist |
 
 ### API-267
 
@@ -10298,6 +10632,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None or an empty JSON object.
 
 **Success response (200)**
+
 ```json
 {
   "id": "11db933b-f87d-4a12-b0b6-16febb171810",
@@ -10310,12 +10645,12 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Malformed reference or confirmation body |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant or missing CSRF proof |
-| 404 | NOT_FOUND | Record unavailable | Purchase does not exist |
-| 409 | CONFLICT | Refresh before retrying | Purchase has no lines or is no longer a draft |
+| Status | Code          | Message                 | When                                          |
+| ------ | ------------- | ----------------------- | --------------------------------------------- |
+| 400    | INVALID_INPUT | Check request fields    | Malformed reference or confirmation body      |
+| 403    | ACCESS_DENIED | Access denied           | Insufficient grant or missing CSRF proof      |
+| 404    | NOT_FOUND     | Record unavailable      | Purchase does not exist                       |
+| 409    | CONFLICT      | Refresh before retrying | Purchase has no lines or is no longer a draft |
 
 ### API-268
 
@@ -10328,6 +10663,7 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 **Request body** — None.
 
 **Success response (200)**
+
 ```json
 {
   "items": [
@@ -10355,10 +10691,10 @@ For deletion approval, the reviewer must set `retentionReviewed: true` after che
 
 **Errors**
 
-| Status | Code | Message | When |
-| --- | --- | --- | --- |
-| 400 | INVALID_INPUT | Check request fields | Invalid filter or pagination |
-| 403 | ACCESS_DENIED | Access denied | Insufficient grant |
+| Status | Code          | Message              | When                         |
+| ------ | ------------- | -------------------- | ---------------------------- |
+| 400    | INVALID_INPUT | Check request fields | Invalid filter or pagination |
+| 403    | ACCESS_DENIED | Access denied        | Insufficient grant           |
 
 ## 5. Payment Endpoints Note
 
@@ -10369,15 +10705,66 @@ Redirect to /{locale}/payment/success or /{locale}/payment/failed. Cancellation 
 ## 6. Common Error Format
 
 ```json
-{"error":{"code":"CONFLICT","message":"Refresh before retrying","details":[{"field":"quoteId","reason":"Expired"}]}}
+{
+  "error": {
+    "code": "CONFLICT",
+    "message": "Refresh before retrying",
+    "details": [{ "field": "quoteId", "reason": "Expired" }]
+  }
+}
 ```
 
 Common errors include 401 for expired credentials, 403 for denied access, 429 for throttling and 503 for dependency outages. Return a request ID without stack traces.
 
 ## 7. Rate Limits & Security Headers
 
-Proposed per-minute limits are 5 sign-in or recovery attempts per account and IP, 20 checkout mutations per shopper and 120 reads per IP. Return Retry-After when limited. Isolate provider traffic. Apply Helmet, strict allowed origins, TLS, no-store on private data and content type protection. Register operations alongside Express routes with the same Zod request/response schemas in src/docs/openapi.document.ts and openapi.schemas.ts. Serve the assembled document in Swagger UI through bootstrap/swagger.setup.ts. Validate the exported specification and use openapi-to-postmanv2 for the Postman collection. See the [framework reference](https://expressjs.com/en/guide/using-middleware/).
+Proposed per-minute limits are 5 sign-in or recovery attempts per account and IP, 20 checkout mutations per shopper and 120 reads per IP. Return Retry-After when limited. Isolate provider traffic. Apply Helmet, strict allowed origins, TLS, no-store on private data and content type protection. Generate artifacts with `pnpm --filter @shaaj/api docs:generate`; check for drift with `pnpm --filter @shaaj/api docs:check`. Swagger UI reads the checked-in OpenAPI export, and openapi-to-postmanv2 generates its Postman collection. See the [API artifact workflow](../apps/api/docs/README.md) and [Express middleware reference](https://expressjs.com/en/guide/using-middleware/).
 
+### API-270
+
+**`GET /admin/reports/sales`** — Read sales results.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Count verified BDT receipts and deduct confirmed provider-backed refunds on completion day. Return daily net receipt totals.
+- **Idempotent?** Yes, read only.
+
+### API-271
+
+**`GET /admin/reports/conversion`** — Read visit conversion.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Count visits and linked successfully placed orders. Return converted visit count, conversion rate and daily series.
+- **Idempotent?** Yes, read only.
+
+### API-272
+
+**`GET /admin/reports/products`** — Read top-selling products.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Rank up to 10 products by ordered units across eligible confirmed, packed, dispatched or delivered orders.
+- **Idempotent?** Yes, read only.
+
+### API-273
+
+**`GET /admin/reports/customers`** — Read customer activity.
+
+- **Auth / Role** — Staff session · analytics.read
+- **Query parameters** — from, to. Both dates are inclusive in Asia/Dhaka.
+- **Validation rules** — Return registered-customer distinct buyers, repeat-order counts and daily activity for eligible orders. Guest orders are excluded.
+- **Idempotent?** Yes, read only.
+
+### API-274
+
+**`GET /me/privacy/data-requests/{id}/export`** — Export scoped personal data.
+
+- **Auth / Role** — Session · Customer
+- **Path parameters** — id
+- **Query parameters** — proof
+- **Validation rules** — Require the same customer session and a fresh login, plus a proof issued for this request. Return a private JSON attachment as versioned personal data. Invalid, expired or mismatched proofs return 404.
+- **Idempotent?** Yes, read only.
 
 ### API-269
 
